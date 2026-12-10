@@ -24,8 +24,14 @@ const hud = new GridHudController({
       if (err?.message === 'FIREBASE_NOT_CONFIGURED') {
         hud.openLoginModal();
         hud.showToast('Firebase 웹 앱 설정 연결이 필요합니다.', 'warn');
+      } else if (err?.code === 'auth/unauthorized-domain') {
+        hud.showToast('승인된 도메인에 shinsongsw.club이 추가되지 않았습니다.', 'error');
+      } else if (err?.code === 'auth/operation-not-allowed') {
+        hud.showToast('Firebase 콘솔에서 Google 로그인이 활성화되지 않았습니다.', 'error');
+      } else if (err?.code === 'auth/popup-blocked') {
+        hud.showToast('브라우저에서 로그인 팝업이 차단되었습니다. 팝업 허용 후 다시 눌러주세요.', 'warn');
       } else if (err?.code !== 'auth/popup-closed-by-user') {
-        hud.showToast('Google 로그인에 실패했습니다.', 'error');
+        hud.showToast(`Google 로그인 실패 (${err?.code || err?.message || '알 수 없는 오류'})`, 'error');
       }
     }
   },
