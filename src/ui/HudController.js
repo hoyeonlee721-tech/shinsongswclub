@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { updateBuildingLodDistances } from '../builders/BuildingBuilder.js';
 
 /**
@@ -19,6 +20,7 @@ export class HudController {
     this._bindWalkMode();
     this._bindLayers();
     this._bindOsm();
+    this._bindDevMode();
     this._bindQuality();
     this._bindStats();
   }
@@ -143,6 +145,93 @@ export class HudController {
 
     btn.addEventListener('click', () => loadOsm(true));
     loadOsm(false);
+  }
+
+  _bindDevMode() {
+    const toggle = document.getElementById('dev-mode-toggle');
+    const inspector = document.getElementById('dev-inspector');
+    const body = document.getElementById('dev-info-body');
+    const copyBtn = document.getElementById('dev-copy-btn');
+    if (!toggle || !inspector || !body || !copyBtn) return;
+
+    let devEnabled = false;
+    let lastCodeText = '';
+    let downPos = null;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    toggle.addEventListener('change', () => {
+      devEnabled = toggle.checked;
+      inspector.classList.toggle('visible', devEnabled);
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!lastCodeText) return;
+      try {
+        await navigator.clipboard.writeText(lastCodeText);
+        copyBtn.textContent = '복사됨 ✓';
+        setTimeout(() => {
+          copyBtn.textContent = '코드 복사';
+        }, 1200);
+      } catch {
+        // Ignore clipboard errors
+      }
+    });
+
+    const dom = this.sceneManager.renderer.domElement;
+    dom.addEventListener('pointerdown', (e) => {
+      if (!devEnabled || e.button !== 0) return;
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    dom.addEventListener('pointerup', (e) => {
+      if (!devEnabled || !downPos || e.button !== 0) return;
+      const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      downPos = null;
+      if (moved > 5) return;
+
+      const rect = dom.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, this.sceneManager.camera);
+
+      const targets = [this.district.layers.osm, this.district.layers.buildings, this.district.layers.school, this.district.layers.surroundings].filter(Boolean);
+      const hits = raycaster.intersectObjects(targets, true);
+      if (hits.length === 0) return;
+
+      let devInfo = null;
+      let fallbackName = hits[0].object.name || 'building';
+      let cur = hits[0].object;
+      while (cur) {
+        if (cur.userData && cur.userData.devInfo) {
+          devInfo = cur.userData.devInfo;
+          break;
+        }
+        if (!fallbackName && cur.name) fallbackName = cur.name;
+        cur = cur.parent;
+      }
+
+      if (devInfo) {
+        lastCodeText = `${devInfo.code} (${devInfo.name}, pLocal: ${devInfo.pLocalX}, ${devInfo.pLocalZ}, ${devInfo.heightM}m)`;
+        body.innerHTML = `
+          <div><strong>코드:</strong> <code>${devInfo.code}</code></div>
+          <div><strong>이름/유형:</strong> ${devInfo.name}</div>
+          <div><strong>좌표:</strong> pLocal (${devInfo.pLocalX}, ${devInfo.pLocalZ})</div>
+          <div><strong>높이:</strong> ${devInfo.heightM}m (${devInfo.floors}F)</div>
+        `;
+      } else {
+        const pt = hits[0].point;
+        const pLoc = this.district.osmLoader ? this.district.osmLoader.worldToParcelLocal(pt.x, pt.z) : { x: pt.x, z: pt.z };
+        const px = Math.round(pLoc.x * 10) / 10;
+        const pz = Math.round(pLoc.z * 10) / 10;
+        lastCodeText = `${fallbackName} (pLocal: ${px}, ${pz})`;
+        body.innerHTML = `
+          <div><strong>코드:</strong> <code>${fallbackName}</code></div>
+          <div><strong>좌표:</strong> pLocal (${px}, ${pz})</div>
+        `;
+      }
+      copyBtn.disabled = false;
+    });
   }
 
   _bindQuality() {

@@ -159,6 +159,10 @@
             <input type="checkbox" data-layer="osm" checked />
             <span>OSM 주변 도시 배경</span>
           </label>
+          <label class="toggle-item">
+            <input id="dev-mode-toggle" type="checkbox" />
+            <span>🛠 개발자 모드 (건물 코드 보기)</span>
+          </label>
           <button id="load-osm-btn" type="button" class="osm-btn">
             🔄 OSM 주변 도시 새로고침 (1,100m)
           </button>
@@ -189,6 +193,16 @@
     좌클릭 드래그: 회전 · 우클릭 드래그: 이동 · 휠: 줌 · WASD / Q·E: 자유 비행
   </div>
   <div id="osm-credit" class="glass-panel">© OpenStreetMap contributors</div>
+
+  <aside id="dev-inspector" class="glass-panel">
+    <div class="dev-inspector-header">
+      <span>🛠 개발자 모드 · 건물 코드</span>
+    </div>
+    <div id="dev-info-body" class="dev-info-body">
+      <span class="dev-info-muted">건물을 클릭하면 코드와 좌표가 표시됩니다.</span>
+    </div>
+    <button id="dev-copy-btn" type="button" disabled>코드 복사</button>
+  </aside>
 
   <div id="walk-banner" class="glass-panel">
     <strong id="walk-location-badge">단지 외부 (1.65m 도보 시점)</strong>

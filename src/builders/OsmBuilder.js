@@ -1136,14 +1136,31 @@ out skel qt;
         const levels = parseFloat(w.tags['building:levels']);
         const isApt = w.tags.building === 'apartments' || w.tags.building === 'residential';
         const pLocal = this.worldToParcelLocal(cx, cz);
+        const attachDevInfo = (obj, code, usedH, extraName = '') => {
+          obj.userData.devInfo = {
+            code,
+            name: extraName || w.tags.name || w.tags['addr:housenumber'] || w.tags.building || 'building',
+            osmId: `way/${w.id}`,
+            pLocalX: Math.round(pLocal.x * 10) / 10,
+            pLocalZ: Math.round(pLocal.z * 10) / 10,
+            heightM: Math.round(usedH * 10) / 10,
+            floors: Math.max(1, Math.round(usedH / 2.95)),
+          };
+          return obj;
+        };
+
         if (!isApt && pLocal.x >= 195 && pLocal.x <= 248 && pLocal.z >= 195 && pLocal.z <= 295) {
-          getChunk(cx, cz).group.add(buildCornerShopFromFootprint(pts, cx, cz));
+          getChunk(cx, cz).group.add(
+            attachDevInfo(buildCornerShopFromFootprint(pts, cx, cz), `코너상가-OSM-${w.id}`, 7.5),
+          );
           bldgCount += 1;
           continue;
         }
         if (!isApt && pLocal.x >= -48 && pLocal.x <= 255 && pLocal.z >= -185 && pLocal.z <= -108) {
           const variant = bldgCount % 3;
-          getChunk(cx, cz).group.add(buildCommercialPlazaFromFootprint(pts, cx, cz, 25, variant));
+          getChunk(cx, cz).group.add(
+            attachDevInfo(buildCommercialPlazaFromFootprint(pts, cx, cz, 25, variant), `북서상가-${variant}-OSM-${w.id}`, 25),
+          );
           bldgCount += 1;
           continue;
         }
@@ -1180,9 +1197,18 @@ out skel qt;
               }
             }
             const exactH = best.floors * 2.95;
-            getChunk(cx, cz).group.add(buildEoullimFromFootprint(pts, cx, cz, exactH, best.dong));
+            getChunk(cx, cz).group.add(
+              attachDevInfo(
+                buildEoullimFromFootprint(pts, cx, cz, exactH, best.dong),
+                `어울림-${best.dong}동-OSM-${w.id}`,
+                exactH,
+                `금호어울림 ${best.dong}동`,
+              ),
+            );
           } else {
-            getChunk(cx, cz).group.add(buildCornerShopFromFootprint(pts, cx, cz));
+            getChunk(cx, cz).group.add(
+              attachDevInfo(buildCornerShopFromFootprint(pts, cx, cz), `어울림상가-OSM-${w.id}`, 7.5, '어울림 근린생활시설'),
+            );
           }
           bldgCount += 1;
           continue;
@@ -1193,7 +1219,7 @@ out skel qt;
         mesh.rotation.x = -Math.PI / 2;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        getChunk(cx, cz).group.add(mesh);
+        getChunk(cx, cz).group.add(attachDevInfo(mesh, `OSM-${w.id}`, heightM));
         bldgCount += 1;
       } else if (w.tags.highway) {
         const spec = classifyOsmHighway(w.tags);
