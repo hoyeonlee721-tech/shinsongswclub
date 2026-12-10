@@ -146,8 +146,8 @@ function createTowerCurtainTexture() {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // Translucent sky-silver curtain wall grid (8 floors high per tile)
-  ctx.fillStyle = '#82b6da';
+  // Deep architectural cobalt/sapphire-blue glass curtain wall (8 floors high per tile)
+  ctx.fillStyle = '#1b4973';
   ctx.fillRect(0, 0, 512, 512);
 
   const floors = 8;
@@ -157,18 +157,18 @@ function createTowerCurtainTexture() {
 
   for (let r = 0; r < floors; r += 1) {
     const ry = r * rowH;
-    // Aluminum floor spandrel
-    ctx.fillStyle = '#dce6ef';
+    // Anodized dark steel-slate floor spandrel
+    ctx.fillStyle = '#2b3d52';
     ctx.fillRect(0, ry, 512, rowH * 0.24);
 
-    // Glass reflection variation
+    // Rich blue-glass reflection variation
     for (let c = 0; c < cols; c += 1) {
       const cx = c * colW;
-      ctx.fillStyle = (r + c) % 3 === 0 ? '#97c7e8' : '#74a9cf';
+      ctx.fillStyle = (r + c) % 3 === 0 ? '#2b6ea6' : (r + c) % 2 === 0 ? '#1f588a' : '#184770';
       ctx.fillRect(cx + 2, ry + rowH * 0.24, colW - 4, rowH * 0.74);
 
-      // Vertical mullion
-      ctx.fillStyle = '#b9c9d6';
+      // Sleek titanium vertical mullion
+      ctx.fillStyle = '#3c5066';
       ctx.fillRect(cx, ry, 2, rowH);
     }
   }
@@ -177,6 +177,72 @@ function createTowerCurtainTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createTowerInteriorFloorTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // Warm charcoal-slate & oak architectural floor finish
+  ctx.fillStyle = '#5c5852';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const step = 64;
+  for (let y = 0; y < 256; y += step) {
+    for (let x = 0; x < 256; x += step) {
+      ctx.fillStyle = ((x / step + y / step) % 2 === 0) ? '#686259' : '#56514b';
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
+}
+
+function createMallInteriorFloorTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // Warm cream-travertine & honey-oak department store terrazzo
+  ctx.fillStyle = '#cbbba4';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const tile = 64;
+  for (let y = 0; y < 512; y += tile) {
+    for (let x = 0; x < 512; x += tile) {
+      const idx = (x / tile + y / tile) % 3;
+      ctx.fillStyle = idx === 0 ? '#d2c3ae' : idx === 1 ? '#bfa88a' : '#c7b59c';
+      ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+    }
+  }
+
+  // Subtle champagne-bronze inlay grid lines
+  ctx.strokeStyle = 'rgba(136, 106, 68, 0.35)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 512; i += 128) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 512);
+    ctx.moveTo(0, i);
+    ctx.lineTo(512, i);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(12, 12);
   tex.anisotropy = 8;
   return tex;
 }
@@ -221,16 +287,19 @@ function createSunkenPlazaTexture() {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#dedad1';
+  // High-contrast dark basalt & warm sandstone rings so white structural roots pop cleanly
+  ctx.fillStyle = '#434952';
   ctx.fillRect(0, 0, 512, 512);
 
-  ctx.strokeStyle = 'rgba(130, 126, 118, 0.28)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(182, 166, 142, 0.34)';
+  ctx.lineWidth = 4;
   for (const r of [60, 110, 165, 215, 248]) {
     ctx.beginPath();
     ctx.arc(256, 256, r, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.strokeStyle = 'rgba(205, 192, 172, 0.2)';
+  ctx.lineWidth = 2;
   for (let a = 0; a < 24; a += 1) {
     const ang = (a / 24) * Math.PI * 2;
     ctx.beginPath();
@@ -462,7 +531,7 @@ export function buildIncheonTower(scene) {
     rimRing.receiveShadow = true;
     layers.siteGround.add(rimRing);
 
-    // Sunken plaza circular floor at y = -14.0m
+    // Sunken plaza circular floor at y = -14.0m (dark basalt & sandstone paving)
     const sunkenFloor = new THREE.Mesh(
       new THREE.CircleGeometry(128.5, 72),
       new THREE.MeshStandardMaterial({
@@ -474,6 +543,54 @@ export function buildIncheonTower(scene) {
     sunkenFloor.position.y = -14.0;
     sunkenFloor.receiveShadow = true;
     layers.siteGround.add(sunkenFloor);
+
+    // Central reflective water pool & stone coping inside the sunken root plaza
+    const waterPool = new THREE.Mesh(
+      new THREE.CircleGeometry(22.0, 48),
+      new THREE.MeshStandardMaterial({
+        color: 0x1b4d66,
+        roughness: 0.12,
+        metalness: 0.45,
+      }),
+    );
+    waterPool.rotation.x = -Math.PI / 2;
+    waterPool.position.y = -13.92;
+    layers.siteGround.add(waterPool);
+
+    const poolCoping = new THREE.Mesh(
+      new THREE.RingGeometry(21.6, 23.8, 48),
+      new THREE.MeshStandardMaterial({ color: 0xa89b89, roughness: 0.78 }),
+    );
+    poolCoping.rotation.x = -Math.PI / 2;
+    poolCoping.position.y = -13.9;
+    layers.siteGround.add(poolCoping);
+
+    const sunkenTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: 0.9 });
+    const sunkenLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b6e3c, roughness: 0.82 });
+    const sunkenBenchMat = new THREE.MeshStandardMaterial({ color: 0x8b6744, roughness: 0.72 });
+    for (let i = 0; i < 8; i += 1) {
+      const ang = (i / 8) * Math.PI * 2 + 0.2;
+      const tr = 28.5;
+      const tx = Math.cos(ang) * tr;
+      const tz = Math.sin(ang) * tr;
+
+      const planter = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.4, 0.7, 14),
+        new THREE.MeshStandardMaterial({ color: 0x7c746a, roughness: 0.8 }),
+      );
+      planter.position.set(tx, -13.65, tz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 2.8, 8), sunkenTrunkMat);
+      trunk.position.set(tx, -12.1, tz);
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), sunkenLeafMat);
+      crown.position.set(tx, -10.0, tz);
+      crown.castShadow = true;
+
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 0.9), sunkenBenchMat);
+      bench.position.set(Math.cos(ang + 0.14) * 26.2, -13.75, Math.sin(ang + 0.14) * 26.2);
+      bench.rotation.y = -ang;
+
+      layers.siteGround.add(planter, trunk, crown, bench);
+    }
 
     // Circular terraced retaining wall from y = -14m to 0m
     const retainWall = new THREE.Mesh(
@@ -501,20 +618,24 @@ export function buildIncheonTower(scene) {
   // 2. All 151 x 2 Floor Slabs + Central Concrete Cores + Perimeter Mega-Columns (InstancedMesh)
   {
     const unitSlabGeo = createChamferedUnitGeometry(0.28);
-    const slabMat = new THREE.MeshStandardMaterial({ color: 0xe6eaf0, roughness: 0.72, metalness: 0.08 });
+    const slabMat = new THREE.MeshStandardMaterial({
+      map: createTowerInteriorFloorTexture(),
+      roughness: 0.68,
+      metalness: 0.1,
+    });
     const aboveFloors = floors.filter((f) => f.floor >= 1);
     const slabInst = new THREE.InstancedMesh(unitSlabGeo, slabMat, aboveFloors.length * 2);
     slabInst.castShadow = true;
     slabInst.receiveShadow = true;
 
     const coreGeo = new THREE.BoxGeometry(1, 1, 1);
-    const coreMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
+    const coreMat = new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.66, metalness: 0.18 });
     const coreInst = new THREE.InstancedMesh(coreGeo, coreMat, floors.length * 2);
     coreInst.castShadow = true;
     coreInst.receiveShadow = true;
 
     const colGeo = new THREE.BoxGeometry(1.15, 1, 1.15);
-    const colMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42, metalness: 0.25 });
+    const colMat = new THREE.MeshStandardMaterial({ color: 0x424d5b, roughness: 0.36, metalness: 0.55 });
     const colInst = new THREE.InstancedMesh(colGeo, colMat, aboveFloors.length * 2 * 8);
 
     const dummy = new THREE.Object3D();
@@ -561,14 +682,14 @@ export function buildIncheonTower(scene) {
     layers.floorSlabs.add(slabInst, coreInst, colInst);
   }
 
-  // 3. Translucent Tapering Exterior Glass Skin + Sculptural Crown Spires (up to 613.0 m)
+  // 3. Blue Translucent Tapering Exterior Curtain-Wall Skin + Sculptural Crown Spires (up to 613.0 m)
   {
     const curtainMat = new THREE.MeshStandardMaterial({
       map: createTowerCurtainTexture(),
       transparent: true,
-      opacity: 0.52,
-      roughness: 0.16,
-      metalness: 0.55,
+      opacity: 0.74,
+      roughness: 0.12,
+      metalness: 0.72,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -578,13 +699,13 @@ export function buildIncheonTower(scene) {
       skinMesh.renderOrder = 2;
       layers.towerShell.add(skinMesh);
 
-      // Crown & twin pinnacle spire from 584.0m to 613.0m
+      // Crown & twin pinnacle spire from 584.0m to 613.0m (metallic steel-blue titanium)
       const topProf = getTowerProfileAtY(584);
       const cx = isEast ? topProf.eastX : topProf.westX;
 
       const crownMesh = new THREE.Mesh(
         new THREE.CylinderGeometry(topProf.halfD * 0.45, topProf.halfW * 0.92, 12, 8),
-        new THREE.MeshStandardMaterial({ color: 0xeaf1f8, roughness: 0.35, metalness: 0.45 }),
+        new THREE.MeshStandardMaterial({ color: 0x6f8ca8, roughness: 0.28, metalness: 0.68 }),
       );
       crownMesh.position.set(cx, 590.0, 0);
       crownMesh.rotation.y = Math.PI / 8;
@@ -593,7 +714,7 @@ export function buildIncheonTower(scene) {
 
       const spireMast = new THREE.Mesh(
         new THREE.CylinderGeometry(0.18, 1.35, 19.0, 12),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.72 }),
+        new THREE.MeshStandardMaterial({ color: 0x9ab3cc, roughness: 0.22, metalness: 0.78 }),
       );
       spireMast.position.set(cx, 603.5, 0); // Top is exactly 603.5 + 9.5 = 613.0 m
       layers.towerShell.add(spireMast);
@@ -609,17 +730,17 @@ export function buildIncheonTower(scene) {
 
   // 4. Three Walkable Skybridges at 50F, 100F, 140F
   {
-    const trussMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.38, metalness: 0.6 });
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.34, metalness: 0.68 });
     const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x99d1f2,
+      color: 0x3882b8,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.44,
       roughness: 0.12,
-      metalness: 0.45,
+      metalness: 0.55,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const deckMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x6b6054, roughness: 0.72 });
 
     for (const fNum of [50, 100, 140]) {
       const fl = floorMap.get(fNum);
@@ -867,18 +988,26 @@ export function buildIncheonTower(scene) {
     layers.rootStructures.add(underbelly);
   }
 
-  // 7. Mall Open Floor Plates (1F..6F Ring Slabs + B1 Mezzanine + Central Atrium Bridges)
+  // 7. Luxury Warm Department-Store Mall Interior (1F..6F Ring Slabs + B1 Mezzanine + Wood Fascia + Escalators)
   {
     const mallSlabMat = new THREE.MeshStandardMaterial({
-      color: 0xf2efe8,
-      roughness: 0.72,
+      map: createMallInteriorFloorTexture(),
+      roughness: 0.62,
+      metalness: 0.06,
       side: THREE.DoubleSide,
     });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x735236, roughness: 0.64, metalness: 0.05 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc8a468, roughness: 0.28, metalness: 0.72 });
+    const coveLedMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5e4,
+      emissive: 0xffd8a8,
+      emissiveIntensity: 0.85,
+    });
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0xbae6fd,
+      color: 0x9fd8f5,
       transparent: true,
-      opacity: 0.36,
-      roughness: 0.15,
+      opacity: 0.34,
+      roughness: 0.14,
       side: THREE.DoubleSide,
     });
 
@@ -897,31 +1026,93 @@ export function buildIncheonTower(scene) {
         ring.receiveShadow = true;
         layers.mallFloors.add(ring);
 
-        // Glass atrium guardrail around the central 26m open void
+        // Glass atrium guardrail + champagne-brass top handrail cap around central void
         const rail = new THREE.Mesh(new THREE.CylinderGeometry(26.1, 26.1, 1.15, 64, 1, true), railMat);
         rail.position.y = fl.y + 0.58;
         layers.mallFloors.add(rail);
 
-        // Central atrium crossover pedestrian walkway connecting the Twin Towers across the void
+        const brassCap = new THREE.Mesh(new THREE.TorusGeometry(26.15, 0.08, 8, 64), brassMat);
+        brassCap.rotation.x = Math.PI / 2;
+        brassCap.position.y = fl.y + 1.15;
+        layers.mallFloors.add(brassCap);
+
         if (fl.floor >= 2) {
-          const walkway = new THREE.Mesh(new THREE.BoxGeometry(54, 0.35, 8.5), mallSlabMat);
+          // Warm walnut wood atrium fascia ring & warm 3000K recessed LED cove below slab edge
+          const fascia = new THREE.Mesh(new THREE.CylinderGeometry(25.92, 25.92, 0.95, 64, 1, true), woodMat);
+          fascia.position.y = fl.y - 0.42;
+          const cove = new THREE.Mesh(new THREE.TorusGeometry(26.05, 0.13, 8, 64), coveLedMat);
+          cove.rotation.x = Math.PI / 2;
+          cove.position.y = fl.y - 0.88;
+          layers.mallFloors.add(fascia, cove);
+
+          // Central atrium crossover timber-and-stone pedestrian walkway
+          const walkway = new THREE.Mesh(new THREE.BoxGeometry(54, 0.35, 8.5), woodMat);
           walkway.position.set(0, fl.y + 0.05, 0);
           walkway.receiveShadow = true;
           layers.mallFloors.add(walkway);
         }
       }
     }
+
+    // Criss-crossing metallic & glass escalators linking 1F -> 6F in the central mall atrium
+    const escStepMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+    const escFrameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.3 });
+    for (let f = 1; f <= 5; f += 1) {
+      const flBot = floorMap.get(f);
+      const flTop = floorMap.get(f + 1);
+      if (!flBot || !flTop) continue;
+      const dy = flTop.y - flBot.y;
+      const run = 13.5;
+      const len = Math.hypot(run, dy);
+      const pitch = Math.atan2(dy, run);
+
+      for (const sideIdx of [-1, 1]) {
+        const eg = new THREE.Group();
+        const dirSign = (f + (sideIdx > 0 ? 1 : 0)) % 2 === 0 ? 1 : -1;
+        eg.position.set(sideIdx * 18.5, flBot.y + dy * 0.5, 0);
+        eg.rotation.x = dirSign * pitch;
+
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.42, len), escStepMat);
+        const railL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, len), railMat);
+        railL.position.set(-1.08, 0.72, 0);
+        const railR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, len), railMat);
+        railR.position.set(1.08, 0.72, 0);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, len), escFrameMat);
+        trim.position.y = -0.25;
+        eg.add(deck, railL, railR, trim);
+        layers.mallFloors.add(eg);
+      }
+    }
+
+    // 1F Grand Mall Lobby planters with lush indoor atrium trees & wood seating
+    const planterMat = new THREE.MeshStandardMaterial({ color: 0x8b6744, roughness: 0.68 });
+    const innerLeafMat = new THREE.MeshStandardMaterial({ color: 0x3d7340, roughness: 0.82 });
+    const innerTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.9 });
+    for (let i = 0; i < 8; i += 1) {
+      const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const pr = 34.0;
+      const px = Math.cos(ang) * pr;
+      const pz = Math.sin(ang) * pr;
+      const island = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.65, 16), planterMat);
+      island.position.set(px, 0.32, pz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 2.5, 8), innerTrunkMat);
+      trunk.position.set(px, 1.7, pz);
+      const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 1), innerLeafMat);
+      canopy.position.set(px, 3.55, pz);
+      layers.mallFloors.add(island, trunk, canopy);
+    }
   }
 
   // 8. Windowed Floor Detail Pool (renders ONLY nearest +-6 floors dynamically for performance)
   const poolSize = 13;
   const detailPool = [];
-  const coreDoorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.28 });
-  const ledMat = new THREE.MeshStandardMaterial({ color: 0xf0f9ff, emissive: 0xbae6fd, emissiveIntensity: 0.8 });
+  const coreDoorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.26 });
+  const doorTrimMat = new THREE.MeshStandardMaterial({ color: 0x8c7355, metalness: 0.58, roughness: 0.35 });
+  const ledMat = new THREE.MeshStandardMaterial({ color: 0xfff3df, emissive: 0xffd8a8, emissiveIntensity: 0.85 });
   const glassRailMat = new THREE.MeshStandardMaterial({
-    color: 0x7dd3fc,
+    color: 0x6cb8e6,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.34,
     roughness: 0.12,
     side: THREE.DoubleSide,
   });
@@ -932,12 +1123,14 @@ export function buildIncheonTower(scene) {
 
     const createTowerRig = () => {
       const tg = new THREE.Group();
-      // Elevator doors on N/S core walls
+      // Elevator doors with champagne-bronze frames on N/S core walls
       for (const sideZ of [-1, 1]) {
         for (const dx of [-2.2, 0, 2.2]) {
-          const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.35, 0.14), coreDoorMat);
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.48, 0.12), doorTrimMat);
+          frame.position.set(dx, 1.24, sideZ * 3.76);
+          const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.35, 0.15), coreDoorMat);
           door.position.set(dx, 1.18, sideZ * 3.8);
-          tg.add(door);
+          tg.add(frame, door);
         }
       }
       // Illuminated floor number plaque
