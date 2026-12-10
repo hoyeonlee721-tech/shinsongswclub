@@ -55,4 +55,25 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+const homeScreen = document.getElementById('home-screen');
+const launchCityBtn = document.getElementById('launch-city3d-btn');
+const homeBackBtn = document.getElementById('home-back-btn');
+const loadingOverlay = document.getElementById('loading-overlay');
+
+let simulatorStarted = false;
+
+launchCityBtn?.addEventListener('click', () => {
+  homeScreen?.classList.add('hidden');
+  if (!simulatorStarted) {
+    simulatorStarted = true;
+    loadingOverlay?.classList.remove('hidden');
+    bootstrap();
+  }
+});
+
+homeBackBtn?.addEventListener('click', () => {
+  if (document.pointerLockElement) {
+    document.exitPointerLock?.();
+  }
+  homeScreen?.classList.remove('hidden');
+});
