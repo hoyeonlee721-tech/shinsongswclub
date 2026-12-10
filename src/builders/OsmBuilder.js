@@ -1129,7 +1129,7 @@ out skel qt;
               ? 42
               : 14;
 
-        if (pLocal.x >= -82 && pLocal.x <= 176 && pLocal.z >= 258 && pLocal.z <= 498) {
+        if (pLocal.x >= -54 && pLocal.x <= 176 && pLocal.z >= 258 && pLocal.z <= 492) {
           if (isApt || heightM >= 22) {
             const eoullimAnchors = [
               { dong: '111', floors: 15, x: 145, z: 290 },

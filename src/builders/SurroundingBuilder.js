@@ -450,5 +450,205 @@ export function buildImmediateSurroundings() {
   }
 
   group.add(complexGroup);
+  group.add(buildEoullimLandscaping());
   return group;
+}
+
+/**
+ * Builds the internal landscaping, promenades, parking bays, playground,
+ * sports court, stream, and cherry blossom trees for Kumho Eoullim (south of school).
+ */
+function buildEoullimLandscaping() {
+  const eGroup = new THREE.Group();
+  eGroup.name = 'KumhoEoullimLandscaping';
+
+  // Parcel bounds inside the 4 surrounding roads (swLeg, seExtLeg, west 15M, south 15M)
+  const xMin = -50;
+  const xMax = 169;
+  const zMin = 263;
+  const zMax = 472;
+  const width = xMax - xMin;
+  const depth = zMax - zMin;
+  const cx = (xMin + xMax) * 0.5;
+  const cz = (zMin + zMax) * 0.5;
+
+  // 1. Base green grass pad strictly inside Eoullim's bounding roads
+  const grassGeo = new THREE.PlaneGeometry(width, depth);
+  const grassMat = new THREE.MeshStandardMaterial({
+    map: createComplex1GrassTexture(Math.round(width / 8), Math.round(depth / 8)),
+    roughness: 0.94,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2,
+  });
+  const grassMesh = new THREE.Mesh(grassGeo, grassMat);
+  grassMesh.rotation.x = -Math.PI / 2;
+  grassMesh.position.set(cx, 0.025, cz);
+  grassMesh.receiveShadow = true;
+  eGroup.add(grassMesh);
+
+  // 2. Terracotta central E-W & N-S pedestrian promenades
+  const brickMat = new THREE.MeshStandardMaterial({
+    color: 0x9c6b53,
+    roughness: 0.88,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const ewProm = new THREE.Mesh(new THREE.PlaneGeometry(208, 7.5), brickMat);
+  ewProm.rotation.x = -Math.PI / 2;
+  ewProm.position.set(60, 0.042, 372);
+  ewProm.receiveShadow = true;
+  eGroup.add(ewProm);
+
+  const nsProm = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 202), brickMat);
+  nsProm.rotation.x = -Math.PI / 2;
+  nsProm.position.set(88, 0.042, 367);
+  nsProm.receiveShadow = true;
+  eGroup.add(nsProm);
+
+  // 3. Internal asphalt parking lots & loop roads
+  const asphaltMat = new THREE.MeshStandardMaterial({
+    color: 0x484d55,
+    roughness: 0.86,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const addParkingPad = (px, pz, w, d) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), asphaltMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(px, 0.038, pz);
+    m.receiveShadow = true;
+    eGroup.add(m);
+  };
+  addParkingPad(60, 324, 198, 12);
+  addParkingPad(134, 408, 42, 30);
+  addParkingPad(-2, 408, 38, 30);
+
+  // 4. Playground plaza (어린이놀이터)
+  const playPlaza = new THREE.Mesh(
+    new THREE.CircleGeometry(13, 24),
+    new THREE.MeshStandardMaterial({ color: 0xd5c3a4, roughness: 0.88 }),
+  );
+  playPlaza.rotation.x = -Math.PI / 2;
+  playPlaza.position.set(42, 0.048, 392);
+  playPlaza.receiveShadow = true;
+  eGroup.add(playPlaza);
+
+  const playColors = [0xc94a4a, 0xe08b36, 0x3b7fb8, 0x4c9a57];
+  [
+    [38, 389, 3.2],
+    [46, 391, 2.8],
+    [41, 396, 2.6],
+    [46, 396, 2.2],
+  ].forEach(([px, pz, r], idx) => {
+    const matDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(r, 16),
+      new THREE.MeshStandardMaterial({ color: playColors[idx % playColors.length], roughness: 0.82 }),
+    );
+    matDisc.rotation.x = -Math.PI / 2;
+    matDisc.position.set(px, 0.056, pz);
+    eGroup.add(matDisc);
+  });
+
+  // 5. Sports court (운동시설)
+  const court = new THREE.Mesh(
+    new THREE.PlaneGeometry(22, 13),
+    new THREE.MeshStandardMaterial({ color: 0x2f6b56, roughness: 0.85 }),
+  );
+  court.rotation.x = -Math.PI / 2;
+  court.position.set(44, 0.048, 432);
+  court.receiveShadow = true;
+  eGroup.add(court);
+
+  const courtLine = new THREE.Mesh(
+    new THREE.RingGeometry(2.1, 2.35, 20),
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 }),
+  );
+  courtLine.rotation.x = -Math.PI / 2;
+  courtLine.position.set(44, 0.055, 432);
+  eGroup.add(courtLine);
+
+  // 6. Rest plazas (휴게소) & garden pond/stream (수경시설)
+  for (const [rx, rz, rad] of [
+    [68, 354, 7.5],
+    [92, 444, 8.5],
+  ]) {
+    const rest = new THREE.Mesh(
+      new THREE.CircleGeometry(rad, 20),
+      new THREE.MeshStandardMaterial({ color: 0xcabca5, roughness: 0.88 }),
+    );
+    rest.rotation.x = -Math.PI / 2;
+    rest.position.set(rx, 0.046, rz);
+    rest.receiveShadow = true;
+    eGroup.add(rest);
+  }
+
+  const stream = new THREE.Mesh(
+    new THREE.PlaneGeometry(54, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0x4c8da3, roughness: 0.25, metalness: 0.15 }),
+  );
+  stream.rotation.x = -Math.PI / 2;
+  stream.rotation.z = 0.08;
+  stream.position.set(126, 0.046, 460);
+  eGroup.add(stream);
+
+  // 7. Perimeter green trees & interior pink cherry blossom avenues
+  const treeSpecs = [];
+  for (let x = xMin + 6; x <= xMax - 6; x += 11) {
+    treeSpecs.push({ x, z: zMin + 3.5, pink: false, scale: 0.85 });
+    treeSpecs.push({ x, z: zMax - 3.5, pink: false, scale: 0.85 });
+  }
+  for (let z = zMin + 12; z <= zMax - 12; z += 12) {
+    treeSpecs.push({ x: xMin + 3.5, z, pink: false, scale: 0.85 });
+    treeSpecs.push({ x: xMax - 3.5, z, pink: false, scale: 0.85 });
+  }
+  for (let x = -38; x <= 156; x += 11) {
+    treeSpecs.push({ x, z: 365.5, pink: true, scale: 0.82 });
+    treeSpecs.push({ x, z: 378.5, pink: true, scale: 0.82 });
+  }
+  for (let z = 276; z <= 456; z += 14) {
+    treeSpecs.push({ x: 82.5, z, pink: true, scale: 0.8 });
+    treeSpecs.push({ x: 93.5, z, pink: true, scale: 0.8 });
+  }
+
+  const count = treeSpecs.length;
+  const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.2, 6);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: 0.92 });
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
+  trunks.castShadow = true;
+
+  const crownGeo = new THREE.DodecahedronGeometry(1.9, 1);
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, count);
+  crowns.castShadow = true;
+  crowns.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  treeSpecs.forEach((t, i) => {
+    dummy.position.set(t.x, 1.1 * t.scale, t.z);
+    dummy.scale.set(t.scale, t.scale, t.scale);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(t.x, 3.2 * t.scale, t.z);
+    dummy.scale.set(t.scale * 1.05, t.scale * 0.9, t.scale * 1.05);
+    dummy.updateMatrix();
+    crowns.setMatrixAt(i, dummy.matrix);
+
+    if (t.pink) {
+      color.setHex(i % 2 === 0 ? 0xe8a8ba : 0xf0bdd0);
+    } else {
+      color.setHex(i % 2 === 0 ? 0x3b6936 : 0x4b7d42);
+    }
+    crowns.setColorAt(i, color);
+  });
+  trunks.instanceMatrix.needsUpdate = true;
+  crowns.instanceMatrix.needsUpdate = true;
+  if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+  eGroup.add(trunks, crowns);
+
+  return eGroup;
 }
