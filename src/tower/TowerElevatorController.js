@@ -23,16 +23,16 @@ const BANK_META = {
     defaultTab: 'low',
   },
   sky140: {
-    label: '140F 스카이브릿지 전망대·카페 직통 셔틀 (1F ↔ 140F)',
-    allowedFloors: new Set([1, 140]),
+    label: '140F·151F 전망대 직통 초고속 셔틀 (1F ↔ 140F ↔ 151F)',
+    allowedFloors: new Set([1, 140, 151]),
     defaultTab: 'high',
   },
   hotel: {
-    label: '동측 호텔 전용 허브 엘리베이터 (1F · 81F~151F)',
+    label: '동측 호텔 전용 허브 엘리베이터 (1F · 81F~150F)',
     allowedFloors: new Set([
       1,
       ...Array.from({ length: 59 }, (_, i) => 81 + i), // 81..139
-      ...Array.from({ length: 11 }, (_, i) => 141 + i), // 141..151
+      ...Array.from({ length: 10 }, (_, i) => 141 + i), // 141..150
     ]),
     defaultTab: 'high',
   },
@@ -198,6 +198,17 @@ export class TowerElevatorController {
       return { x: 0, y: fl.y, z: 62, exitX: 0, exitZ: 56 };
     }
     if (bank === 'sky140') {
+      if (floorNum === 151) {
+        const aTop = anchors?.sky151Top;
+        const prof = getTowerProfileAtY(fl.y);
+        return {
+          x: aTop ? aTop.x : prof.westX,
+          y: fl.y,
+          z: aTop ? aTop.z : 8.6,
+          exitX: aTop ? aTop.x : prof.westX,
+          exitZ: 13.5,
+        };
+      }
       if (floorNum === 140 && anchors?.sky140Top) {
         return { x: 0, y: fl.y, z: -6.2, exitX: 0, exitZ: -1.8 };
       }
@@ -287,16 +298,17 @@ export class TowerElevatorController {
     grid.innerHTML = '';
 
     const meta = BANK_META[this.bank];
-    const list = (TAB_RANGES[this.activeTab] || []).filter((f) => meta.allowedFloors.has(f));
+    const list =
+      this.bank === 'sky140'
+        ? [1, 140, 151]
+        : (TAB_RANGES[this.activeTab] || []).filter((f) => meta.allowedFloors.has(f));
 
     if (list.length === 0) {
       const msg = document.createElement('div');
       msg.className = 'walk-mini-tip';
       msg.style.gridColumn = '1 / -1';
       if (this.bank === 'mall') {
-        msg.textContent = '백화점 내부 엘리베이터는 B6~6F만 운행합니다. 타워·140F 전망대는 외부 전용 로비(서·북·동 허브)를 이용하세요.';
-      } else if (this.bank === 'sky140') {
-        msg.textContent = '140F 전망대·카페 직통 셔틀입니다. (운행 층: 1F ↔ 140F)';
+        msg.textContent = '백화점 내부 엘리베이터는 B6~6F만 운행합니다. 타워·전망대는 외부 전용 로비(서·북·동 허브)를 이용하세요.';
       } else {
         msg.textContent = '이 엘리베이터 뱅크에서 운행하지 않는 층 구간입니다.';
       }
@@ -312,7 +324,7 @@ export class TowerElevatorController {
       btn.className = 'elev-floor-btn';
       if (isLocked) btn.classList.add('locked');
       if (fNum === this.currentFloor) btn.classList.add('active');
-      if (!isLocked && fNum === 140) btn.style.borderColor = '#fbbf24';
+      if (!isLocked && (fNum === 140 || fNum === 151)) btn.style.borderColor = '#fbbf24';
       const labelText = fl ? fl.label : `${fNum}F`;
       btn.textContent = isLocked ? `🔒${labelText}` : labelText;
       btn.addEventListener('click', () => {

@@ -99,7 +99,12 @@ export function buildFloorSchedule() {
       y,
       height: h,
       zone: isBridge ? 'skybridge' : 'tower',
-      note: isBridge ? `${f}층 스카이브릿지 연결층` : `타워 기준층 (${f}F)`,
+      note:
+        f === 140
+          ? '140층 스카이브릿지 전망대 · 스카이 카페 (선개장)'
+          : isBridge
+            ? `${f}층 스카이브릿지 연결층`
+            : `타워 기준층 (${f}F)`,
       ...getTowerProfileAtY(y),
     });
     y += h;
@@ -112,7 +117,7 @@ export function buildFloorSchedule() {
     y,
     height: 10.0,
     zone: 'observatory',
-    note: '151층 최상층 전망대 (스파이어 613m)',
+    note: '151층 최상층 스카이데크 · 유리 스카이워크 (선개장)',
     ...getTowerProfileAtY(y),
   });
 

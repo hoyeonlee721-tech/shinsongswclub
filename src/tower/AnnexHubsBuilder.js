@@ -204,7 +204,7 @@ export function buildAnnexHubs(parentGroup, floorMap) {
     const wallN = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.35), darkSteelMat);
     wallN.position.set(0, h * 0.5, -d * 0.5);
 
-    const signTex = createHubSignTexture('140F SKYBRIDGE HUB', '537m 스카이 전망대 · 스카이카페 직통', '#0c1f38', '#fbbf24');
+    const signTex = createHubSignTexture('140F · 151F OBSERVATORY', '537m 스카이카페 · 584m 최상층 전망대 선개장', '#0c1f38', '#fbbf24');
     const signOut = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.4), new THREE.MeshBasicMaterial({ map: signTex }));
     signOut.position.set(0, 13.0, -d * 0.5 - 0.25);
     signOut.rotation.y = Math.PI;
@@ -351,10 +351,10 @@ export function buildAnnexHubs(parentGroup, floorMap) {
       cafeGroup.add(stand, scope);
     }
 
-    // Express 140F Return Shuttle Elevator Doors
+    // Express 140F/151F Observatory Shuttle Elevator Doors
     const returnSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.5, 0.9),
-      new THREE.MeshBasicMaterial({ map: createHubSignTexture('140F 직통 셔틀', '1F 전망대 허브 하행', '#0f172a', '#38bdf8') }),
+      new THREE.PlaneGeometry(5.2, 0.95),
+      new THREE.MeshBasicMaterial({ map: createHubSignTexture('140F·151F 전망대 셔틀', '1F 허브 · 151F 최상층 운행', '#0f172a', '#38bdf8') }),
     );
     returnSign.position.set(0, 3.2, -6.4);
     const doorL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.4, 0.15), elevDoorMat);
@@ -364,11 +364,96 @@ export function buildAnnexHubs(parentGroup, floorMap) {
     cafeGroup.add(returnSign, doorL, doorR);
   }
 
+  // =========================================================================
+  // 5. 151F SUMMIT SKY DECK OBSERVATORY & GLASS SKYWALK (y = f151.y = 574m)
+  // =========================================================================
+  const f151 = floorMap.get(151);
+  if (f151) {
+    const obsGroup = new THREE.Group();
+    obsGroup.name = 'SkyDeck151Observatory';
+    obsGroup.position.set(0, f151.y, 0);
+    parentGroup.add(obsGroup);
+
+    // 1. 151F Glass-Floor Skywalk Bridge spanning West 151F <-> East 151F
+    const span151 = (f151.eastX - f151.westX) - f151.halfW * 1.45;
+    const walkW = 10.5;
+    const walkH = 5.0;
+    const glassFloorMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.12,
+      metalness: 0.35,
+      side: THREE.DoubleSide,
+    });
+
+    const glassWalkDeck = new THREE.Mesh(new THREE.BoxGeometry(span151, 0.16, walkW - 0.6), glassFloorMat);
+    glassWalkDeck.position.set(0, 0.32, 0);
+    const roofSkywalk = new THREE.Mesh(new THREE.BoxGeometry(span151, 0.25, walkW), darkSteelMat);
+    roofSkywalk.position.set(0, walkH, 0);
+    const sideGlassWalls = new THREE.Mesh(new THREE.BoxGeometry(span151, walkH - 0.4, walkW), clearGlassMat);
+    sideGlassWalls.position.set(0, walkH * 0.5 + 0.15, 0);
+    sideGlassWalls.renderOrder = 4;
+    obsGroup.add(glassWalkDeck, roofSkywalk, sideGlassWalls);
+
+    for (const sz of [-walkW * 0.5, walkW * 0.5]) {
+      const beamTop = new THREE.Mesh(new THREE.BoxGeometry(span151, 0.3, 0.3), goldTrimMat);
+      beamTop.position.set(0, walkH - 0.1, sz);
+      const beamBot = new THREE.Mesh(new THREE.BoxGeometry(span151, 0.35, 0.35), darkSteelMat);
+      beamBot.position.set(0, 0.35, sz);
+      obsGroup.add(beamTop, beamBot);
+    }
+
+    // 2. West 151F Observatory Welcome Deck + Express Shuttle Elevator Doors
+    const westSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.5, 1.5),
+      new THREE.MeshBasicMaterial({ map: createHubSignTexture('151F SKY DECK', '613m 최상층 전망대 · 유리 스카이워크', '#0f172a', '#fbbf24') }),
+    );
+    westSign.position.set(f151.westX, 4.1, 7.3);
+
+    const doorL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.5, 0.16), elevDoorMat);
+    doorL.position.set(f151.westX - 0.7, 1.55, 7.2);
+    const doorR = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.5, 0.16), elevDoorMat);
+    doorR.position.set(f151.westX + 0.7, 1.55, 7.2);
+    obsGroup.add(westSign, doorL, doorR);
+
+    // 3. East 151F Sky Lounge & Gift Counter + Panoramic Scopes & Ceiling Halo
+    const giftCounter = new THREE.Mesh(new THREE.BoxGeometry(10, 1.1, 2.2), woodMat);
+    giftCounter.position.set(f151.eastX, 0.85, -10);
+    const giftSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.8, 1.3),
+      new THREE.MeshBasicMaterial({ map: createHubSignTexture('151 SKY LOUNGE & GIFT', '송도 최고층 기념품 · 전망 라운지', '#1f1813', '#d4af37') }),
+    );
+    giftSign.position.set(f151.eastX, 3.6, -10);
+    obsGroup.add(giftCounter, giftSign);
+
+    for (const cx of [f151.westX, f151.eastX]) {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(10, 0.18, 8, 48), warmLedMat);
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(cx, 8.6, 0);
+      obsGroup.add(halo);
+
+      for (const angDeg of [0, 60, 120, 180, 240, 300]) {
+        const ang = THREE.MathUtils.degToRad(angDeg);
+        const sx = cx + Math.cos(ang) * 16;
+        const sz = Math.sin(ang) * 14;
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 1.35, 10), goldTrimMat);
+        stand.position.set(sx, 1.0, sz);
+        const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.75, 10), goldTrimMat);
+        scope.rotation.z = Math.PI / 2 - 0.12;
+        scope.rotation.y = -ang;
+        scope.position.set(sx, 1.68, sz);
+        obsGroup.add(stand, scope);
+      }
+    }
+  }
+
   const hubElevatorAnchors = {
     office: { x: -158, y: 0, z: 0 },
     sky140: { x: 0, y: 0, z: -157 },
     hotel: { x: 158, y: 0, z: 0 },
     sky140Top: { x: 0, y: f140 ? f140.y : 534.7, z: -4.2 },
+    sky151Top: { x: f151 ? f151.westX : -47.2, y: f151 ? f151.y : 574.0, z: 8.6 },
   };
 
   const hubPresets = {
@@ -379,6 +464,10 @@ export function buildAnnexHubs(parentGroup, floorMap) {
     skyCafe140: {
       position: new THREE.Vector3(18, (f140 ? f140.y : 534.7) + 4.5, 14),
       target: new THREE.Vector3(-4, (f140 ? f140.y : 534.7) + 1.8, 0),
+    },
+    skyDeck151: {
+      position: new THREE.Vector3(-24, (f151 ? f151.y : 574.0) + 6.5, 42),
+      target: new THREE.Vector3(0, (f151 ? f151.y : 574.0) + 2.2, 0),
     },
   };
 

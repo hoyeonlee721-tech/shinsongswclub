@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const EYE_HEIGHT = 1.65;
-const SKYBRIDGE_FLOORS = new Set([50, 100, 140]);
+const SKYBRIDGE_FLOORS = new Set([50, 100, 140, 151]);
 
 /**
  * First-person walking, escalator-riding, exit-portal, and floor-hopping controller
@@ -227,6 +227,10 @@ export class TowerWalkController {
         cam.position.set(0, eyeY, 0);
         this.yaw = 0;
         this.pitch = 0;
+      } else if (fl.floor === 151) {
+        cam.position.set(fl.westX, eyeY, 13.5);
+        this.yaw = 0;
+        this.pitch = 0;
       } else {
         const cx = this.zone === 'east' || this.zone === 'hotel' ? fl.eastX : fl.westX;
         cam.position.set(cx, eyeY, fl.halfD * 0.65);
@@ -265,6 +269,7 @@ export class TowerWalkController {
     else if (fl.floor === 1 && z <= -122) zoneLabel = '북측 140F 전망·카페 허브';
     else if (fl.floor === 1 && x >= 122) zoneLabel = '동측 호텔 전용 로비';
     else if (fl.floor === 140 && Math.abs(x) <= 28) zoneLabel = '140F 스카이브릿지 전망·카페';
+    else if (fl.floor === 151) zoneLabel = '151F 스카이데크 · 유리 스카이워크';
     else if (fl.floor >= 7) zoneLabel = x >= 0 ? '동측 타워 (호텔)' : '서측 타워 (사무)';
 
     this.uiRefs.locationBadge.textContent = `${zoneLabel} · ${fl.label} (표고 ${fl.y.toFixed(1)}m · 1.65m 시점)`;
@@ -433,8 +438,8 @@ export class TowerWalkController {
           candidates.push(['hotel', '동측 호텔 허브 엘리베이터']);
         }
       } else {
-        if (this.currentFloor === 140) {
-          candidates.push(['sky140', '140F 직통 셔틀 (1F 허브 하행)']);
+        if (this.currentFloor === 140 || this.currentFloor === 151) {
+          candidates.push(['sky140', '140F·151F 전망대 직통 셔틀']);
         }
         candidates.push([cam.x < 0 ? 'office' : 'hotel', cam.x < 0 ? '사무동 엘리베이터' : '호텔 엘리베이터']);
       }

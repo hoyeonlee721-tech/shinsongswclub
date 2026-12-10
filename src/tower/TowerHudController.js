@@ -111,6 +111,10 @@ export class TowerHudController {
       this.sceneManager.flyTo(new THREE.Vector3(18, fl.y + 5, 16), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
       return;
     }
+    if (fl.floor === 151) {
+      this.sceneManager.flyTo(new THREE.Vector3(-24, fl.y + 6.5, 42), new THREE.Vector3(0, fl.y + 2.2, 0), 0.75);
+      return;
+    }
     if (this.selectedZone === 'mall' && fl.floor <= 6) {
       this.sceneManager.flyTo(new THREE.Vector3(48, fl.y + 10, 56), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
       return;
