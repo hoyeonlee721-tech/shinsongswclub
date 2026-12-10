@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shinsong-grid-canvas",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-10",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GRID_ROOM",
+        "class_name": "GridCanvasRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["GridCanvasRoom"]
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "FIREBASE_PROJECT_ID": ""
+  }
+}

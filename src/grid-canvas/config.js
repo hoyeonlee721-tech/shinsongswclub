@@ -1,0 +1,24 @@
+export const API_BASE_URL = 'https://grid-api.shinsongsw.club';
+export const WS_URL = 'wss://grid-api.shinsongsw.club/ws';
+
+export const MAX_INK_METERS = 1000;
+export const CHARGE_INTERVAL_SEC = 600;
+export const CHARGE_AMOUNT_METERS = 10;
+
+// Firebase 웹 앱 설정이 연결되면 아래 값을 채워 Google 로그인을 활성화하세요.
+export const FIREBASE_CONFIG = {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  storageBucket: '',
+  messagingSenderId: '',
+  appId: '',
+};
+
+export function isFirebaseConfigured() {
+  return Boolean(
+    FIREBASE_CONFIG.apiKey &&
+      FIREBASE_CONFIG.authDomain &&
+      FIREBASE_CONFIG.projectId,
+  );
+}
