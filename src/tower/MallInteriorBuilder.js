@@ -73,7 +73,7 @@ function createCinemaScreenTexture(hallLabel, subtitle) {
  * Builds rich department-store interiors across 1F-6F along the r=58..85m outer ring,
  * keeping the r=28..56m promenade and elevator cores completely open, with distance culling.
  */
-export function buildMallInteriors(parentGroup) {
+export function buildMallInteriors(parentGroup, floorMap = null) {
   const mallFloorInteriorGroups = new Map();
 
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xe7e0d4, roughness: 0.78 });
@@ -213,13 +213,14 @@ export function buildMallInteriors(parentGroup) {
 
   // Build Floors 1F through 5F
   for (let fNum = 1; fNum <= 5; fNum += 1) {
+    const flSpec = floorMap?.get(fNum);
     const fg = new THREE.Group();
     fg.name = `MallInterior_${fNum}F`;
-    fg.position.y = fNum === 1 ? 0 : 6.5 + (fNum - 2) * 5.5;
+    fg.position.y = flSpec ? flSpec.y : (fNum === 1 ? 0 : 5.2 + (fNum - 2) * 4.8);
     parentGroup.add(fg);
     mallFloorInteriorGroups.set(fNum, fg);
 
-    const floorH = fNum === 1 ? 6.5 : 5.5;
+    const floorH = flSpec ? flSpec.height : (fNum === 1 ? 5.2 : 4.8);
     const shops = floorSpecs[fNum];
     const garmentTransforms = [];
 
@@ -381,13 +382,14 @@ export function buildMallInteriors(parentGroup) {
 
   // 6F: 151 MULTIPLEX CINEMA (Lobby Snack Bar + Poster Lightboxes + 4 Walkable Theater Halls)
   {
+    const fl6Spec = floorMap?.get(6);
     const fg6 = new THREE.Group();
     fg6.name = 'MallInterior_6F';
-    fg6.position.y = 6.5 + 4 * 5.5; // 28.5m (matches 6F floor elevation)
+    fg6.position.y = fl6Spec ? fl6Spec.y : 24.4;
     parentGroup.add(fg6);
     mallFloorInteriorGroups.set(6, fg6);
 
-    const floorH = 5.5;
+    const floorH = fl6Spec ? fl6Spec.height : 4.8;
 
     // 1. Cinema Ticket & Popcorn Concourse Bar (north promenade z=-56)
     const snackCounter = new THREE.Mesh(
@@ -446,11 +448,12 @@ export function buildMallInteriors(parentGroup) {
       hg.add(portalHeader);
 
       // Giant glowing widescreen movie screen on back wall
+      const screenH = Math.min(3.6, wallH - 0.8);
       const screen = new THREE.Mesh(
-        new THREE.PlaneGeometry(hallW - 4.5, 4.1),
+        new THREE.PlaneGeometry(hallW - 4.5, screenH),
         new THREE.MeshBasicMaterial({ map: createCinemaScreenTexture(hTitle, hSub) }),
       );
-      screen.position.set(0, 2.65, -hallD * 0.5 + 0.35);
+      screen.position.set(0, screenH * 0.5 + 0.45, -hallD * 0.5 + 0.35);
       hg.add(screen);
 
       // Tiered stadium seating risers + red velvet seats (5 rows x 14 seats)

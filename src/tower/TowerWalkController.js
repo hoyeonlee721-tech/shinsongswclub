@@ -30,6 +30,16 @@ export class TowerWalkController {
     this._bindEvents();
   }
 
+  resetView() {
+    this.pitch = 0;
+    const cam = this.sceneManager.camera;
+    cam.up.set(0, 1, 0);
+    cam.rotation.order = 'YXZ';
+    cam.rotation.z = 0;
+    cam.rotation.x = 0;
+    cam.rotation.y = this.yaw;
+  }
+
   setElevatorController(elevCtrl) {
     this.elevatorController = elevCtrl;
   }
@@ -46,6 +56,8 @@ export class TowerWalkController {
     window.addEventListener('mousemove', (e) => {
       if (!this.active) return;
       if (document.pointerLockElement === dom) {
+        // Guard against Chromium PointerLock first-frame movement spikes
+        if (Math.abs(e.movementX) > 120 || Math.abs(e.movementY) > 120) return;
         this.yaw -= e.movementX * 0.0022;
         this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0022, -1.35, 1.35);
       } else if (this.dragging) {
@@ -85,6 +97,8 @@ export class TowerWalkController {
       } else if (e.code === 'KeyQ') {
         if (this.elevatorController?.isRiding()) return;
         this.stepFloor(-1);
+      } else if (e.code === 'KeyR') {
+        this.resetView();
       } else if (e.code === 'PageUp') {
         if (!this.elevatorController?.isRiding()) this.stepFloor(1);
       } else if (e.code === 'PageDown') {
@@ -130,6 +144,11 @@ export class TowerWalkController {
     this.escalatorRide = null;
     this.sceneManager.controls.enabled = false;
     this.sceneManager.transition = null;
+
+    const cam = this.sceneManager.camera;
+    cam.up.set(0, 1, 0);
+    cam.rotation.order = 'YXZ';
+    cam.rotation.z = 0;
 
     this.uiRefs.walkBanner?.classList.add('visible');
     this.uiRefs.crosshair?.classList.add('visible');
@@ -488,9 +507,11 @@ export class TowerWalkController {
     if (!this.active) return;
 
     const cam = this.sceneManager.camera;
+    cam.up.set(0, 1, 0);
     cam.rotation.order = 'YXZ';
     cam.rotation.y = this.yaw;
     cam.rotation.x = this.pitch;
+    cam.rotation.z = 0;
 
     if (this.escalatorCooldown > 0) {
       this.escalatorCooldown = Math.max(0, this.escalatorCooldown - dt);

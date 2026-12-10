@@ -457,6 +457,93 @@ export function buildUndergroundParking(parkingRoot, exitsGroup) {
   buildVehiclePortal(-178, -50, Math.PI * 0.5, '주차장 입구·출구 IN', -3, -106, -15);
   buildVehiclePortal(178, 50, -Math.PI * 0.5, '주차장 출구 EXIT', -3, 106, 15);
 
+  // Visible ground-level asphalt approach driveways (from +/-235m Songdo avenues) + sloped open ramp trenches
+  const roadAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.88 });
+  const yellowLineMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.65 });
+  const whiteLineMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
+  const trenchWallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 });
+  const portalDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+  const bollardMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
+
+  const buildSurfaceDrivewayAndTrench = (isWest) => {
+    const dir = isWest ? -1 : 1;
+    const portalX = dir * 178;
+    const roadX = dir * 235;
+    const z = isWest ? -50 : 50;
+    const roadLen = Math.abs(roadX - portalX) + 8;
+    const midRoadX = (portalX + roadX) * 0.5;
+
+    // 2-lane asphalt driveway connecting Songdo avenue (x=+/-235) to parking portal (x=+/-178)
+    const driveway = new THREE.Mesh(new THREE.BoxGeometry(roadLen, 0.12, 11.4), roadAsphaltMat);
+    driveway.position.set(midRoadX, 0.08, z);
+    driveway.receiveShadow = true;
+    exitsGroup.add(driveway);
+
+    // Center yellow double line & white edge lines
+    for (const dy of [-0.22, 0.22]) {
+      const yLine = new THREE.Mesh(new THREE.BoxGeometry(roadLen, 0.02, 0.16), yellowLineMat);
+      yLine.position.set(midRoadX, 0.15, z + dy);
+      exitsGroup.add(yLine);
+    }
+    for (const ez of [-5.2, 5.2]) {
+      const wLine = new THREE.Mesh(new THREE.BoxGeometry(roadLen, 0.02, 0.2), whiteLineMat);
+      wLine.position.set(midRoadX, 0.15, z + ez);
+      exitsGroup.add(wLine);
+    }
+
+    // Open sloped concrete vehicle ramp descending from portalX (y=0) toward basement (y=-5.4m)
+    const trenchInnerX = dir * 150;
+    const dx = trenchInnerX - portalX;
+    const dy = -5.4;
+    const horiz = Math.abs(dx);
+    const fullLen = Math.hypot(horiz, dy);
+    const slopeAngle = Math.atan2(-dy, horiz);
+
+    const trench = new THREE.Group();
+    trench.position.set((portalX + trenchInnerX) * 0.5, dy * 0.5, z);
+
+    const rampDeck = new THREE.Mesh(new THREE.BoxGeometry(fullLen, 0.35, 10.6), roadAsphaltMat);
+    rampDeck.rotation.z = isWest ? -slopeAngle : slopeAngle;
+    trench.add(rampDeck);
+
+    // Side concrete retaining walls & safety curbs
+    for (const wz of [-5.5, 5.5]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(horiz, 6.2, 0.55), trenchWallMat);
+      wall.position.set(0, 0.2, wz);
+      trench.add(wall);
+    }
+
+    // Dark tunnel mouth + clearance bar at underground entry
+    const tunnelMouth = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.4, 10.4), portalDarkMat);
+    tunnelMouth.position.set(isWest ? horiz * 0.5 - 0.8 : -horiz * 0.5 + 0.8, -0.8, 0);
+    trench.add(tunnelMouth);
+
+    const clearanceBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.35, 0.65, 10.6),
+      new THREE.MeshBasicMaterial({
+        map: createParkingSignTexture(isWest ? '지하주차장 진입 · 높이제한 2.3m' : '지상 출차 방향 · 서행', '#1e293b', '#facc15'),
+      }),
+    );
+    clearanceBar.position.set(isWest ? -horiz * 0.32 : horiz * 0.32, 3.1, 0);
+    clearanceBar.rotation.y = isWest ? -Math.PI * 0.5 : Math.PI * 0.5;
+    trench.add(clearanceBar);
+
+    // Safety bollards along approach curb
+    for (let i = 0; i < 4; i += 1) {
+      const bx = portalX + dir * (6 + i * 10);
+      for (const bz of [z - 5.9, z + 5.9]) {
+        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.9, 8), bollardMat);
+        bollard.position.set(bx, 0.52, bz);
+        exitsGroup.add(bollard);
+      }
+    }
+
+    exitsGroup.add(trench);
+  };
+
+  buildSurfaceDrivewayAndTrench(true);
+  buildSurfaceDrivewayAndTrench(false);
+
   // 4 Diagonal Pedestrian Exit Pavilions at Ground Level (1번 ~ 4번 출구)
   const exitAnglesDeg = [45, 135, 225, 315];
   exitAnglesDeg.forEach((deg, idx) => {

@@ -7,13 +7,13 @@ import { buildSurroundingCity } from './SurroundingCityBuilder.js';
 const TRANSFER_FLOORS = new Set([50, 100, 140]);
 
 /**
- * Computes widened ~2.77x floor-area tapering tower center offset & chamfered half-dimensions at height y.
+ * Computes 1.5x floor-area tapering tower center offset & chamfered half-dimensions at height y.
  */
-export function getTowerProfileAtY(y) {
-  const t = Math.max(0, Math.min(1, y / 584));
-  const centerOffset = 58.0 - 11.0 * Math.pow(t, 1.2);
-  const halfW = 39.5 - 14.5 * Math.pow(t, 0.92);
-  const halfD = 32.0 - 11.5 * Math.pow(t, 0.92);
+export function getTowerProfileAtY(y, maxTowerY = 593.3) {
+  const t = Math.max(0, Math.min(1, y / maxTowerY));
+  const centerOffset = 62.5 - 11.5 * Math.pow(t, 1.2);
+  const halfW = 48.4 - 17.8 * Math.pow(t, 0.92);
+  const halfD = 39.2 - 14.1 * Math.pow(t, 0.92);
   const chamfer = Math.min(halfW, halfD) * 0.24;
   return {
     t,
@@ -27,10 +27,11 @@ export function getTowerProfileAtY(y) {
 }
 
 /**
- * Generates the exact vertical floor schedule from B2 (-14m) through 151F (584m),
- * with crown spires reaching 613.0 m.
+ * Generates the exact vertical floor schedule from B6 (-32m) through 151F (593.3m),
+ * with crown spires reaching 622.3 m.
  */
 export function buildFloorSchedule() {
+  const maxTowerY = 593.3;
   const floors = [];
 
   for (let i = 0; i < 4; i += 1) {
@@ -43,7 +44,7 @@ export function buildFloorSchedule() {
       height: 4.5,
       zone: 'parking',
       note: `지하 주차장 B${Math.abs(f)}층 (4.5m)`,
-      ...getTowerProfileAtY(0),
+      ...getTowerProfileAtY(0, maxTowerY),
     });
   }
 
@@ -54,7 +55,7 @@ export function buildFloorSchedule() {
     height: 7.0,
     zone: 'roots',
     note: '하부 뿌리 광장 (선큰)',
-    ...getTowerProfileAtY(0),
+    ...getTowerProfileAtY(0, maxTowerY),
   });
   floors.push({
     floor: -1,
@@ -63,12 +64,12 @@ export function buildFloorSchedule() {
     height: 7.0,
     zone: 'roots',
     note: '쇼핑몰 지하 아트리움',
-    ...getTowerProfileAtY(0),
+    ...getTowerProfileAtY(0, maxTowerY),
   });
 
-  // 1F (6.5m) + 2F..6F (5 x 5.5m = 27.5m) => mall roof at 34.0m
+  // 1F (5.2m, clear ~5.0m) + 2F..6F (5 x 4.8m = 24.0m) => mall roof at 29.2m
   const mallNotes = {
-    1: '그랜드 로비 · 명품·뷰티관',
+    1: '그랜드 로비 · 명품·뷰티관 (층고 5.2m)',
     2: '패션 · 의류(옷가게) 전문관',
     3: '스포츠 · 라이프 · 북카페',
     4: '가전 · 리빙 · 키즈관',
@@ -77,7 +78,7 @@ export function buildFloorSchedule() {
   };
   let y = 0.0;
   for (let f = 1; f <= 6; f += 1) {
-    const h = f === 1 ? 6.5 : 5.5;
+    const h = f === 1 ? 5.2 : 4.8;
     floors.push({
       floor: f,
       label: `${f}F`,
@@ -85,15 +86,15 @@ export function buildFloorSchedule() {
       height: h,
       zone: 'mall',
       note: mallNotes[f] || `백화점 쇼핑몰 ${f}층`,
-      ...getTowerProfileAtY(y),
+      ...getTowerProfileAtY(y, maxTowerY),
     });
     y += h;
   }
 
-  // 7F..150F (144 floors: 3 transfer/skybridge floors at 6.10m + 141 standard at 3.70m = 540.0m => 574.0m)
+  // 7F..150F (144 floors: 3 transfer/skybridge floors at 6.1m + 141 standard at 3.8m => 583.3m)
   for (let f = 7; f <= 150; f += 1) {
     const isBridge = TRANSFER_FLOORS.has(f);
-    const h = isBridge ? 6.1 : 3.7;
+    const h = isBridge ? 6.1 : 3.8;
     floors.push({
       floor: f,
       label: `${f}F`,
@@ -105,13 +106,13 @@ export function buildFloorSchedule() {
           ? '140층 스카이브릿지 전망대 · 스카이 카페 (선개장)'
           : isBridge
             ? `${f}층 스카이브릿지 연결층`
-            : `타워 기준층 (${f}F)`,
-      ...getTowerProfileAtY(y),
+            : `타워 기준층 (${f}F · 층고 3.8m)`,
+      ...getTowerProfileAtY(y, maxTowerY),
     });
     y += h;
   }
 
-  // 151F Observatory: 574.0 .. 584.0 m (+ 29m crown spires => 613.0 m pinnacle)
+  // 151F Observatory: 583.3 .. 593.3 m (+ 29m crown spires => 622.3 m pinnacle)
   floors.push({
     floor: 151,
     label: '151F',
@@ -119,7 +120,7 @@ export function buildFloorSchedule() {
     height: 10.0,
     zone: 'observatory',
     note: '151층 최상층 스카이데크 · 유리 스카이워크 (선개장)',
-    ...getTowerProfileAtY(y),
+    ...getTowerProfileAtY(y, maxTowerY),
   });
 
   return floors;
@@ -162,8 +163,8 @@ function createTowerCurtainTexture() {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // Deep architectural cobalt/sapphire-blue glass curtain wall (8 floors high per tile)
-  ctx.fillStyle = '#1b4973';
+  // Bright sky-blue architectural glass curtain wall (8 floors high per tile)
+  ctx.fillStyle = '#52b6f5';
   ctx.fillRect(0, 0, 512, 512);
 
   const floors = 8;
@@ -173,18 +174,18 @@ function createTowerCurtainTexture() {
 
   for (let r = 0; r < floors; r += 1) {
     const ry = r * rowH;
-    // Anodized dark steel-slate floor spandrel
-    ctx.fillStyle = '#2b3d52';
-    ctx.fillRect(0, ry, 512, rowH * 0.24);
+    // Light silver-blue floor spandrel
+    ctx.fillStyle = '#5b84b1';
+    ctx.fillRect(0, ry, 512, rowH * 0.22);
 
-    // Rich blue-glass reflection variation
+    // Bright sky-blue glass pane reflection variation
     for (let c = 0; c < cols; c += 1) {
       const cx = c * colW;
-      ctx.fillStyle = (r + c) % 3 === 0 ? '#2b6ea6' : (r + c) % 2 === 0 ? '#1f588a' : '#184770';
-      ctx.fillRect(cx + 2, ry + rowH * 0.24, colW - 4, rowH * 0.74);
+      ctx.fillStyle = (r + c) % 3 === 0 ? '#7dd3fc' : (r + c) % 2 === 0 ? '#60c5fa' : '#38bdf8';
+      ctx.fillRect(cx + 2, ry + rowH * 0.22, colW - 4, rowH * 0.76);
 
-      // Sleek titanium vertical mullion
-      ctx.fillStyle = '#3c5066';
+      // Slim sky-silver vertical mullion
+      ctx.fillStyle = '#bae6fd';
       ctx.fillRect(cx, ry, 2, rowH);
     }
   }
@@ -515,9 +516,13 @@ export function buildIncheonTower(scene) {
     root.add(grp);
   });
 
+  const mallTopY = floorMap.get(7)?.y ?? 29.2;
+  const f151Ref = floorMap.get(151);
+  const topTowerY = f151Ref ? f151Ref.y + f151Ref.height : 593.3;
+
   const surroundingCity = buildSurroundingCity(layers.cityBackdrop);
   const parkingSystem = buildUndergroundParking(layers.parking, layers.exits);
-  const mallInteriorSystem = buildMallInteriors(layers.mallInteriors);
+  const mallInteriorSystem = buildMallInteriors(layers.mallInteriors, floorMap);
   const annexSystem = buildAnnexHubs(layers.annexHubs, floorMap);
 
   // 1. Sunken Circular Basin (-14m, r=160m) + Outer Ground Plane
@@ -733,48 +738,52 @@ export function buildIncheonTower(scene) {
     layers.floorSlabs.add(slabInst, coreInst, colInst);
   }
 
-  // 3. Blue Translucent Tapering Exterior Curtain-Wall Skin + Sculptural Crown Spires (up to 613.0 m)
+  // 3. Sky-Blue Translucent Tapering Exterior Curtain-Wall Skin + Sculptural Crown Spires
   {
     const curtainMat = new THREE.MeshStandardMaterial({
       map: createTowerCurtainTexture(),
+      color: 0xe0f2fe,
       transparent: true,
-      opacity: 0.74,
-      roughness: 0.12,
-      metalness: 0.72,
+      opacity: 0.78,
+      roughness: 0.14,
+      metalness: 0.48,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
 
     for (const isEast of [false, true]) {
-      const skinMesh = new THREE.Mesh(buildTaperingTowerSkinGeometry(isEast, 34.0, 584.0, 34), curtainMat);
+      const skinMesh = new THREE.Mesh(
+        buildTaperingTowerSkinGeometry(isEast, mallTopY, topTowerY, 34),
+        curtainMat,
+      );
       skinMesh.renderOrder = 2;
       layers.towerShell.add(skinMesh);
 
-      // Crown & twin pinnacle spire from 584.0m to 613.0m (metallic steel-blue titanium)
-      const topProf = getTowerProfileAtY(584);
+      // Crown & twin pinnacle spire above topTowerY (+29m)
+      const topProf = getTowerProfileAtY(topTowerY, topTowerY);
       const cx = isEast ? topProf.eastX : topProf.westX;
 
       const crownMesh = new THREE.Mesh(
         new THREE.CylinderGeometry(topProf.halfD * 0.45, topProf.halfW * 0.92, 12, 8),
-        new THREE.MeshStandardMaterial({ color: 0x6f8ca8, roughness: 0.28, metalness: 0.68 }),
+        new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.25, metalness: 0.52 }),
       );
-      crownMesh.position.set(cx, 590.0, 0);
+      crownMesh.position.set(cx, topTowerY + 6.0, 0);
       crownMesh.rotation.y = Math.PI / 8;
       crownMesh.castShadow = true;
       layers.towerShell.add(crownMesh);
 
       const spireMast = new THREE.Mesh(
         new THREE.CylinderGeometry(0.18, 1.35, 19.0, 12),
-        new THREE.MeshStandardMaterial({ color: 0x9ab3cc, roughness: 0.22, metalness: 0.78 }),
+        new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.22, metalness: 0.65 }),
       );
-      spireMast.position.set(cx, 603.5, 0); // Top is exactly 603.5 + 9.5 = 613.0 m
+      spireMast.position.set(cx, topTowerY + 19.5, 0);
       layers.towerShell.add(spireMast);
 
       const beacon = new THREE.Mesh(
         new THREE.SphereGeometry(0.55, 12, 12),
         new THREE.MeshStandardMaterial({ color: 0xff4d4d, emissive: 0xff2222, emissiveIntensity: 1.6 }),
       );
-      beacon.position.set(cx, 612.8, 0);
+      beacon.position.set(cx, topTowerY + 28.8, 0);
       layers.towerShell.add(beacon);
     }
   }
@@ -783,11 +792,11 @@ export function buildIncheonTower(scene) {
   {
     const trussMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.34, metalness: 0.68 });
     const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x3882b8,
+      color: 0x60c5fa,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.46,
       roughness: 0.12,
-      metalness: 0.55,
+      metalness: 0.48,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -843,10 +852,10 @@ export function buildIncheonTower(scene) {
     }
   }
 
-  // 5. Lower White Cylindrical Department-Store Shopping Mall Shell (r = 118m, y = 0..34m)
+  // 5. Lower White Cylindrical Department-Store Shopping Mall Shell (r = 118m, y = 0..mallTopY)
   {
     const mallR = 118.0;
-    const mallH = 34.0;
+    const mallH = mallTopY;
     const whiteMat = new THREE.MeshStandardMaterial({
       color: 0xf6f7f9,
       roughness: 0.46,
@@ -1225,10 +1234,10 @@ export function buildIncheonTower(scene) {
 
     // Mall Inter-Floor Elevator Core at (0, 62) (strictly B6 ~ 6F)
     const mallElevCore = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 34, 6.5),
+      new THREE.BoxGeometry(10, mallTopY, 6.5),
       new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.6 }),
     );
-    mallElevCore.position.set(0, 17, 65.5);
+    mallElevCore.position.set(0, mallTopY * 0.5, 65.5);
     layers.mallFloors.add(mallElevCore);
 
     // 1F Grand Mall Lobby planters with lush indoor atrium trees & wood seating
