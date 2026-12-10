@@ -525,7 +525,8 @@ export function buildUndergroundParking(parkingRoot, exitsGroup) {
       return;
     }
 
-    const isUnderground = cameraPos.y <= 6.0 || (activeFloor !== null && activeFloor <= -1);
+    const isUnderground =
+      cameraPos.y <= 4.0 && (activeFloor === null || activeFloor <= -1);
     if (!isUnderground) {
       rampsGroup.visible = false;
       for (const fg of basementFloorGroups.values()) {

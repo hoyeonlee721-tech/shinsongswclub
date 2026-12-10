@@ -60,6 +60,12 @@ function bootstrapTower() {
         activeFloor,
         hudController.cutawayMode,
       );
+      tower.updateAerialUndergroundMask?.(
+        sceneManager.camera.position,
+        activeFloor,
+        hudController.cutawayMode,
+        hudController.rootUserVisible,
+      );
       tower.mallInteriorSystem?.updateMallVisibility(
         sceneManager.camera.position,
         activeFloor,
@@ -73,6 +79,7 @@ function bootstrapTower() {
 
     tower.updateFloorWindow(sceneManager.camera.position, 1, sceneManager.getFloorWindowRadius());
     tower.parkingSystem?.updateParkingVisibility(sceneManager.camera.position, null, false);
+    tower.updateAerialUndergroundMask?.(sceneManager.camera.position, null, false, true);
     tower.mallInteriorSystem?.updateMallVisibility(sceneManager.camera.position, null);
     sceneManager.start();
     loadingOverlay?.classList.add('hidden');

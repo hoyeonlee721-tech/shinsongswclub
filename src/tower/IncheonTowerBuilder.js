@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildUndergroundParking } from './UndergroundParkingBuilder.js';
 import { buildMallInteriors } from './MallInteriorBuilder.js';
 import { buildAnnexHubs } from './AnnexHubsBuilder.js';
+import { buildSurroundingCity } from './SurroundingCityBuilder.js';
 
 const TRANSFER_FLOORS = new Set([50, 100, 140]);
 
@@ -495,6 +496,7 @@ export function buildIncheonTower(scene) {
 
   const layers = {
     siteGround: new THREE.Group(),
+    cityBackdrop: new THREE.Group(),
     parking: new THREE.Group(),
     exits: new THREE.Group(),
     towerShell: new THREE.Group(),
@@ -513,6 +515,7 @@ export function buildIncheonTower(scene) {
     root.add(grp);
   });
 
+  const surroundingCity = buildSurroundingCity(layers.cityBackdrop);
   const parkingSystem = buildUndergroundParking(layers.parking, layers.exits);
   const mallInteriorSystem = buildMallInteriors(layers.mallInteriors);
   const annexSystem = buildAnnexHubs(layers.annexHubs, floorMap);
@@ -632,6 +635,35 @@ export function buildIncheonTower(scene) {
     rimParapet.rotation.x = Math.PI / 2;
     rimParapet.position.y = 0.55;
     layers.siteGround.add(rimParapet);
+  }
+
+  // Opaque aerial plaza cap sealing the r = 117.5..160.5m sunken moat in aerial views
+  const aerialPlazaCap = new THREE.Mesh(
+    new THREE.RingGeometry(117.5, 160.5, 72),
+    new THREE.MeshStandardMaterial({
+      color: 0xd6d3cb,
+      roughness: 0.78,
+      metalness: 0.05,
+    }),
+  );
+  aerialPlazaCap.name = 'AerialPlazaCap';
+  aerialPlazaCap.rotation.x = -Math.PI / 2;
+  aerialPlazaCap.position.y = -0.04;
+  aerialPlazaCap.visible = false;
+  layers.siteGround.add(aerialPlazaCap);
+
+  function updateAerialUndergroundMask(
+    cameraPos,
+    activeFloor = null,
+    cutawayMode = false,
+    rootUserVisible = true,
+  ) {
+    const isAerial =
+      !cutawayMode &&
+      (activeFloor === null || activeFloor >= 1) &&
+      cameraPos.y > 42.0;
+    aerialPlazaCap.visible = isAerial;
+    layers.rootStructures.visible = isAerial ? false : rootUserVisible;
   }
 
   // 2. All 151 x 2 Floor Slabs + Central Concrete Cores + Perimeter Mega-Columns (InstancedMesh)
@@ -1390,11 +1422,13 @@ export function buildIncheonTower(scene) {
     floors,
     floorMap,
     presets,
+    surroundingCity,
     parkingSystem,
     mallInteriorSystem,
     annexSystem,
     escalatorSpecs,
     updateEscalators: animateEscalatorSteps,
+    updateAerialUndergroundMask,
     updateFloorWindow,
   };
 }

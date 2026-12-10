@@ -13,6 +13,7 @@ export class TowerHudController {
     this.selectedZone = 'mall';
     this.selectedFloor = 1;
     this.cutawayMode = false;
+    this.rootUserVisible = true;
 
     this._bindCollapse();
     this._bindPresets();
@@ -39,10 +40,19 @@ export class TowerHudController {
     if (this.tower.layers.siteGround) {
       this.tower.layers.siteGround.visible = !this.cutawayMode;
     }
+    const activeFloor = this.walkController.active
+      ? this.walkController.currentFloor
+      : null;
     this.tower.parkingSystem?.updateParkingVisibility(
       this.sceneManager.camera.position,
-      this.walkController.active ? this.walkController.currentFloor : null,
+      activeFloor,
       this.cutawayMode,
+    );
+    this.tower.updateAerialUndergroundMask?.(
+      this.sceneManager.camera.position,
+      activeFloor,
+      this.cutawayMode,
+      this.rootUserVisible,
     );
   }
 
@@ -217,6 +227,9 @@ export class TowerHudController {
     document.querySelectorAll('input[data-layer]').forEach((checkbox) => {
       checkbox.addEventListener('change', () => {
         const key = checkbox.dataset.layer;
+        if (key === 'rootStructures') {
+          this.rootUserVisible = checkbox.checked;
+        }
         const group = this.tower.layers[key];
         if (group) {
           group.visible = checkbox.checked;
