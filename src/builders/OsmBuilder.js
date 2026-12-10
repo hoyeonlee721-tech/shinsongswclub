@@ -466,7 +466,7 @@ function createCommercialPlazaTexture(variant = 0) {
 function buildCommercialPlazaFromFootprint(pts, cx, cz, heightM = 25, variant = 0) {
   const g = new THREE.Group();
   g.name = `OsmCommercialPlaza-${variant}`;
-  const wallH = Math.max(22, Math.min(29, heightM));
+  const wallH = Math.max(10, Math.min(29, heightM));
   const tileSpanM = 32;
 
   const positions = [];
@@ -1129,10 +1129,15 @@ out skel qt;
               ? 42
               : 14;
 
-        if (isApt && pLocal.x >= -30 && pLocal.x <= 178 && pLocal.z >= 260 && pLocal.z <= 470) {
-          const rawLabel = (w.tags['addr:housenumber'] || w.tags.name || '').match(/\d{3}/)?.[0];
-          const dongLabel = rawLabel || String(101 + (bldgCount % 12));
-          this.osmGroup.add(buildEoullimFromFootprint(pts, cx, cz, heightM, dongLabel));
+        if (pLocal.x >= -90 && pLocal.x <= 178 && pLocal.z >= 258 && pLocal.z <= 545) {
+          if (isApt || heightM >= 22) {
+            const rawLabel = (w.tags['addr:housenumber'] || w.tags.name || '').match(/\d{3}/)?.[0];
+            const dongLabel = rawLabel || String(101 + (bldgCount % 12));
+            this.osmGroup.add(buildEoullimFromFootprint(pts, cx, cz, Math.max(heightM, 36), dongLabel));
+          } else {
+            const variant = bldgCount % 3;
+            this.osmGroup.add(buildCommercialPlazaFromFootprint(pts, cx, cz, Math.max(12, Math.min(18, heightM)), variant));
+          }
           bldgCount += 1;
           continue;
         }
