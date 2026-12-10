@@ -84,12 +84,12 @@
           <button type="button" class="quick-floor-btn" data-floor="-6">B6 주차장</button>
           <button type="button" class="quick-floor-btn" data-floor="-3">B3 EV주차</button>
           <button type="button" class="quick-floor-btn" data-floor="-2">B2 뿌리광장</button>
-          <button type="button" class="quick-floor-btn" data-floor="1">1F 로비</button>
-          <button type="button" class="quick-floor-btn" data-floor="3">3F 쇼핑몰</button>
-          <button type="button" class="quick-floor-btn" data-floor="50">50F 브릿지</button>
-          <button type="button" class="quick-floor-btn" data-floor="100">100F 브릿지</button>
-          <button type="button" class="quick-floor-btn" data-floor="140">140F 브릿지</button>
-          <button type="button" class="quick-floor-btn" data-floor="151">151F 최상층</button>
+          <button type="button" class="quick-floor-btn" data-floor="1">1F 명품·로비</button>
+          <button type="button" class="quick-floor-btn" data-floor="2">2F 옷가게</button>
+          <button type="button" class="quick-floor-btn" data-floor="3">3F 스포츠</button>
+          <button type="button" class="quick-floor-btn" data-floor="5">5F 식당가</button>
+          <button type="button" class="quick-floor-btn" data-floor="6">6F 영화관</button>
+          <button type="button" class="quick-floor-btn" data-floor="151">151F 전망대</button>
         </div>
 
         <div class="action-btn-stack">
@@ -97,7 +97,7 @@
             🚶 선택한 층 도보 진입 (1.65m)
           </button>
           <button id="board-elev-btn" type="button" class="elev-launch-btn">
-            🛗 초고속 엘리베이터 바로 탑승 (B6~151F)
+            🛗 엘리베이터 탑승 (B6~6F 운행 · 고층 통제)
           </button>
         </div>
         <p class="walk-mini-tip">
@@ -122,7 +122,11 @@
           </label>
           <label class="toggle-item">
             <input type="checkbox" data-layer="mallShell" checked />
-            <span>쇼핑몰 원기둥 화이트 외피</span>
+            <span>쇼핑몰 원기둥 화이트 외피·천장</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="mallInteriors" checked />
+            <span>백화점 매장·옷가게·식당·영화관</span>
           </label>
           <label class="toggle-item">
             <input type="checkbox" data-layer="rootStructures" checked />
@@ -189,9 +193,9 @@
     <div class="elev-tabs">
       <button type="button" class="elev-tab-btn" data-elev-tab="basement">지하 B6~B3</button>
       <button type="button" class="elev-tab-btn active" data-elev-tab="mall">쇼핑몰 B2~6F</button>
-      <button type="button" class="elev-tab-btn" data-elev-tab="low">저층 7~50F</button>
-      <button type="button" class="elev-tab-btn" data-elev-tab="mid">중층 51~100F</button>
-      <button type="button" class="elev-tab-btn" data-elev-tab="high">고층 101~151F</button>
+      <button type="button" class="elev-tab-btn" data-elev-tab="low">🔒 저층 7~50F</button>
+      <button type="button" class="elev-tab-btn" data-elev-tab="mid">🔒 중층 51~100F</button>
+      <button type="button" class="elev-tab-btn" data-elev-tab="high">🔒 고층 101~151F</button>
     </div>
     <div id="elevator-floor-grid" class="elev-grid"></div>
     <div class="elev-footer">

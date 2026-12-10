@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildUndergroundParking } from './UndergroundParkingBuilder.js';
+import { buildMallInteriors } from './MallInteriorBuilder.js';
 
 const TRANSFER_FLOORS = new Set([50, 100, 140]);
 
@@ -64,6 +65,14 @@ export function buildFloorSchedule() {
   });
 
   // 1F (6.5m) + 2F..6F (5 x 5.5m = 27.5m) => mall roof at 34.0m
+  const mallNotes = {
+    1: '그랜드 로비 · 명품·뷰티관',
+    2: '패션 · 의류(옷가게) 전문관',
+    3: '스포츠 · 라이프 · 북카페',
+    4: '가전 · 리빙 · 키즈관',
+    5: '프리미엄 식당가 · 푸드코트',
+    6: '151 멀티플렉스 영화관 (1~4관)',
+  };
   let y = 0.0;
   for (let f = 1; f <= 6; f += 1) {
     const h = f === 1 ? 6.5 : 5.5;
@@ -73,7 +82,7 @@ export function buildFloorSchedule() {
       y,
       height: h,
       zone: 'mall',
-      note: f === 1 ? '그랜드 로비 · 백화점 1층' : `원기둥 쇼핑몰 ${f}층`,
+      note: mallNotes[f] || `백화점 쇼핑몰 ${f}층`,
       ...getTowerProfileAtY(y),
     });
     y += h;
@@ -488,6 +497,7 @@ export function buildIncheonTower(scene) {
     mallShell: new THREE.Group(),
     rootStructures: new THREE.Group(),
     mallFloors: new THREE.Group(),
+    mallInteriors: new THREE.Group(),
     floorDetails: new THREE.Group(),
   };
 
@@ -497,6 +507,7 @@ export function buildIncheonTower(scene) {
   });
 
   const parkingSystem = buildUndergroundParking(layers.parking, layers.exits);
+  const mallInteriorSystem = buildMallInteriors(layers.mallInteriors);
 
   // 1. Sunken Circular Basin (-14m) + Outer Ground Plane (cutout r=128m)
   {
@@ -623,8 +634,8 @@ export function buildIncheonTower(scene) {
       roughness: 0.68,
       metalness: 0.1,
     });
-    const aboveFloors = floors.filter((f) => f.floor >= 1);
-    const slabInst = new THREE.InstancedMesh(unitSlabGeo, slabMat, aboveFloors.length * 2);
+    const towerOnlyFloors = floors.filter((f) => f.floor >= 7);
+    const slabInst = new THREE.InstancedMesh(unitSlabGeo, slabMat, towerOnlyFloors.length * 2);
     slabInst.castShadow = true;
     slabInst.receiveShadow = true;
 
@@ -636,7 +647,7 @@ export function buildIncheonTower(scene) {
 
     const colGeo = new THREE.BoxGeometry(1.15, 1, 1.15);
     const colMat = new THREE.MeshStandardMaterial({ color: 0x424d5b, roughness: 0.36, metalness: 0.55 });
-    const colInst = new THREE.InstancedMesh(colGeo, colMat, aboveFloors.length * 2 * 8);
+    const colInst = new THREE.InstancedMesh(colGeo, colMat, towerOnlyFloors.length * 2 * 8);
 
     const dummy = new THREE.Object3D();
     let sIdx = 0;
@@ -654,7 +665,7 @@ export function buildIncheonTower(scene) {
       }
     }
 
-    for (const fl of aboveFloors) {
+    for (const fl of towerOnlyFloors) {
       for (const cx of [fl.westX, fl.eastX]) {
         // Floor slab
         dummy.position.set(cx, fl.y, 0);
@@ -850,27 +861,51 @@ export function buildIncheonTower(scene) {
     botCollar.position.y = 1.2;
     layers.mallShell.add(botCollar);
 
-    // Mall roof ring deck (outerR = 91m, innerR = 26m skylight void)
-    const mallRoof = new THREE.Mesh(new THREE.RingGeometry(26, mallR + 1.1, 72), whiteMat);
-    mallRoof.rotation.x = -Math.PI / 2;
-    mallRoof.position.y = mallH + 0.05;
-    mallRoof.receiveShadow = true;
-    layers.mallShell.add(mallRoof);
-
-    // Central translucent glass skylight dome over the 26m atrium void
-    const skylight = new THREE.Mesh(
-      new THREE.SphereGeometry(26.5, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.28),
-      new THREE.MeshStandardMaterial({
-        color: 0xdbeeff,
-        transparent: true,
-        opacity: 0.48,
-        roughness: 0.15,
-        metalness: 0.35,
-        side: THREE.DoubleSide,
-      }),
+    // Solid opaque exterior white roof slab sealing the entire mall drum (no sky or upper towers visible inside)
+    const mallSolidRoof = new THREE.Mesh(
+      new THREE.CircleGeometry(mallR + 1.1, 72),
+      new THREE.MeshStandardMaterial({ color: 0xf5f7fa, roughness: 0.55, side: THREE.DoubleSide }),
     );
-    skylight.position.y = mallH - 16.8;
-    layers.mallShell.add(skylight);
+    mallSolidRoof.rotation.x = -Math.PI / 2;
+    mallSolidRoof.position.y = mallH + 0.06;
+    mallSolidRoof.receiveShadow = true;
+    layers.mallShell.add(mallSolidRoof);
+
+    // Ornate indoor acoustic coffered ceiling & 3000K recessed halo lighting at y = 33.65m
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: 0xded3c3,
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    });
+    const mallCeiling = new THREE.Mesh(new THREE.CircleGeometry(mallR - 0.5, 72), ceilingMat);
+    mallCeiling.rotation.x = Math.PI / 2;
+    mallCeiling.position.y = mallH - 0.35;
+    layers.mallShell.add(mallCeiling);
+
+    const ceilWoodMat = new THREE.MeshStandardMaterial({ color: 0x6f4e32, roughness: 0.65 });
+    const ceilLedMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3df,
+      emissive: 0xffd59e,
+      emissiveIntensity: 0.95,
+    });
+    const ceilBrassMat = new THREE.MeshStandardMaterial({ color: 0xc8a468, metalness: 0.72, roughness: 0.28 });
+
+    for (const haloR of [14, 26, 48]) {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(haloR, 0.22, 8, 64), ceilLedMat);
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = mallH - 0.48;
+      layers.mallShell.add(halo);
+    }
+    for (let rIdx = 0; rIdx < 12; rIdx += 1) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, mallR * 1.9), ceilWoodMat);
+      rib.position.y = mallH - 0.52;
+      rib.rotation.y = (rIdx / 12) * Math.PI;
+      layers.mallShell.add(rib);
+    }
+    const chandelier = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.35, 10, 48), ceilBrassMat);
+    chandelier.rotation.x = Math.PI / 2;
+    chandelier.position.y = mallH - 1.3;
+    layers.mallShell.add(chandelier);
 
     // 4 Cardinal cantilevered white department-store entrance canopies (N / S / E / W)
     const signMat = new THREE.MeshStandardMaterial({ map: createMallEntranceSignTexture('151 DEPARTMENT & MALL') });
@@ -1037,6 +1072,15 @@ export function buildIncheonTower(scene) {
         layers.mallFloors.add(brassCap);
 
         if (fl.floor >= 2) {
+          // Clean soffit ceiling underside 0.38m below ring slab (prevents underside Z-fighting)
+          const soffit = new THREE.Mesh(
+            new THREE.RingGeometry(26, 89.0, 64),
+            new THREE.MeshStandardMaterial({ color: 0xd8cdbd, roughness: 0.82, side: THREE.DoubleSide }),
+          );
+          soffit.rotation.x = Math.PI / 2;
+          soffit.position.y = fl.y - 0.38;
+          layers.mallFloors.add(soffit);
+
           // Warm walnut wood atrium fascia ring & warm 3000K recessed LED cove below slab edge
           const fascia = new THREE.Mesh(new THREE.CylinderGeometry(25.92, 25.92, 0.95, 64, 1, true), woodMat);
           fascia.position.y = fl.y - 0.42;
@@ -1045,13 +1089,48 @@ export function buildIncheonTower(scene) {
           cove.position.y = fl.y - 0.88;
           layers.mallFloors.add(fascia, cove);
 
-          // Central atrium crossover timber-and-stone pedestrian walkway
-          const walkway = new THREE.Mesh(new THREE.BoxGeometry(54, 0.35, 8.5), woodMat);
-          walkway.position.set(0, fl.y + 0.05, 0);
+          // Central atrium crossover timber-and-stone pedestrian walkway (raised clear of ring slab)
+          const walkway = new THREE.Mesh(new THREE.BoxGeometry(54, 0.32, 8.5), woodMat);
+          walkway.position.set(0, fl.y + 0.18, 0);
           walkway.receiveShadow = true;
           layers.mallFloors.add(walkway);
         }
       }
+    }
+
+    // Pre-opening high-rise elevator restriction barriers & notice signs at 1F West & East cores
+    const restrictCanvas = document.createElement('canvas');
+    restrictCanvas.width = 512;
+    restrictCanvas.height = 192;
+    const rCtx = restrictCanvas.getContext('2d');
+    rCtx.fillStyle = '#1e293b';
+    rCtx.fillRect(0, 0, 512, 192);
+    rCtx.fillStyle = '#f59e0b';
+    rCtx.fillRect(0, 0, 512, 18);
+    rCtx.fillRect(0, 174, 512, 18);
+    rCtx.fillStyle = '#fef3c7';
+    rCtx.font = 'bold 34px "Pretendard", "Malgun Gothic", sans-serif';
+    rCtx.textAlign = 'center';
+    rCtx.textBaseline = 'middle';
+    rCtx.fillText('⛔ 고층 타워 (7F~151F) 오픈 전', 256, 74);
+    rCtx.fillStyle = '#f8fafc';
+    rCtx.font = '600 24px "Pretendard", "Malgun Gothic", sans-serif';
+    rCtx.fillText('엘리베이터는 B6 ~ 6F 백화점만 운행', 256, 128);
+    const restrictTex = new THREE.CanvasTexture(restrictCanvas);
+    restrictTex.colorSpace = THREE.SRGBColorSpace;
+
+    const beltMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
+    for (const coreX of [-40, 40]) {
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 1.35, 0.14),
+        new THREE.MeshBasicMaterial({ map: restrictTex }),
+      );
+      signBoard.position.set(coreX, 1.65, 6.8);
+      const standPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.1, 8), brassMat);
+      standPost.position.set(coreX, 0.55, 6.8);
+      const beltBar = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.12, 0.08), beltMat);
+      beltBar.position.set(coreX, 0.95, 6.2);
+      layers.mallFloors.add(signBoard, standPost, beltBar);
     }
 
     // Criss-crossing metallic & glass escalators linking 1F -> 6F in the central mall atrium
@@ -1201,7 +1280,7 @@ export function buildIncheonTower(scene) {
     for (let f = targetFloor - r; f <= targetFloor + r; f += 1) {
       if (slotIdx >= detailPool.length) break;
       const fl = floorMap.get(f);
-      if (!fl || fl.floor <= -3) continue;
+      if (!fl || fl.floor <= 6) continue;
 
       const rig = detailPool[slotIdx];
       slotIdx += 1;
@@ -1275,6 +1354,7 @@ export function buildIncheonTower(scene) {
     floorMap,
     presets,
     parkingSystem,
+    mallInteriorSystem,
     updateFloorWindow,
   };
 }

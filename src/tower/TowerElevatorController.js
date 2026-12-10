@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getTowerProfileAtY } from './IncheonTowerBuilder.js';
 
 const EYE_HEIGHT = 1.65;
+const MAX_OPERATIONAL_FLOOR = 6;
 
 const TAB_RANGES = {
   basement: [-6, -5, -4, -3],
@@ -12,9 +13,9 @@ const TAB_RANGES = {
 };
 
 const BANK_META = {
-  west: { label: '서측 타워 초고속 엘리베이터', minFloor: -6, maxFloor: 151 },
-  east: { label: '동측 타워 초고속 엘리베이터', minFloor: -6, maxFloor: 151 },
-  mall: { label: '쇼핑몰 · 주차장 셔틀 엘리베이터', minFloor: -6, maxFloor: 6 },
+  west: { label: '서측 타워 승강기 (B6~6F 운행 · 고층 통제)', minFloor: -6, maxFloor: 151 },
+  east: { label: '동측 타워 승강기 (B6~6F 운행 · 고층 통제)', minFloor: -6, maxFloor: 151 },
+  mall: { label: '백화점 · 주차장 셔틀 승강기 (B6~6F)', minFloor: -6, maxFloor: 6 },
 };
 
 /**
@@ -171,7 +172,9 @@ export class TowerElevatorController {
   board(bank, floorNum) {
     this.bank = BANK_META[bank] ? bank : 'west';
     const meta = BANK_META[this.bank];
-    this.currentFloor = THREE.MathUtils.clamp(floorNum, meta.minFloor, meta.maxFloor);
+    const requested = THREE.MathUtils.clamp(floorNum, meta.minFloor, meta.maxFloor);
+    const wasRestricted = requested > MAX_OPERATIONAL_FLOOR;
+    this.currentFloor = Math.min(MAX_OPERATIONAL_FLOOR, requested);
     if (this.currentFloor === 0) this.currentFloor = 1;
 
     const anchor = this.getBankAnchor(this.bank, this.currentFloor);
@@ -190,13 +193,10 @@ export class TowerElevatorController {
     }
 
     if (this.uiRefs.title) this.uiRefs.title.textContent = meta.label;
-    this._updateLedBanner(this.currentFloor, '탑승 중');
+    this._updateLedBanner(this.currentFloor, wasRestricted ? '고층 통제(6F 제한)' : '탑승 중');
 
     if (this.currentFloor <= -3) this.activeTab = 'basement';
-    else if (this.currentFloor <= 6) this.activeTab = 'mall';
-    else if (this.currentFloor <= 50) this.activeTab = 'low';
-    else if (this.currentFloor <= 100) this.activeTab = 'mid';
-    else this.activeTab = 'high';
+    else this.activeTab = 'mall';
 
     this.uiRefs.tabs?.forEach((b) => {
       b.classList.toggle('active', b.dataset.elevTab === this.activeTab);
@@ -204,6 +204,20 @@ export class TowerElevatorController {
 
     this._renderFloorButtons();
     this.uiRefs.panel?.classList.add('visible');
+    if (wasRestricted) {
+      this._showAccessDenied(requested);
+    }
+  }
+
+  _showAccessDenied(targetFloor) {
+    const fl = this.tower.floorMap.get(targetFloor);
+    const lbl = fl ? fl.label : `${targetFloor}F`;
+    this._drawCabinLed('⛔ 접근 통제', '오픈 준비중');
+    if (this.uiRefs.display) {
+      this.uiRefs.display.textContent = `⛔ ${lbl} 출입 통제 (고층 7F~151F 오픈 전 · B6~6F만 운행)`;
+      this.uiRefs.display.classList.add('denied');
+      setTimeout(() => this.uiRefs.display?.classList.remove('denied'), 1800);
+    }
   }
 
   _updateLedBanner(floorNum, status) {
@@ -211,6 +225,7 @@ export class TowerElevatorController {
     const label = fl ? fl.label : `${floorNum}F`;
     this._drawCabinLed(label, status);
     if (this.uiRefs.display) {
+      this.uiRefs.display.classList.remove('denied');
       this.uiRefs.display.textContent = `${label} · ${status}`;
     }
   }
@@ -229,27 +244,46 @@ export class TowerElevatorController {
       const msg = document.createElement('div');
       msg.className = 'walk-mini-tip';
       msg.style.gridColumn = '1 / -1';
-      msg.textContent = '현재 셔틀 엘리베이터는 B6~6F만 운행합니다. 고층은 서측·동측 타워 엘리베이터를 이용하세요.';
+      msg.textContent = '백화점 셔틀 승강기는 B6~6F만 운행합니다. (고층 타워 7F~151F는 오픈 전 출입 통제)';
       grid.appendChild(msg);
       return;
     }
 
+    if (this.activeTab === 'low' || this.activeTab === 'mid' || this.activeTab === 'high') {
+      const notice = document.createElement('div');
+      notice.className = 'walk-mini-tip';
+      notice.style.gridColumn = '1 / -1';
+      notice.style.color = '#fbbf24';
+      notice.textContent = '⛔ 고층 타워(7F~151F)는 아직 오픈 전으로 엘리베이터 이동이 통제됩니다.';
+      grid.appendChild(notice);
+    }
+
     for (const fNum of list) {
       const fl = this.tower.floorMap.get(fNum);
+      const isLocked = fNum > MAX_OPERATIONAL_FLOOR;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'elev-floor-btn';
+      if (isLocked) btn.classList.add('locked');
       if (fNum === this.currentFloor) btn.classList.add('active');
-      if (fNum === 50 || fNum === 100 || fNum === 140 || fNum === 151) {
-        btn.style.borderColor = '#38bdf8';
-      }
-      btn.textContent = fl ? fl.label : `${fNum}F`;
-      btn.addEventListener('click', () => this.travelToFloor(fNum));
+      const labelText = fl ? fl.label : `${fNum}F`;
+      btn.textContent = isLocked ? `🔒${labelText}` : labelText;
+      btn.addEventListener('click', () => {
+        if (isLocked) {
+          this._showAccessDenied(fNum);
+        } else {
+          this.travelToFloor(fNum);
+        }
+      });
       grid.appendChild(btn);
     }
   }
 
   travelToFloor(targetFloor) {
+    if (targetFloor > MAX_OPERATIONAL_FLOOR) {
+      this._showAccessDenied(targetFloor);
+      return;
+    }
     const meta = BANK_META[this.bank];
     if (targetFloor < meta.minFloor || targetFloor > meta.maxFloor || targetFloor === 0) return;
     if (targetFloor === this.currentFloor && this.state !== 'traveling') return;

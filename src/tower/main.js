@@ -59,6 +59,10 @@ function bootstrapTower() {
         activeFloor,
         hudController.cutawayMode,
       );
+      tower.mallInteriorSystem?.updateMallVisibility(
+        sceneManager.camera.position,
+        activeFloor,
+      );
     });
 
     const overview = tower.presets.overview;
@@ -68,6 +72,7 @@ function bootstrapTower() {
 
     tower.updateFloorWindow(sceneManager.camera.position, 1, sceneManager.getFloorWindowRadius());
     tower.parkingSystem?.updateParkingVisibility(sceneManager.camera.position, null, false);
+    tower.mallInteriorSystem?.updateMallVisibility(sceneManager.camera.position, null);
     sceneManager.start();
     loadingOverlay?.classList.add('hidden');
   } catch (err) {
