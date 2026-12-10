@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { getTowerProfileAtY } from './IncheonTowerBuilder.js';
 
 const EYE_HEIGHT = 1.65;
-const MAX_OPERATIONAL_FLOOR = 6;
 
 const TAB_RANGES = {
   basement: [-6, -5, -4, -3],
@@ -13,14 +12,38 @@ const TAB_RANGES = {
 };
 
 const BANK_META = {
-  west: { label: '서측 타워 승강기 (B6~6F 운행 · 고층 통제)', minFloor: -6, maxFloor: 151 },
-  east: { label: '동측 타워 승강기 (B6~6F 운행 · 고층 통제)', minFloor: -6, maxFloor: 151 },
-  mall: { label: '백화점 · 주차장 셔틀 승강기 (B6~6F)', minFloor: -6, maxFloor: 6 },
+  mall: {
+    label: '백화점 층간 이동 전용 엘리베이터 (B6~6F)',
+    allowedFloors: new Set([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6]),
+    defaultTab: 'mall',
+  },
+  office: {
+    label: '서측 사무동 전용 허브 엘리베이터 (1F · 7F~80F)',
+    allowedFloors: new Set([1, ...Array.from({ length: 74 }, (_, i) => 7 + i)]),
+    defaultTab: 'low',
+  },
+  sky140: {
+    label: '140F 스카이브릿지 전망대·카페 직통 셔틀 (1F ↔ 140F)',
+    allowedFloors: new Set([1, 140]),
+    defaultTab: 'high',
+  },
+  hotel: {
+    label: '동측 호텔 전용 허브 엘리베이터 (1F · 81F~151F)',
+    allowedFloors: new Set([
+      1,
+      ...Array.from({ length: 59 }, (_, i) => 81 + i), // 81..139
+      ...Array.from({ length: 11 }, (_, i) => 141 + i), // 141..151
+    ]),
+    defaultTab: 'high',
+  },
 };
 
 /**
- * 3D Panoramic Elevator cabin & UI controller serving B6 through 151F
- * across West Tower, East Tower, and Mall/Parking Shuttle banks.
+ * Separated 3D Elevator controller for:
+ *  - 'mall': Department-store internal bank (strictly B6..6F)
+ *  - 'office': West external Office Hub (1F <-> 7F..80F, pre-opening lockable)
+ *  - 'sky140': North external 140F Observatory & Cafe Hub (1F <-> 140F, always open)
+ *  - 'hotel': East external Hotel Hub (1F <-> 81F..151F, pre-opening lockable)
  */
 export class TowerElevatorController {
   constructor(sceneManager, tower, uiRefs, onArriveFloor = null) {
@@ -30,8 +53,9 @@ export class TowerElevatorController {
     this.onArriveFloor = onArriveFloor;
 
     this.active = false;
-    this.bank = 'west';
+    this.bank = 'mall';
     this.currentFloor = 1;
+    this.preOpeningLock = true;
     this.state = 'idle'; // 'idle' | 'boarding' | 'doorClosing' | 'traveling' | 'doorOpening'
     this.doorOpenRatio = 0;
     this.travelAnim = null;
@@ -39,6 +63,19 @@ export class TowerElevatorController {
 
     this._buildCabin();
     this._bindPanelEvents();
+  }
+
+  setPreOpeningLock(locked) {
+    this.preOpeningLock = Boolean(locked);
+    if (this.active) {
+      this._renderFloorButtons();
+    }
+  }
+
+  isFloorLocked(bank, floorNum) {
+    if (bank === 'mall' || bank === 'sky140') return false;
+    if (!this.preOpeningLock) return false;
+    return floorNum >= 7;
   }
 
   _buildCabin() {
@@ -66,7 +103,6 @@ export class TowerElevatorController {
       emissiveIntensity: 1.0,
     });
 
-    // Floor & ceiling
     const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 3.2), darkMat);
     floorMesh.position.y = 0.08;
     const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 3.2), steelMat);
@@ -74,7 +110,6 @@ export class TowerElevatorController {
     const ceilLed = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 2.2), ledMat);
     ceilLed.position.y = 2.75;
 
-    // Side walls (stainless steel) & panoramic back window
     const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 3.2), steelMat);
     wallL.position.set(-1.74, 1.45, 0);
     const wallR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 3.2), steelMat);
@@ -82,17 +117,14 @@ export class TowerElevatorController {
     const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.65), glassMat);
     backGlass.position.set(0, 1.45, -1.56);
 
-    // Stainless handrail inside cabin
     const rail = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 0.06), steelMat);
     rail.position.set(0, 0.95, -1.42);
 
-    // Animated front twin sliding doors (at +z = 1.56)
     this.doorLeft = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.45, 0.08), steelMat);
     this.doorLeft.position.set(-0.58, 1.32, 1.56);
     this.doorRight = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.45, 0.08), steelMat);
     this.doorRight.position.set(0.58, 1.32, 1.56);
 
-    // Live cabin header LED display
     this.cabinCanvas = document.createElement('canvas');
     this.cabinCanvas.width = 256;
     this.cabinCanvas.height = 64;
@@ -160,22 +192,42 @@ export class TowerElevatorController {
 
   getBankAnchor(bank, floorNum) {
     const fl = this.tower.floorMap.get(floorNum) || this.tower.floorMap.get(1);
-    const prof = getTowerProfileAtY(Math.max(0, fl.y));
+    const anchors = this.tower.annexSystem?.hubElevatorAnchors;
+
     if (bank === 'mall') {
-      return { x: 0, y: fl.y, z: 52 };
+      return { x: 0, y: fl.y, z: 62, exitX: 0, exitZ: 56 };
     }
-    const cx = bank === 'east' ? prof.eastX : prof.westX;
-    const cz = fl.floor <= -1 ? 12 : Math.max(3.6, prof.halfD * 0.22) + 2.1;
-    return { x: cx, y: fl.y, z: cz };
+    if (bank === 'sky140') {
+      if (floorNum === 140 && anchors?.sky140Top) {
+        return { x: 0, y: fl.y, z: -6.2, exitX: 0, exitZ: -1.8 };
+      }
+      const a = anchors?.sky140 || { x: 0, y: 0, z: -157 };
+      return { x: a.x, y: 0, z: a.z, exitX: 0, exitZ: -151 };
+    }
+    if (bank === 'office') {
+      if (floorNum <= 1) {
+        const a = anchors?.office || { x: -158, y: 0, z: 0 };
+        return { x: a.x, y: 0, z: a.z, exitX: -151, exitZ: 0 };
+      }
+      const prof = getTowerProfileAtY(fl.y);
+      return { x: prof.westX, y: fl.y, z: prof.halfD * 0.22 + 2.4, exitX: prof.westX, exitZ: prof.halfD * 0.22 + 6.0 };
+    }
+    if (bank === 'hotel') {
+      if (floorNum <= 1) {
+        const a = anchors?.hotel || { x: 158, y: 0, z: 0 };
+        return { x: a.x, y: 0, z: a.z, exitX: 151, exitZ: 0 };
+      }
+      const prof = getTowerProfileAtY(fl.y);
+      return { x: prof.eastX, y: fl.y, z: prof.halfD * 0.22 + 2.4, exitX: prof.eastX, exitZ: prof.halfD * 0.22 + 6.0 };
+    }
+    return { x: 0, y: fl.y, z: 62, exitX: 0, exitZ: 56 };
   }
 
-  board(bank, floorNum) {
-    this.bank = BANK_META[bank] ? bank : 'west';
+  board(bank, floorNum = 1) {
+    this.bank = BANK_META[bank] ? bank : 'mall';
     const meta = BANK_META[this.bank];
-    const requested = THREE.MathUtils.clamp(floorNum, meta.minFloor, meta.maxFloor);
-    const wasRestricted = requested > MAX_OPERATIONAL_FLOOR;
-    this.currentFloor = Math.min(MAX_OPERATIONAL_FLOOR, requested);
-    if (this.currentFloor === 0) this.currentFloor = 1;
+    const startCandidate = meta.allowedFloors.has(floorNum) ? floorNum : 1;
+    this.currentFloor = this.isFloorLocked(this.bank, startCandidate) ? 1 : startCandidate;
 
     const anchor = this.getBankAnchor(this.bank, this.currentFloor);
     this.cabinGroup.position.set(anchor.x, anchor.y, anchor.z);
@@ -185,7 +237,6 @@ export class TowerElevatorController {
     this.doorOpenRatio = 1;
     this._applyDoorPositions();
 
-    // Place camera inside the panoramic cabin
     this.sceneManager.camera.position.set(anchor.x, anchor.y + EYE_HEIGHT + 0.16, anchor.z + 0.2);
 
     if (document.pointerLockElement) {
@@ -193,10 +244,13 @@ export class TowerElevatorController {
     }
 
     if (this.uiRefs.title) this.uiRefs.title.textContent = meta.label;
-    this._updateLedBanner(this.currentFloor, wasRestricted ? '고층 통제(6F 제한)' : '탑승 중');
+    this._updateLedBanner(this.currentFloor, '탑승 중');
 
-    if (this.currentFloor <= -3) this.activeTab = 'basement';
-    else this.activeTab = 'mall';
+    if (this.bank === 'mall') {
+      this.activeTab = this.currentFloor <= -3 ? 'basement' : 'mall';
+    } else {
+      this.activeTab = meta.defaultTab;
+    }
 
     this.uiRefs.tabs?.forEach((b) => {
       b.classList.toggle('active', b.dataset.elevTab === this.activeTab);
@@ -204,9 +258,6 @@ export class TowerElevatorController {
 
     this._renderFloorButtons();
     this.uiRefs.panel?.classList.add('visible');
-    if (wasRestricted) {
-      this._showAccessDenied(requested);
-    }
   }
 
   _showAccessDenied(targetFloor) {
@@ -214,7 +265,7 @@ export class TowerElevatorController {
     const lbl = fl ? fl.label : `${targetFloor}F`;
     this._drawCabinLed('⛔ 접근 통제', '오픈 준비중');
     if (this.uiRefs.display) {
-      this.uiRefs.display.textContent = `⛔ ${lbl} 출입 통제 (고층 7F~151F 오픈 전 · B6~6F만 운행)`;
+      this.uiRefs.display.textContent = `⛔ ${lbl} 출입 통제 (오픈 전 · 백화점/140F 전망허브만 운영)`;
       this.uiRefs.display.classList.add('denied');
       setTimeout(() => this.uiRefs.display?.classList.remove('denied'), 1800);
     }
@@ -236,36 +287,32 @@ export class TowerElevatorController {
     grid.innerHTML = '';
 
     const meta = BANK_META[this.bank];
-    const list = (TAB_RANGES[this.activeTab] || []).filter(
-      (f) => f >= meta.minFloor && f <= meta.maxFloor,
-    );
+    const list = (TAB_RANGES[this.activeTab] || []).filter((f) => meta.allowedFloors.has(f));
 
     if (list.length === 0) {
       const msg = document.createElement('div');
       msg.className = 'walk-mini-tip';
       msg.style.gridColumn = '1 / -1';
-      msg.textContent = '백화점 셔틀 승강기는 B6~6F만 운행합니다. (고층 타워 7F~151F는 오픈 전 출입 통제)';
+      if (this.bank === 'mall') {
+        msg.textContent = '백화점 내부 엘리베이터는 B6~6F만 운행합니다. 타워·140F 전망대는 외부 전용 로비(서·북·동 허브)를 이용하세요.';
+      } else if (this.bank === 'sky140') {
+        msg.textContent = '140F 전망대·카페 직통 셔틀입니다. (운행 층: 1F ↔ 140F)';
+      } else {
+        msg.textContent = '이 엘리베이터 뱅크에서 운행하지 않는 층 구간입니다.';
+      }
       grid.appendChild(msg);
       return;
     }
 
-    if (this.activeTab === 'low' || this.activeTab === 'mid' || this.activeTab === 'high') {
-      const notice = document.createElement('div');
-      notice.className = 'walk-mini-tip';
-      notice.style.gridColumn = '1 / -1';
-      notice.style.color = '#fbbf24';
-      notice.textContent = '⛔ 고층 타워(7F~151F)는 아직 오픈 전으로 엘리베이터 이동이 통제됩니다.';
-      grid.appendChild(notice);
-    }
-
     for (const fNum of list) {
       const fl = this.tower.floorMap.get(fNum);
-      const isLocked = fNum > MAX_OPERATIONAL_FLOOR;
+      const isLocked = this.isFloorLocked(this.bank, fNum);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'elev-floor-btn';
       if (isLocked) btn.classList.add('locked');
       if (fNum === this.currentFloor) btn.classList.add('active');
+      if (!isLocked && fNum === 140) btn.style.borderColor = '#fbbf24';
       const labelText = fl ? fl.label : `${fNum}F`;
       btn.textContent = isLocked ? `🔒${labelText}` : labelText;
       btn.addEventListener('click', () => {
@@ -280,31 +327,26 @@ export class TowerElevatorController {
   }
 
   travelToFloor(targetFloor) {
-    if (targetFloor > MAX_OPERATIONAL_FLOOR) {
+    const meta = BANK_META[this.bank];
+    if (!meta.allowedFloors.has(targetFloor) || targetFloor === 0) return;
+    if (this.isFloorLocked(this.bank, targetFloor)) {
       this._showAccessDenied(targetFloor);
       return;
     }
-    const meta = BANK_META[this.bank];
-    if (targetFloor < meta.minFloor || targetFloor > meta.maxFloor || targetFloor === 0) return;
     if (targetFloor === this.currentFloor && this.state !== 'traveling') return;
 
-    const startFl = this.tower.floorMap.get(this.currentFloor);
-    const endFl = this.tower.floorMap.get(targetFloor);
-    if (!startFl || !endFl) return;
-
-    const startY = this.cabinGroup.position.y;
-    const endY = endFl.y;
-    const distM = Math.abs(endY - startY);
+    const startAnchor = this.getBankAnchor(this.bank, this.currentFloor);
+    const endAnchor = this.getBankAnchor(this.bank, targetFloor);
+    const distM = Math.hypot(endAnchor.x - startAnchor.x, endAnchor.y - startAnchor.y, endAnchor.z - startAnchor.z);
     const duration = Math.min(4.6, Math.max(0.95, distM / 135 + 0.75));
 
     this.state = 'doorClosing';
     this.travelAnim = {
-      startY,
-      endY,
+      startPos: new THREE.Vector3(startAnchor.x, startAnchor.y, startAnchor.z),
+      endPos: new THREE.Vector3(endAnchor.x, endAnchor.y, endAnchor.z),
       startFloor: this.currentFloor,
       targetFloor,
       elapsed: 0,
-      doorTimer: 0,
       duration,
     };
   }
@@ -317,11 +359,10 @@ export class TowerElevatorController {
     this.cabinGroup.visible = false;
     this.uiRefs.panel?.classList.remove('visible');
 
-    // Step camera 2.4m in front of the cabin doors onto the floor slab
     const anchor = this.getBankAnchor(this.bank, this.currentFloor);
     const fl = this.tower.floorMap.get(this.currentFloor);
     const eyeY = anchor.y + (fl && fl.floor <= -1 ? EYE_HEIGHT : 0.28 + EYE_HEIGHT);
-    this.sceneManager.camera.position.set(anchor.x, eyeY, anchor.z + 3.2);
+    this.sceneManager.camera.position.set(anchor.exitX, eyeY, anchor.exitZ);
     this.onArriveFloor?.(fl, this.bank);
   }
 
@@ -353,22 +394,22 @@ export class TowerElevatorController {
       const rawT = Math.min(1, anim.elapsed / anim.duration);
       const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
 
-      const curY = THREE.MathUtils.lerp(anim.startY, anim.endY, ease);
+      const curX = THREE.MathUtils.lerp(anim.startPos.x, anim.endPos.x, ease);
+      const curY = THREE.MathUtils.lerp(anim.startPos.y, anim.endPos.y, ease);
+      const curZ = THREE.MathUtils.lerp(anim.startPos.z, anim.endPos.z, ease);
+
+      this.cabinGroup.position.set(curX, curY, curZ);
+      this.sceneManager.camera.position.set(curX, curY + EYE_HEIGHT + 0.16, curZ + 0.2);
+
       const curFloorEst = Math.round(THREE.MathUtils.lerp(anim.startFloor, anim.targetFloor, ease)) || 1;
-      const anchor = this.getBankAnchor(this.bank, curFloorEst);
-
-      this.cabinGroup.position.set(anchor.x, curY, anchor.z);
-      this.sceneManager.camera.position.set(anchor.x, curY + EYE_HEIGHT + 0.16, anchor.z + 0.2);
-
-      const dirArrow = anim.endY > anim.startY ? '▲' : '▼';
+      const dirArrow = anim.endPos.y > anim.startPos.y ? '▲' : '▼';
       const estFl = this.tower.floorMap.get(curFloorEst);
       this._updateLedBanner(curFloorEst, `${dirArrow} ${estFl ? estFl.label : `${curFloorEst}F`}`);
 
       if (rawT >= 1) {
         this.currentFloor = anim.targetFloor;
-        const finalAnchor = this.getBankAnchor(this.bank, this.currentFloor);
-        this.cabinGroup.position.set(finalAnchor.x, anim.endY, finalAnchor.z);
-        this.sceneManager.camera.position.set(finalAnchor.x, anim.endY + EYE_HEIGHT + 0.16, finalAnchor.z + 0.2);
+        this.cabinGroup.position.copy(anim.endPos);
+        this.sceneManager.camera.position.set(anim.endPos.x, anim.endPos.y + EYE_HEIGHT + 0.16, anim.endPos.z + 0.2);
         this.state = 'doorOpening';
         this.onArriveFloor?.(this.tower.floorMap.get(this.currentFloor), this.bank);
         this._renderFloorButtons();

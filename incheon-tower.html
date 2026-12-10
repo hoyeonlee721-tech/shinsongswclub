@@ -56,8 +56,10 @@
         <h2>카메라 시점</h2>
         <div class="preset-grid">
           <button type="button" class="preset-btn active" data-preset="overview">전체 조감</button>
+          <button type="button" class="preset-btn" data-preset="annexHubs">외부 허브 3동</button>
           <button type="button" class="preset-btn" data-preset="roots">하부 뿌리·쇼핑몰</button>
-          <button type="button" class="preset-btn" data-preset="atrium">쇼핑몰 아트리움</button>
+          <button type="button" class="preset-btn" data-preset="atrium">백화점·에스컬레이터</button>
+          <button type="button" class="preset-btn" data-preset="skyCafe140">140F 스카이 카페</button>
           <button type="button" class="preset-btn" data-preset="skybridge">100F 스카이브릿지</button>
           <button type="button" class="preset-btn" data-preset="parking">지하주차장 (B3~B6)</button>
           <button type="button" class="preset-btn" data-preset="exits">차량·보행 출구</button>
@@ -66,42 +68,43 @@
       </section>
 
       <section class="hud-section">
-        <h2>층별 탐색 · 엘리베이터 · 도보</h2>
+        <h2>구역 · 층별 탐색 · 승강기</h2>
         <div class="zone-group">
-          <button type="button" class="zone-btn active" data-zone="west">서측 타워</button>
-          <button type="button" class="zone-btn" data-zone="east">동측 타워</button>
-          <button type="button" class="zone-btn" data-zone="mall">하부 쇼핑몰</button>
-          <button type="button" class="zone-btn" data-zone="parking">지하주차장</button>
+          <button type="button" class="zone-btn active" data-zone="mall">원기둥 백화점</button>
+          <button type="button" class="zone-btn" data-zone="office">사무동 로비 허브</button>
+          <button type="button" class="zone-btn" data-zone="sky140">140F 전망·카페 허브</button>
+          <button type="button" class="zone-btn" data-zone="hotel">호텔 전용 로비 허브</button>
+          <button type="button" class="zone-btn full-width" data-zone="parking">지하주차장 (B3~B6)</button>
         </div>
 
         <div class="floor-readout-row">
           <span>선택 층</span>
-          <strong id="floor-readout">1F · 지상 0.0 m (로비·쇼핑몰)</strong>
+          <strong id="floor-readout">1F · 지상 0.0 m (그랜드 로비 · 명품·뷰티관)</strong>
         </div>
         <input id="floor-slider" type="range" min="-6" max="151" step="1" value="1" />
 
         <div class="quick-floor-grid">
-          <button type="button" class="quick-floor-btn" data-floor="-6">B6 주차장</button>
-          <button type="button" class="quick-floor-btn" data-floor="-3">B3 EV주차</button>
-          <button type="button" class="quick-floor-btn" data-floor="-2">B2 뿌리광장</button>
-          <button type="button" class="quick-floor-btn" data-floor="1">1F 명품·로비</button>
+          <button type="button" class="quick-floor-btn" data-floor="-6">B6 주차</button>
+          <button type="button" class="quick-floor-btn" data-floor="-3">B3 EV</button>
+          <button type="button" class="quick-floor-btn" data-floor="-2">B2 뿌리</button>
+          <button type="button" class="quick-floor-btn" data-floor="1">1F 명품</button>
           <button type="button" class="quick-floor-btn" data-floor="2">2F 옷가게</button>
-          <button type="button" class="quick-floor-btn" data-floor="3">3F 스포츠</button>
           <button type="button" class="quick-floor-btn" data-floor="5">5F 식당가</button>
           <button type="button" class="quick-floor-btn" data-floor="6">6F 영화관</button>
-          <button type="button" class="quick-floor-btn" data-floor="151">151F 전망대</button>
+          <button type="button" class="quick-floor-btn" data-floor="140">140F 스카이카페</button>
+          <button type="button" class="quick-floor-btn" data-floor="151">151F 전망</button>
         </div>
 
         <div class="action-btn-stack">
           <button id="toggle-walk-btn" type="button" class="walk-primary-btn">
-            🚶 선택한 층 도보 진입 (1.65m)
+            🚶 선택한 구역 도보 진입 (1.65m)
           </button>
           <button id="board-elev-btn" type="button" class="elev-launch-btn">
-            🛗 엘리베이터 탑승 (B6~6F 운행 · 고층 통제)
+            🛗 선택한 허브·백화점 엘리베이터 탑승
           </button>
         </div>
         <p class="walk-mini-tip">
-          도보 중 엘리베이터·출구 앞에서 [E]로 탑승/이동하며, Q/E 또는 PgUp/PgDn으로 층 이동이 가능합니다.
+          백화점 에스컬레이터 위에 서면 자동 탑승되며, 북측 허브에서 140F 스카이 카페로 직통 이동할 수 있습니다.
         </p>
       </section>
 
@@ -127,6 +130,14 @@
           <label class="toggle-item">
             <input type="checkbox" data-layer="mallInteriors" checked />
             <span>백화점 매장·옷가게·식당·영화관</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="annexHubs" checked />
+            <span>외부 전용 허브 3동 (사무·140F·호텔)</span>
+          </label>
+          <label class="toggle-item">
+            <input id="unlock-highrise-toggle" type="checkbox" />
+            <span>🔓 고층(사무 7~80F·호텔 81~151F) 사전 개방</span>
           </label>
           <label class="toggle-item">
             <input type="checkbox" data-layer="rootStructures" checked />

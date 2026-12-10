@@ -153,13 +153,13 @@ export function buildUndergroundParking(parkingRoot, exitsGroup) {
   const carBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.45 });
 
   const floorHeight = 4.5;
-  const footprint = 240;
+  const footprint = 280;
   const halfFoot = footprint * 0.5;
-  const colCoords = [-98, -70, -42, -14, 14, 42, 70, 98];
+  const colCoords = [-116, -84, -52, -18, 18, 52, 84, 116];
 
   const isInCoreOrRamp = (x, z) => {
-    if (Math.hypot(x + 40, z) < 18 || Math.hypot(x - 40, z) < 18 || Math.hypot(x, z - 52) < 16) return true;
-    if (Math.abs(x) > 84 && Math.abs(z) < 48) return true;
+    if (Math.hypot(x + 58, z) < 20 || Math.hypot(x - 58, z) < 20 || Math.hypot(x, z - 62) < 16) return true;
+    if (Math.abs(x) > 100 && Math.abs(z) < 54) return true;
     return false;
   };
 
@@ -302,11 +302,11 @@ export function buildUndergroundParking(parkingRoot, exitsGroup) {
       fg.add(hang);
     }
 
-    // 6. Three lit glass-walled elevator vestibules (West, East, Mall Shuttle)
+    // 6. Lit glass-walled elevator vestibules (Mall Shuttle & Express Bank Links)
     for (const [vx, vz] of [
-      [-40, 12],
-      [40, 12],
-      [0, 52],
+      [-58, 16],
+      [58, 16],
+      [0, 62],
     ]) {
       const vg = new THREE.Group();
       vg.position.set(vx, 0, vz);
@@ -391,17 +391,17 @@ export function buildUndergroundParking(parkingRoot, exitsGroup) {
     rampsGroup.add(g);
   };
 
-  // West Ramp (Ground -142,-40 -> B3 -> B4 -> B5 -> B6)
-  buildRampSegment(-142, 0.0, -40, -102, -18.5, -20);
-  buildRampSegment(-102, -18.5, -10, -102, -23.0, 22);
-  buildRampSegment(-102, -23.0, 22, -92, -27.5, -14);
-  buildRampSegment(-92, -27.5, -14, -92, -32.0, 20);
+  // West Ramp (Ground -178,-50 -> B3 -> B4 -> B5 -> B6)
+  buildRampSegment(-178, 0.0, -50, -120, -18.5, -24);
+  buildRampSegment(-120, -18.5, -14, -120, -23.0, 26);
+  buildRampSegment(-120, -23.0, 26, -108, -27.5, -18);
+  buildRampSegment(-108, -27.5, -18, -108, -32.0, 22);
 
-  // East Exit Ramp (B6 -> B5 -> B4 -> B3 -> Ground +142,+40)
-  buildRampSegment(92, -32.0, -20, 92, -27.5, 14);
-  buildRampSegment(92, -27.5, 14, 102, -23.0, -22);
-  buildRampSegment(102, -23.0, -22, 102, -18.5, 10);
-  buildRampSegment(102, -18.5, 20, 142, 0.0, 40);
+  // East Exit Ramp (B6 -> B5 -> B4 -> B3 -> Ground +178,+50)
+  buildRampSegment(108, -32.0, -22, 108, -27.5, 18);
+  buildRampSegment(108, -27.5, 18, 120, -23.0, -26);
+  buildRampSegment(120, -23.0, -26, 120, -18.5, 14);
+  buildRampSegment(120, -18.5, 24, 178, 0.0, 50);
 
   // 9. Ground Vehicle Entry/Exit Portals + 4 Pedestrian Exit Pavilions (1번 ~ 4번 출구)
   const portalWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f9, roughness: 0.45 });
@@ -454,14 +454,14 @@ export function buildUndergroundParking(parkingRoot, exitsGroup) {
     });
   };
 
-  buildVehiclePortal(-142, -40, Math.PI * 0.5, '주차장 입구·출구 IN', -3, -96, -15);
-  buildVehiclePortal(142, 40, -Math.PI * 0.5, '주차장 출구 EXIT', -3, 96, 15);
+  buildVehiclePortal(-178, -50, Math.PI * 0.5, '주차장 입구·출구 IN', -3, -106, -15);
+  buildVehiclePortal(178, 50, -Math.PI * 0.5, '주차장 출구 EXIT', -3, 106, 15);
 
   // 4 Diagonal Pedestrian Exit Pavilions at Ground Level (1번 ~ 4번 출구)
   const exitAnglesDeg = [45, 135, 225, 315];
   exitAnglesDeg.forEach((deg, idx) => {
     const ang = THREE.MathUtils.degToRad(deg);
-    const radius = 136;
+    const radius = 172;
     const ex = Math.cos(ang) * radius;
     const ez = Math.sin(ang) * radius;
     const num = idx + 1;

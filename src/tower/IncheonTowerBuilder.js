@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { buildUndergroundParking } from './UndergroundParkingBuilder.js';
 import { buildMallInteriors } from './MallInteriorBuilder.js';
+import { buildAnnexHubs } from './AnnexHubsBuilder.js';
 
 const TRANSFER_FLOORS = new Set([50, 100, 140]);
 
 /**
- * Computes tapering tower center offset & chamfered half-dimensions at height y (meters).
+ * Computes widened ~2.77x floor-area tapering tower center offset & chamfered half-dimensions at height y.
  */
 export function getTowerProfileAtY(y) {
   const t = Math.max(0, Math.min(1, y / 584));
-  const centerOffset = 40 - 7 * Math.pow(t, 1.2);
-  const halfW = 24 - 10 * Math.pow(t, 0.92);
-  const halfD = 19 - 8 * Math.pow(t, 0.92);
+  const centerOffset = 58.0 - 11.0 * Math.pow(t, 1.2);
+  const halfW = 39.5 - 14.5 * Math.pow(t, 0.92);
+  const halfD = 32.0 - 11.5 * Math.pow(t, 0.92);
   const chamfer = Math.min(halfW, halfD) * 0.24;
   return {
     t,
@@ -498,6 +499,7 @@ export function buildIncheonTower(scene) {
     rootStructures: new THREE.Group(),
     mallFloors: new THREE.Group(),
     mallInteriors: new THREE.Group(),
+    annexHubs: new THREE.Group(),
     floorDetails: new THREE.Group(),
   };
 
@@ -508,8 +510,9 @@ export function buildIncheonTower(scene) {
 
   const parkingSystem = buildUndergroundParking(layers.parking, layers.exits);
   const mallInteriorSystem = buildMallInteriors(layers.mallInteriors);
+  const annexSystem = buildAnnexHubs(layers.annexHubs, floorMap);
 
-  // 1. Sunken Circular Basin (-14m) + Outer Ground Plane (cutout r=128m)
+  // 1. Sunken Circular Basin (-14m, r=160m) + Outer Ground Plane
   {
     const outerGroundShape = new THREE.Shape();
     const S = 1800;
@@ -520,7 +523,7 @@ export function buildIncheonTower(scene) {
     outerGroundShape.closePath();
 
     const holePath = new THREE.Path();
-    holePath.absarc(0, 0, 128, 0, Math.PI * 2, true);
+    holePath.absarc(0, 0, 160, 0, Math.PI * 2, true);
     outerGroundShape.holes.push(holePath);
 
     const outerGround = new THREE.Mesh(
@@ -532,9 +535,9 @@ export function buildIncheonTower(scene) {
     outerGround.receiveShadow = true;
     layers.siteGround.add(outerGround);
 
-    // Light coastal promenade apron around the sunken rim (r = 128 .. 165m)
+    // Light coastal promenade apron around the sunken rim (r = 160 .. 198m)
     const rimRing = new THREE.Mesh(
-      new THREE.RingGeometry(128, 165, 72),
+      new THREE.RingGeometry(160, 198, 72),
       new THREE.MeshStandardMaterial({ color: 0x8b95a3, roughness: 0.88 }),
     );
     rimRing.rotation.x = -Math.PI / 2;
@@ -544,7 +547,7 @@ export function buildIncheonTower(scene) {
 
     // Sunken plaza circular floor at y = -14.0m (dark basalt & sandstone paving)
     const sunkenFloor = new THREE.Mesh(
-      new THREE.CircleGeometry(128.5, 72),
+      new THREE.CircleGeometry(160.5, 72),
       new THREE.MeshStandardMaterial({
         map: createSunkenPlazaTexture(),
         roughness: 0.85,
@@ -605,7 +608,7 @@ export function buildIncheonTower(scene) {
 
     // Circular terraced retaining wall from y = -14m to 0m
     const retainWall = new THREE.Mesh(
-      new THREE.CylinderGeometry(128, 128, 14.2, 72, 1, true),
+      new THREE.CylinderGeometry(160, 160, 14.2, 72, 1, true),
       new THREE.MeshStandardMaterial({
         color: 0xb7bdc6,
         roughness: 0.86,
@@ -616,9 +619,9 @@ export function buildIncheonTower(scene) {
     retainWall.receiveShadow = true;
     layers.siteGround.add(retainWall);
 
-    // Clean white rim parapet fence at r = 128m
+    // Clean white rim parapet fence at r = 160m
     const rimParapet = new THREE.Mesh(
-      new THREE.TorusGeometry(128, 0.55, 8, 72),
+      new THREE.TorusGeometry(160, 0.55, 8, 72),
       new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 }),
     );
     rimParapet.rotation.x = Math.PI / 2;
@@ -757,8 +760,8 @@ export function buildIncheonTower(scene) {
       const fl = floorMap.get(fNum);
       if (!fl) continue;
 
-      const span = (fl.eastX - fl.westX) - fl.halfW * 1.1;
-      const bridgeW = 14.0;
+      const span = (fl.eastX - fl.westX) - fl.halfW * 1.55;
+      const bridgeW = 18.0;
       const bridgeH = fl.height;
       const bg = new THREE.Group();
       bg.name = `Skybridge_${fNum}F`;
@@ -803,9 +806,9 @@ export function buildIncheonTower(scene) {
     }
   }
 
-  // 5. Lower White Cylindrical Department-Store Shopping Mall Shell (r = 90m, y = 0..34m)
+  // 5. Lower White Cylindrical Department-Store Shopping Mall Shell (r = 118m, y = 0..34m)
   {
-    const mallR = 90.0;
+    const mallR = 118.0;
     const mallH = 34.0;
     const whiteMat = new THREE.MeshStandardMaterial({
       color: 0xf6f7f9,
@@ -907,30 +910,25 @@ export function buildIncheonTower(scene) {
     chandelier.position.y = mallH - 1.3;
     layers.mallShell.add(chandelier);
 
-    // 4 Cardinal cantilevered white department-store entrance canopies (N / S / E / W)
+    // Main South Department-Store Entrance Bridge & Canopy (West/North/East connect to the 3 exterior hubs)
     const signMat = new THREE.MeshStandardMaterial({ map: createMallEntranceSignTexture('151 DEPARTMENT & MALL') });
-    for (let k = 0; k < 4; k += 1) {
-      const ang = (k * Math.PI) / 2;
-      const portal = new THREE.Group();
-      portal.rotation.y = ang;
+    const southPortal = new THREE.Group();
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(28, 1.3, 10.5), whiteMat);
+    canopy.position.set(0, 6.2, mallR + 5.0);
+    canopy.castShadow = true;
 
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(24, 1.3, 9.5), whiteMat);
-      canopy.position.set(0, 6.2, mallR + 4.5);
-      canopy.castShadow = true;
+    const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(22, 2.8), signMat);
+    signBoard.position.set(0, 6.3, mallR + 10.35);
 
-      const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.6), signMat);
-      signBoard.position.set(0, 6.3, mallR + 9.35);
+    const bridgeWalk = new THREE.Mesh(
+      new THREE.BoxGeometry(26, 0.6, 46),
+      new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.72 }),
+    );
+    bridgeWalk.position.set(0, -0.3, mallR + 23.0);
+    bridgeWalk.receiveShadow = true;
 
-      const bridgeWalk = new THREE.Mesh(
-        new THREE.BoxGeometry(22, 0.6, 38),
-        new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.72 }),
-      );
-      bridgeWalk.position.set(0, -0.3, mallR + 19.0);
-      bridgeWalk.receiveShadow = true;
-
-      portal.add(canopy, signBoard, bridgeWalk);
-      layers.mallShell.add(portal);
-    }
+    southPortal.add(canopy, signBoard, bridgeWalk);
+    layers.mallShell.add(southPortal);
   }
 
   // 6. Downward-Extending White Structural Roots ("하부에 뿌리 같은 구조물을 밑으로 늘인 원기둥")
@@ -942,25 +940,25 @@ export function buildIncheonTower(scene) {
     });
     const padMat = new THREE.MeshStandardMaterial({ color: 0xe4e8ee, roughness: 0.65 });
 
-    // 24 Primary sweeping outer structural roots from cylinder belly down to y = -14.3m
+    // 24 Primary sweeping outer structural roots from r=117m drum down to y = -14.3m
     const primaryCount = 24;
     for (let i = 0; i < primaryCount; i += 1) {
       const ang = (i / primaryCount) * Math.PI * 2;
-      const swing = (i % 2 === 0 ? 1 : -1) * 0.065;
+      const swing = (i % 2 === 0 ? 1 : -1) * 0.06;
       const attachY = i % 2 === 0 ? 15.0 : 10.5;
 
-      const p0 = new THREE.Vector3(Math.cos(ang) * 89.2, attachY, Math.sin(ang) * 89.2);
+      const p0 = new THREE.Vector3(Math.cos(ang) * 117.0, attachY, Math.sin(ang) * 117.0);
       const p1 = new THREE.Vector3(
-        Math.cos(ang + swing * 0.4) * 91.5,
+        Math.cos(ang + swing * 0.4) * 120.0,
         3.5,
-        Math.sin(ang + swing * 0.4) * 91.5,
+        Math.sin(ang + swing * 0.4) * 120.0,
       );
       const p2 = new THREE.Vector3(
-        Math.cos(ang + swing) * 97.5,
+        Math.cos(ang + swing) * 128.0,
         -6.5,
-        Math.sin(ang + swing) * 97.5,
+        Math.sin(ang + swing) * 128.0,
       );
-      const endR = i % 2 === 0 ? 114.0 : 107.0;
+      const endR = i % 2 === 0 ? 146.0 : 138.0;
       const p3 = new THREE.Vector3(
         Math.cos(ang + swing * 1.45) * endR,
         -14.3,
@@ -968,14 +966,13 @@ export function buildIncheonTower(scene) {
       );
 
       const curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
-      const rStart = i % 2 === 0 ? 3.2 : 2.6;
-      const rEnd = i % 2 === 0 ? 1.15 : 0.95;
+      const rStart = i % 2 === 0 ? 3.5 : 2.9;
+      const rEnd = i % 2 === 0 ? 1.25 : 1.05;
       const mesh = new THREE.Mesh(createTaperedRootGeometry(curve, rStart, rEnd, 24, 10), rootMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       layers.rootStructures.add(mesh);
 
-      // Anchor plinth where root meets sunken plaza floor
       const plinth = new THREE.Mesh(new THREE.CylinderGeometry(rEnd * 1.4, rEnd * 1.9, 0.8, 12), padMat);
       plinth.position.set(p3.x, -13.7, p3.z);
       layers.rootStructures.add(plinth);
@@ -984,17 +981,17 @@ export function buildIncheonTower(scene) {
       const branchAng = ang - swing * 1.8;
       const b0 = curve.getPointAt(0.42);
       const b1 = new THREE.Vector3(
-        Math.cos(ang + swing * 0.3) * 102.0,
+        Math.cos(ang + swing * 0.3) * 134.0,
         -7.2,
-        Math.sin(ang + swing * 0.3) * 102.0,
+        Math.sin(ang + swing * 0.3) * 134.0,
       );
       const b2 = new THREE.Vector3(
-        Math.cos(branchAng) * 120.5,
+        Math.cos(branchAng) * 154.0,
         -14.3,
-        Math.sin(branchAng) * 120.5,
+        Math.sin(branchAng) * 154.0,
       );
       const bCurve = new THREE.CatmullRomCurve3([b0, b1, b2]);
-      const bMesh = new THREE.Mesh(createTaperedRootGeometry(bCurve, 1.55, 0.62, 16, 8), rootMat);
+      const bMesh = new THREE.Mesh(createTaperedRootGeometry(bCurve, 1.7, 0.68, 16, 8), rootMat);
       bMesh.castShadow = true;
       bMesh.receiveShadow = true;
       layers.rootStructures.add(bMesh);
@@ -1004,11 +1001,11 @@ export function buildIncheonTower(scene) {
     const innerCount = 16;
     for (let i = 0; i < innerCount; i += 1) {
       const ang = (i / innerCount) * Math.PI * 2 + Math.PI / innerCount;
-      const p0 = new THREE.Vector3(Math.cos(ang) * 76.0, 2.0, Math.sin(ang) * 76.0);
-      const p1 = new THREE.Vector3(Math.cos(ang) * 63.0, -5.0, Math.sin(ang) * 63.0);
-      const p2 = new THREE.Vector3(Math.cos(ang + 0.05) * 44.0, -14.3, Math.sin(ang + 0.05) * 44.0);
+      const p0 = new THREE.Vector3(Math.cos(ang) * 98.0, 2.0, Math.sin(ang) * 98.0);
+      const p1 = new THREE.Vector3(Math.cos(ang) * 80.0, -5.0, Math.sin(ang) * 80.0);
+      const p2 = new THREE.Vector3(Math.cos(ang + 0.05) * 52.0, -14.3, Math.sin(ang + 0.05) * 52.0);
       const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
-      const mesh = new THREE.Mesh(createTaperedRootGeometry(curve, 2.5, 0.9, 18, 8), rootMat);
+      const mesh = new THREE.Mesh(createTaperedRootGeometry(curve, 2.7, 0.95, 18, 8), rootMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       layers.rootStructures.add(mesh);
@@ -1016,7 +1013,7 @@ export function buildIncheonTower(scene) {
 
     // Smooth white underbelly bowl cap beneath the mall drum so the underside looks finished from B2
     const underbelly = new THREE.Mesh(
-      new THREE.CylinderGeometry(89.5, 74.0, 3.2, 64, 1, false),
+      new THREE.CylinderGeometry(117.5, 96.0, 3.2, 64, 1, false),
       rootMat,
     );
     underbelly.position.y = -1.4;
@@ -1049,24 +1046,24 @@ export function buildIncheonTower(scene) {
     for (const fl of floors) {
       if (fl.floor === -1) {
         // Sunken B1 mezzanine ring
-        const b1Ring = new THREE.Mesh(new THREE.RingGeometry(36, 74, 64), mallSlabMat);
+        const b1Ring = new THREE.Mesh(new THREE.RingGeometry(40, 94, 64), mallSlabMat);
         b1Ring.rotation.x = -Math.PI / 2;
         b1Ring.position.y = fl.y;
         b1Ring.receiveShadow = true;
         layers.mallFloors.add(b1Ring);
       } else if (fl.floor >= 1 && fl.floor <= 6) {
-        const ring = new THREE.Mesh(new THREE.RingGeometry(26, 89.0, 64), mallSlabMat);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(30, 117.0, 64), mallSlabMat);
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = fl.y;
         ring.receiveShadow = true;
         layers.mallFloors.add(ring);
 
-        // Glass atrium guardrail + champagne-brass top handrail cap around central void
-        const rail = new THREE.Mesh(new THREE.CylinderGeometry(26.1, 26.1, 1.15, 64, 1, true), railMat);
+        // Glass atrium guardrail + champagne-brass top handrail cap around central r=30m void
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(30.1, 30.1, 1.15, 64, 1, true), railMat);
         rail.position.y = fl.y + 0.58;
         layers.mallFloors.add(rail);
 
-        const brassCap = new THREE.Mesh(new THREE.TorusGeometry(26.15, 0.08, 8, 64), brassMat);
+        const brassCap = new THREE.Mesh(new THREE.TorusGeometry(30.15, 0.08, 8, 64), brassMat);
         brassCap.rotation.x = Math.PI / 2;
         brassCap.position.y = fl.y + 1.15;
         layers.mallFloors.add(brassCap);
@@ -1074,7 +1071,7 @@ export function buildIncheonTower(scene) {
         if (fl.floor >= 2) {
           // Clean soffit ceiling underside 0.38m below ring slab (prevents underside Z-fighting)
           const soffit = new THREE.Mesh(
-            new THREE.RingGeometry(26, 89.0, 64),
+            new THREE.RingGeometry(30, 117.0, 64),
             new THREE.MeshStandardMaterial({ color: 0xd8cdbd, roughness: 0.82, side: THREE.DoubleSide }),
           );
           soffit.rotation.x = Math.PI / 2;
@@ -1082,15 +1079,15 @@ export function buildIncheonTower(scene) {
           layers.mallFloors.add(soffit);
 
           // Warm walnut wood atrium fascia ring & warm 3000K recessed LED cove below slab edge
-          const fascia = new THREE.Mesh(new THREE.CylinderGeometry(25.92, 25.92, 0.95, 64, 1, true), woodMat);
+          const fascia = new THREE.Mesh(new THREE.CylinderGeometry(29.92, 29.92, 0.95, 64, 1, true), woodMat);
           fascia.position.y = fl.y - 0.42;
-          const cove = new THREE.Mesh(new THREE.TorusGeometry(26.05, 0.13, 8, 64), coveLedMat);
+          const cove = new THREE.Mesh(new THREE.TorusGeometry(30.05, 0.13, 8, 64), coveLedMat);
           cove.rotation.x = Math.PI / 2;
           cove.position.y = fl.y - 0.88;
           layers.mallFloors.add(fascia, cove);
 
-          // Central atrium crossover timber-and-stone pedestrian walkway (raised clear of ring slab)
-          const walkway = new THREE.Mesh(new THREE.BoxGeometry(54, 0.32, 8.5), woodMat);
+          // Central atrium crossover timber pedestrian walkway (bridges across r=30m void)
+          const walkway = new THREE.Mesh(new THREE.BoxGeometry(64, 0.32, 9.0), woodMat);
           walkway.position.set(0, fl.y + 0.18, 0);
           walkway.receiveShadow = true;
           layers.mallFloors.add(walkway);
@@ -1098,70 +1095,104 @@ export function buildIncheonTower(scene) {
       }
     }
 
-    // Pre-opening high-rise elevator restriction barriers & notice signs at 1F West & East cores
-    const restrictCanvas = document.createElement('canvas');
-    restrictCanvas.width = 512;
-    restrictCanvas.height = 192;
-    const rCtx = restrictCanvas.getContext('2d');
-    rCtx.fillStyle = '#1e293b';
-    rCtx.fillRect(0, 0, 512, 192);
-    rCtx.fillStyle = '#f59e0b';
-    rCtx.fillRect(0, 0, 512, 18);
-    rCtx.fillRect(0, 174, 512, 18);
-    rCtx.fillStyle = '#fef3c7';
-    rCtx.font = 'bold 34px "Pretendard", "Malgun Gothic", sans-serif';
-    rCtx.textAlign = 'center';
-    rCtx.textBaseline = 'middle';
-    rCtx.fillText('⛔ 고층 타워 (7F~151F) 오픈 전', 256, 74);
-    rCtx.fillStyle = '#f8fafc';
-    rCtx.font = '600 24px "Pretendard", "Malgun Gothic", sans-serif';
-    rCtx.fillText('엘리베이터는 B6 ~ 6F 백화점만 운행', 256, 128);
-    const restrictTex = new THREE.CanvasTexture(restrictCanvas);
-    restrictTex.colorSpace = THREE.SRGBColorSpace;
-
-    const beltMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
-    for (const coreX of [-40, 40]) {
-      const signBoard = new THREE.Mesh(
-        new THREE.BoxGeometry(3.8, 1.35, 0.14),
-        new THREE.MeshBasicMaterial({ map: restrictTex }),
-      );
-      signBoard.position.set(coreX, 1.65, 6.8);
-      const standPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.1, 8), brassMat);
-      standPost.position.set(coreX, 0.55, 6.8);
-      const beltBar = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.12, 0.08), beltMat);
-      beltBar.position.set(coreX, 0.95, 6.2);
-      layers.mallFloors.add(signBoard, standPost, beltBar);
+    // Working Animated Dual-Lane Escalators (UP & DOWN) linking 1F <-> 6F
+    const stepCanvas = document.createElement('canvas');
+    stepCanvas.width = 128;
+    stepCanvas.height = 256;
+    const sCtx = stepCanvas.getContext('2d');
+    sCtx.fillStyle = '#2d3748';
+    sCtx.fillRect(0, 0, 128, 256);
+    for (let y = 0; y < 256; y += 32) {
+      sCtx.fillStyle = '#475569';
+      sCtx.fillRect(4, y + 2, 120, 24);
+      sCtx.fillStyle = '#facc15';
+      sCtx.fillRect(8, y + 24, 112, 3);
     }
+    const escStepTexUp = new THREE.CanvasTexture(stepCanvas);
+    escStepTexUp.colorSpace = THREE.SRGBColorSpace;
+    escStepTexUp.wrapS = THREE.RepeatWrapping;
+    escStepTexUp.wrapT = THREE.RepeatWrapping;
+    escStepTexUp.repeat.set(1, 10);
 
-    // Criss-crossing metallic & glass escalators linking 1F -> 6F in the central mall atrium
-    const escStepMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+    const escStepTexDown = escStepTexUp.clone();
+    escStepTexDown.needsUpdate = true;
+
+    const escStepMatUp = new THREE.MeshStandardMaterial({ map: escStepTexUp, roughness: 0.55 });
+    const escStepMatDown = new THREE.MeshStandardMaterial({ map: escStepTexDown, roughness: 0.55 });
     const escFrameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.3 });
+    const greenLampMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.9 });
+    const amberLampMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.9 });
+
+    var escalatorSpecs = [];
     for (let f = 1; f <= 5; f += 1) {
       const flBot = floorMap.get(f);
       const flTop = floorMap.get(f + 1);
       if (!flBot || !flTop) continue;
       const dy = flTop.y - flBot.y;
-      const run = 13.5;
+      const run = 14.5;
       const len = Math.hypot(run, dy);
       const pitch = Math.atan2(dy, run);
 
-      for (const sideIdx of [-1, 1]) {
-        const eg = new THREE.Group();
-        const dirSign = (f + (sideIdx > 0 ? 1 : 0)) % 2 === 0 ? 1 : -1;
-        eg.position.set(sideIdx * 18.5, flBot.y + dy * 0.5, 0);
-        eg.rotation.x = dirSign * pitch;
+      for (const lane of [
+        { dir: 1, x: -22.5, fromF: f, toF: f + 1, zBot: -run * 0.5, zTop: run * 0.5 },
+        { dir: -1, x: 22.5, fromF: f + 1, toF: f, zBot: -run * 0.5, zTop: run * 0.5 },
+      ]) {
+        const startZ = lane.dir > 0 ? lane.zBot : lane.zTop;
+        const endZ = lane.dir > 0 ? lane.zTop : lane.zBot;
+        const startY = lane.dir > 0 ? flBot.y : flTop.y;
+        const endY = lane.dir > 0 ? flTop.y : flBot.y;
 
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.42, len), escStepMat);
+        const eg = new THREE.Group();
+        eg.position.set(lane.x, flBot.y + dy * 0.5, 0);
+        // Bottom is -zBot, Top is +zTop -> slope upward from -z to +z
+        eg.rotation.x = -pitch;
+
+        const deck = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 0.42, len),
+          lane.dir > 0 ? escStepMatUp : escStepMatDown,
+        );
         const railL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, len), railMat);
-        railL.position.set(-1.08, 0.72, 0);
+        railL.position.set(-1.15, 0.72, 0);
         const railR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, len), railMat);
-        railR.position.set(1.08, 0.72, 0);
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, len), escFrameMat);
+        railR.position.set(1.15, 0.72, 0);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, len), escFrameMat);
         trim.position.y = -0.25;
         eg.add(deck, railL, railR, trim);
         layers.mallFloors.add(eg);
+
+        // Glowing direction entry bollard on the entry landing
+        const lamp = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.22, 0.85, 10),
+          lane.dir > 0 ? greenLampMat : amberLampMat,
+        );
+        lamp.position.set(lane.x + 1.35, startY + 0.42, startZ);
+        layers.mallFloors.add(lamp);
+
+        escalatorSpecs.push({
+          fromFloor: lane.fromF,
+          toFloor: lane.toF,
+          dir: lane.dir,
+          x: lane.x,
+          startY,
+          startZ,
+          endY,
+          endZ,
+        });
       }
     }
+
+    var animateEscalatorSteps = (dt) => {
+      escStepTexUp.offset.y = (escStepTexUp.offset.y - dt * 1.4) % 1;
+      escStepTexDown.offset.y = (escStepTexDown.offset.y + dt * 1.4) % 1;
+    };
+
+    // Mall Inter-Floor Elevator Core at (0, 62) (strictly B6 ~ 6F)
+    const mallElevCore = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 34, 6.5),
+      new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.6 }),
+    );
+    mallElevCore.position.set(0, 17, 65.5);
+    layers.mallFloors.add(mallElevCore);
 
     // 1F Grand Mall Lobby planters with lush indoor atrium trees & wood seating
     const planterMat = new THREE.MeshStandardMaterial({ color: 0x8b6744, roughness: 0.68 });
@@ -1169,7 +1200,7 @@ export function buildIncheonTower(scene) {
     const innerTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.9 });
     for (let i = 0; i < 8; i += 1) {
       const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const pr = 34.0;
+      const pr = 40.0;
       const px = Math.cos(ang) * pr;
       const pz = Math.sin(ang) * pr;
       const island = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.65, 16), planterMat);
@@ -1318,15 +1349,15 @@ export function buildIncheonTower(scene) {
   // Camera presets
   const presets = {
     overview: {
-      position: new THREE.Vector3(410, 340, 560),
+      position: new THREE.Vector3(480, 360, 620),
       target: new THREE.Vector3(0, 230, 0),
     },
     roots: {
-      position: new THREE.Vector3(165, 22, 185),
+      position: new THREE.Vector3(215, 24, 235),
       target: new THREE.Vector3(0, 6, 0),
     },
     atrium: {
-      position: new THREE.Vector3(48, 18, 62),
+      position: new THREE.Vector3(52, 18, 56),
       target: new THREE.Vector3(0, 12, 0),
     },
     skybridge: {
@@ -1342,9 +1373,10 @@ export function buildIncheonTower(scene) {
       target: new THREE.Vector3(0, -24, 0),
     },
     exits: {
-      position: new THREE.Vector3(185, 42, 185),
-      target: new THREE.Vector3(80, 0, 50),
+      position: new THREE.Vector3(215, 48, 215),
+      target: new THREE.Vector3(90, 0, 50),
     },
+    ...annexSystem.hubPresets,
   };
 
   return {
@@ -1355,6 +1387,9 @@ export function buildIncheonTower(scene) {
     presets,
     parkingSystem,
     mallInteriorSystem,
+    annexSystem,
+    escalatorSpecs,
+    updateEscalators: animateEscalatorSteps,
     updateFloorWindow,
   };
 }

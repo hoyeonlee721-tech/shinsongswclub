@@ -94,10 +94,10 @@ export function buildMallInteriors(parentGroup) {
     emissiveIntensity: 0.85,
   });
 
-  // Helper: create a radial storefront bay oriented facing the center atrium at radius 71m
-  const createRadialShopBay = (floorGroup, angleRad, { title, subtitle, bg, accent, bayW = 22, bayD = 24, floorH = 5.2, openFront = false }) => {
+  // Helper: create a radial storefront bay oriented facing the center atrium at radius 96m
+  const createRadialShopBay = (floorGroup, angleRad, { title, subtitle, bg, accent, bayW = 26, bayD = 28, floorH = 5.2, openFront = false }) => {
     const bay = new THREE.Group();
-    const rCenter = 72.0;
+    const rCenter = 96.0;
     bay.position.set(Math.cos(angleRad) * rCenter, 0, Math.sin(angleRad) * rCenter);
     // Local +Z faces inward toward (0,0,0)
     bay.rotation.y = -angleRad - Math.PI / 2;
@@ -230,8 +230,8 @@ export function buildMallInteriors(parentGroup) {
         subtitle,
         bg,
         accent,
-        bayW: 22,
-        bayD: 24,
+        bayW: 26,
+        bayD: 28,
         floorH,
         openFront: fNum === 5, // Restaurants on 5F have open counters
       });
@@ -328,15 +328,15 @@ export function buildMallInteriors(parentGroup) {
       fg.add(gInst);
     }
 
-    // 5F Promenade Food Court Dining Tables & Chairs around r = 46..54m
+    // 5F Promenade Food Court Dining Tables & Chairs around r = 56..66m
     if (fNum === 5) {
       const tableCoords = [];
       for (let i = 0; i < 24; i += 1) {
         const ang = (i / 24) * Math.PI * 2;
-        const r = i % 2 === 0 ? 46.5 : 51.5;
+        const r = i % 2 === 0 ? 58.0 : 65.0;
         const tx = Math.cos(ang) * r;
         const tz = Math.sin(ang) * r;
-        if (Math.hypot(tx + 40, tz) < 11 || Math.hypot(tx - 40, tz) < 11 || Math.hypot(tx, tz - 52) < 9) {
+        if (Math.hypot(tx + 58, tz) < 16 || Math.hypot(tx - 58, tz) < 16 || Math.hypot(tx, tz - 62) < 12) {
           continue;
         }
         tableCoords.push([tx, tz]);
@@ -389,19 +389,19 @@ export function buildMallInteriors(parentGroup) {
 
     const floorH = 5.5;
 
-    // 1. Cinema Ticket & Popcorn Concourse Bar (near r=54m, north side z=-48)
+    // 1. Cinema Ticket & Popcorn Concourse Bar (north promenade z=-56)
     const snackCounter = new THREE.Mesh(
-      new THREE.BoxGeometry(18, 1.15, 2.2),
+      new THREE.BoxGeometry(22, 1.15, 2.4),
       new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.45 }),
     );
-    snackCounter.position.set(0, 0.58, -46);
+    snackCounter.position.set(0, 0.58, -56);
     const snackSign = new THREE.Mesh(
-      new THREE.BoxGeometry(16, 1.3, 0.35),
+      new THREE.BoxGeometry(18, 1.3, 0.35),
       new THREE.MeshBasicMaterial({
         map: createShopSignTexture('151 CINEMA · POPCORN & TICKET', '6F 멀티플렉스 · 1관~4관', '#450a0a', '#fbbf24'),
       }),
     );
-    snackSign.position.set(0, 3.6, -46.5);
+    snackSign.position.set(0, 3.6, -56.5);
     fg6.add(snackCounter, snackSign);
 
     // 2. 4 Walkable Stadium-Seating Theater Auditoriums (1관 IMAX, 2관 DOLBY, 3관, 4관)
@@ -420,11 +420,11 @@ export function buildMallInteriors(parentGroup) {
     hallAnglesDeg.forEach((deg, hIdx) => {
       const ang = THREE.MathUtils.degToRad(deg);
       const hg = new THREE.Group();
-      hg.position.set(Math.cos(ang) * 70, 0, Math.sin(ang) * 70);
+      hg.position.set(Math.cos(ang) * 94, 0, Math.sin(ang) * 94);
       hg.rotation.y = -ang - Math.PI / 2;
 
-      const hallW = 28;
-      const hallD = 26;
+      const hallW = 32;
+      const hallD = 28;
       const wallH = floorH - 0.5;
 
       // Dark acoustic walls + wide open entry on promenade side (+z = +13)
@@ -487,7 +487,7 @@ export function buildMallInteriors(parentGroup) {
     if (!parentGroup.visible) return;
 
     const rHoriz = Math.hypot(cameraPos.x, cameraPos.z);
-    const nearMall = cameraPos.y <= 55.0 && rHoriz <= 165.0;
+    const nearMall = cameraPos.y <= 55.0 && rHoriz <= 195.0;
 
     if (!nearMall && (activeFloor === null || activeFloor > 6 || activeFloor < 1)) {
       for (const fg of mallFloorInteriorGroups.values()) {

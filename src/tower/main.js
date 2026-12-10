@@ -46,6 +46,7 @@ function bootstrapTower() {
     hudController = new TowerHudController(sceneManager, tower, walkController, elevatorController);
 
     sceneManager.setUpdateCallback((dt) => {
+      tower.updateEscalators?.(dt);
       elevatorController.update(dt);
       walkController.update(dt);
       const activeFloor = walkController.active ? walkController.currentFloor : null;

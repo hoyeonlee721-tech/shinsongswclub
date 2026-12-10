@@ -10,7 +10,7 @@ export class TowerHudController {
     this.tower = tower;
     this.walkController = walkController;
     this.elevatorController = elevatorController;
-    this.selectedZone = 'west';
+    this.selectedZone = 'mall';
     this.selectedFloor = 1;
     this.cutawayMode = false;
 
@@ -85,23 +85,39 @@ export class TowerHudController {
     if (!fl) return;
     if (fl.floor <= -3) {
       this.setCutawayMode(true);
-      this.sceneManager.flyTo(new THREE.Vector3(140, 12, 155), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
+      this.sceneManager.flyTo(new THREE.Vector3(165, 14, 185), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
       return;
     }
     if (fl.floor <= -1) {
       this.setCutawayMode(false);
-      this.sceneManager.flyTo(new THREE.Vector3(145, 10, 155), new THREE.Vector3(0, fl.y + 3, 0), 0.75);
+      this.sceneManager.flyTo(new THREE.Vector3(175, 10, 185), new THREE.Vector3(0, fl.y + 3, 0), 0.75);
       return;
     }
     if (this.cutawayMode) this.setCutawayMode(false);
 
-    if (this.selectedZone === 'mall' && fl.floor <= 6) {
-      this.sceneManager.flyTo(new THREE.Vector3(125, fl.y + 24, 140), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
+    if (this.selectedZone === 'office' && fl.floor <= 6) {
+      this.sceneManager.flyTo(new THREE.Vector3(-205, 28, 45), new THREE.Vector3(-148, 6, 0), 0.75);
       return;
     }
-    const cx = this.selectedZone === 'east' ? fl.eastX : fl.westX;
+    if (this.selectedZone === 'sky140' && fl.floor <= 6) {
+      this.sceneManager.flyTo(new THREE.Vector3(48, 30, -205), new THREE.Vector3(0, 8, -148), 0.75);
+      return;
+    }
+    if (this.selectedZone === 'hotel' && fl.floor <= 6) {
+      this.sceneManager.flyTo(new THREE.Vector3(205, 28, 45), new THREE.Vector3(148, 6, 0), 0.75);
+      return;
+    }
+    if (fl.floor === 140) {
+      this.sceneManager.flyTo(new THREE.Vector3(18, fl.y + 5, 16), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
+      return;
+    }
+    if (this.selectedZone === 'mall' && fl.floor <= 6) {
+      this.sceneManager.flyTo(new THREE.Vector3(48, fl.y + 10, 56), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
+      return;
+    }
+    const cx = this.selectedZone === 'east' || this.selectedZone === 'hotel' ? fl.eastX : fl.westX;
     this.sceneManager.flyTo(
-      new THREE.Vector3(cx + 95, fl.y + 22, 115),
+      new THREE.Vector3(cx + 125, fl.y + 26, 135),
       new THREE.Vector3(cx, fl.y + 2, 0),
       0.75,
     );
@@ -181,7 +197,14 @@ export class TowerHudController {
       if (!this.walkController.active) {
         this.walkController.enter(this.selectedZone, this.selectedFloor);
       }
-      const bank = this.selectedZone === 'mall' && this.selectedFloor <= 6 ? 'mall' : this.selectedZone === 'east' ? 'east' : 'west';
+      const bank =
+        this.selectedZone === 'office'
+          ? 'office'
+          : this.selectedZone === 'sky140'
+            ? 'sky140'
+            : this.selectedZone === 'hotel'
+              ? 'hotel'
+              : 'mall';
       this.elevatorController.board(bank, this.selectedFloor);
     });
   }
@@ -200,6 +223,11 @@ export class TowerHudController {
     const cutawayToggle = document.getElementById('parking-cutaway-toggle');
     cutawayToggle?.addEventListener('change', () => {
       this.setCutawayMode(cutawayToggle.checked);
+    });
+
+    const unlockToggle = document.getElementById('unlock-highrise-toggle');
+    unlockToggle?.addEventListener('change', () => {
+      this.elevatorController?.setPreOpeningLock(!unlockToggle.checked);
     });
   }
 

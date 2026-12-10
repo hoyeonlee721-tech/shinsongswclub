@@ -4,8 +4,8 @@ const EYE_HEIGHT = 1.65;
 const SKYBRIDGE_FLOORS = new Set([50, 100, 140]);
 
 /**
- * First-person walking & floor-hopping controller for the 613m 151 Incheon Tower,
- * lower cylindrical shopping mall, underground parking (B3-B6), exits, and elevators.
+ * First-person walking, escalator-riding, exit-portal, and floor-hopping controller
+ * for the widened 151 Incheon Tower, cylindrical white mall, and 3 external lobby hubs.
  */
 export class TowerWalkController {
   constructor(sceneManager, tower, uiRefs, onFloorSync = null) {
@@ -16,7 +16,7 @@ export class TowerWalkController {
     this.elevatorController = null;
 
     this.active = false;
-    this.zone = 'west'; // 'west' | 'east' | 'mall' | 'parking'
+    this.zone = 'mall'; // 'mall' | 'office' | 'sky140' | 'hotel' | 'parking' | 'west' | 'east'
     this.currentFloor = 1;
     this.yaw = 0;
     this.pitch = 0;
@@ -24,6 +24,8 @@ export class TowerWalkController {
     this.dragging = false;
     this.lastMouse = { x: 0, y: 0 };
     this.activeInteract = null;
+    this.escalatorRide = null;
+    this.escalatorCooldown = 0;
 
     this._bindEvents();
   }
@@ -122,9 +124,10 @@ export class TowerWalkController {
     }
   }
 
-  enter(zone = 'west', floorNum = 1) {
+  enter(zone = 'mall', floorNum = 1) {
     this.zone = zone;
     this.active = true;
+    this.escalatorRide = null;
     this.sceneManager.controls.enabled = false;
     this.sceneManager.transition = null;
 
@@ -144,6 +147,7 @@ export class TowerWalkController {
       this.elevatorController.disembark();
     }
     this.active = false;
+    this.escalatorRide = null;
     this.keys.clear();
     this._hideInteractPrompt();
     if (document.pointerLockElement) {
@@ -186,29 +190,46 @@ export class TowerWalkController {
     if (!fl) return;
 
     this.currentFloor = fl.floor;
+    this.escalatorRide = null;
     const eyeY = fl.y + (fl.floor <= -1 ? EYE_HEIGHT : 0.28 + EYE_HEIGHT);
     const cam = this.sceneManager.camera;
 
     if (resetPosition) {
       if (fl.floor <= -3) {
-        cam.position.set(-40, eyeY, 24);
+        cam.position.set(0, eyeY, 54);
         this.yaw = 0;
         this.pitch = 0;
       } else if (fl.floor === -2) {
-        cam.position.set(0, eyeY, 96);
+        cam.position.set(0, eyeY, 128);
         this.yaw = 0;
         this.pitch = 0.08;
       } else if (fl.floor === -1) {
-        cam.position.set(0, eyeY, 58);
+        cam.position.set(0, eyeY, 72);
         this.yaw = 0;
         this.pitch = 0;
-      } else if (this.zone === 'mall' && fl.floor <= 6) {
-        cam.position.set(0, eyeY, 60);
+      } else if (this.zone === 'office' && fl.floor === 1) {
+        cam.position.set(-140, eyeY, 0);
+        this.yaw = Math.PI / 2;
+        this.pitch = 0;
+      } else if (this.zone === 'sky140' && fl.floor === 1) {
+        cam.position.set(0, eyeY, -140);
+        this.yaw = 0;
+        this.pitch = 0;
+      } else if (this.zone === 'hotel' && fl.floor === 1) {
+        cam.position.set(140, eyeY, 0);
+        this.yaw = -Math.PI / 2;
+        this.pitch = 0;
+      } else if (fl.floor <= 6) {
+        cam.position.set(0, eyeY, 52);
+        this.yaw = 0;
+        this.pitch = 0;
+      } else if (fl.floor === 140 && (this.zone === 'sky140' || this.zone === 'mall')) {
+        cam.position.set(0, eyeY, 0);
         this.yaw = 0;
         this.pitch = 0;
       } else {
-        const cx = this.zone === 'east' ? fl.eastX : fl.westX;
-        cam.position.set(cx, eyeY, fl.halfD * 0.68);
+        const cx = this.zone === 'east' || this.zone === 'hotel' ? fl.eastX : fl.westX;
+        cam.position.set(cx, eyeY, fl.halfD * 0.65);
         this.yaw = 0;
         this.pitch = 0;
       }
@@ -224,12 +245,10 @@ export class TowerWalkController {
   syncExternalFloor(fl, bank = null) {
     if (!fl) return;
     this.currentFloor = fl.floor;
-    if (bank === 'west' || bank === 'east') {
+    if (bank === 'office' || bank === 'sky140' || bank === 'hotel' || bank === 'mall') {
       this.zone = bank;
     } else if (fl.floor <= -3) {
       this.zone = 'parking';
-    } else if (fl.floor <= 6 && bank === 'mall') {
-      this.zone = 'mall';
     }
     this._updateBadge(fl);
     this.onFloorSync?.(fl);
@@ -237,16 +256,17 @@ export class TowerWalkController {
 
   _updateBadge(fl) {
     if (!this.uiRefs.locationBadge) return;
-    const zoneLabel =
-      fl.floor <= -3
-        ? '지하주차장'
-        : fl.floor <= -1
-          ? '하부 뿌리 광장'
-          : this.zone === 'mall' && fl.floor <= 6
-            ? '원기둥 쇼핑몰'
-            : this.zone === 'east'
-              ? '동측 타워'
-              : '서측 타워';
+    const x = this.sceneManager.camera.position.x;
+    const z = this.sceneManager.camera.position.z;
+    let zoneLabel = '원기둥 백화점';
+    if (fl.floor <= -3) zoneLabel = '지하주차장';
+    else if (fl.floor <= -1) zoneLabel = '하부 뿌리 광장';
+    else if (fl.floor === 1 && x <= -122) zoneLabel = '서측 사무동 전용 로비';
+    else if (fl.floor === 1 && z <= -122) zoneLabel = '북측 140F 전망·카페 허브';
+    else if (fl.floor === 1 && x >= 122) zoneLabel = '동측 호텔 전용 로비';
+    else if (fl.floor === 140 && Math.abs(x) <= 28) zoneLabel = '140F 스카이브릿지 전망·카페';
+    else if (fl.floor >= 7) zoneLabel = x >= 0 ? '동측 타워 (호텔)' : '서측 타워 (사무)';
+
     this.uiRefs.locationBadge.textContent = `${zoneLabel} · ${fl.label} (표고 ${fl.y.toFixed(1)}m · 1.65m 시점)`;
   }
 
@@ -256,11 +276,11 @@ export class TowerWalkController {
     let z = cam.position.z;
 
     if (fl.floor <= -3) {
-      x = THREE.MathUtils.clamp(x, -116, 116);
-      z = THREE.MathUtils.clamp(z, -116, 116);
+      x = THREE.MathUtils.clamp(x, -134, 134);
+      z = THREE.MathUtils.clamp(z, -134, 134);
       for (const cx of [fl.westX, fl.eastX]) {
-        const coreHalfW = 5.4;
-        const coreHalfD = 4.2;
+        const coreHalfW = 9.0;
+        const coreHalfD = 7.2;
         const dx = x - cx;
         if (Math.abs(dx) < coreHalfW && Math.abs(z) < coreHalfD) {
           if (coreHalfW - Math.abs(dx) < coreHalfD - Math.abs(z)) {
@@ -277,9 +297,9 @@ export class TowerWalkController {
 
     if (fl.floor === -2) {
       const r = Math.hypot(x, z);
-      if (r > 122) {
-        x *= 122 / r;
-        z *= 122 / r;
+      if (r > 152) {
+        x *= 152 / r;
+        z *= 152 / r;
       }
       cam.position.x = x;
       cam.position.z = z;
@@ -288,11 +308,11 @@ export class TowerWalkController {
 
     if (fl.floor === -1) {
       const r = Math.hypot(x, z);
-      if (r > 72) {
-        x *= 72 / r;
-        z *= 72 / r;
-      } else if (r < 37) {
-        const s = 37 / Math.max(0.01, r);
+      if (r > 92) {
+        x *= 92 / r;
+        z *= 92 / r;
+      } else if (r < 41) {
+        const s = 41 / Math.max(0.01, r);
         x *= s;
         z *= s;
       }
@@ -301,24 +321,31 @@ export class TowerWalkController {
       return;
     }
 
-    if ((this.zone === 'mall' || this.zone === 'parking') && fl.floor <= 6) {
-      const r = Math.hypot(x, z);
-      if (fl.floor === 1 && r <= 160 && r >= 120 && Math.abs(x) < 15 && Math.abs(z) > 120) {
-        // Walk along ground/entrance promenade out to exits
-        cam.position.x = THREE.MathUtils.clamp(x, -155, 155);
-        cam.position.z = THREE.MathUtils.clamp(z, -155, 155);
+    // Ground 1F: cylindrical mall (r=31..116) + 3 exterior hub buildings + South bridge
+    if (fl.floor === 1) {
+      const inWestHub = x <= -110 && x >= -164 && Math.abs(z) <= 21;
+      const inNorthHub = z <= -110 && z >= -164 && Math.abs(x) <= 21;
+      const inEastHub = x >= 110 && x <= 164 && Math.abs(z) <= 21;
+      const inSouthBridge = z >= 110 && z <= 162 && Math.abs(x) <= 13;
+
+      if (inWestHub || inNorthHub || inEastHub || inSouthBridge) {
+        cam.position.x = THREE.MathUtils.clamp(x, -163, 163);
+        cam.position.z = THREE.MathUtils.clamp(z, -163, 163);
         return;
       }
-      const onBridge = Math.abs(z) <= 3.6 && Math.abs(x) <= 86;
-      if (!onBridge) {
-        if (r > 148 && fl.floor === 1) {
-          x *= 148 / r;
-          z *= 148 / r;
-        } else if (fl.floor > 1 && r > 86.5) {
-          x *= 86.5 / r;
-          z *= 86.5 / r;
-        } else if (r < 27.2 && fl.floor > 1) {
-          const s = 27.2 / Math.max(0.01, r);
+    }
+
+    // Mall 1F..6F interior ring + crossover bridges + escalator zones
+    if (fl.floor >= 1 && fl.floor <= 6) {
+      const onEscalatorBridge = Math.abs(Math.abs(x) - 22.5) <= 2.4 && Math.abs(z) <= 12;
+      const onWalkwayBridge = fl.floor >= 2 && Math.abs(z) <= 4.2 && Math.abs(x) <= 32;
+      if (!onEscalatorBridge && !onWalkwayBridge) {
+        const r = Math.hypot(x, z);
+        if (r > 114.5) {
+          x *= 114.5 / r;
+          z *= 114.5 / r;
+        } else if (r < 31.2) {
+          const s = 31.2 / Math.max(0.01, r);
           x *= s;
           z *= s;
         }
@@ -328,22 +355,21 @@ export class TowerWalkController {
       return;
     }
 
+    // Skybridges on 50F, 100F, 140F allow walking across West <-> East towers
     if (SKYBRIDGE_FLOORS.has(fl.floor)) {
-      const inBridgeBand = Math.abs(z) <= 6.2 && x >= fl.westX && x <= fl.eastX;
+      const inBridgeBand = Math.abs(z) <= 8.2 && x >= fl.westX && x <= fl.eastX;
       if (inBridgeBand) {
-        cam.position.x = THREE.MathUtils.clamp(x, fl.westX - fl.halfW + 1.4, fl.eastX + fl.halfW - 1.4);
-        cam.position.z = THREE.MathUtils.clamp(z, -6.2, 6.2);
+        cam.position.x = THREE.MathUtils.clamp(x, fl.westX - fl.halfW + 1.6, fl.eastX + fl.halfW - 1.6);
+        cam.position.z = THREE.MathUtils.clamp(z, -8.2, 8.2);
         return;
       }
     }
 
-    if (SKYBRIDGE_FLOORS.has(fl.floor)) {
-      this.zone = x >= 0 ? 'east' : 'west';
-    }
-    const cx = this.zone === 'east' ? fl.eastX : fl.westX;
-    const minX = cx - fl.halfW + 1.4;
-    const maxX = cx + fl.halfW - 1.4;
-    const maxZ = fl.halfD - 1.4;
+    const onEast = x >= 0;
+    const cx = onEast ? fl.eastX : fl.westX;
+    const minX = cx - fl.halfW + 1.6;
+    const maxX = cx + fl.halfW - 1.6;
+    const maxZ = fl.halfD - 1.6;
 
     x = THREE.MathUtils.clamp(x, minX, maxX);
     z = THREE.MathUtils.clamp(z, -maxZ, maxZ);
@@ -352,9 +378,7 @@ export class TowerWalkController {
     const coreHalfD = Math.max(3.0, fl.halfD * 0.22) + 0.55;
     const dx = x - cx;
     if (Math.abs(dx) < coreHalfW && Math.abs(z) < coreHalfD) {
-      const pushX = coreHalfW - Math.abs(dx);
-      const pushZ = coreHalfD - Math.abs(z);
-      if (pushX < pushZ) {
+      if (coreHalfW - Math.abs(dx) < coreHalfD - Math.abs(z)) {
         x = cx + (dx >= 0 ? coreHalfW : -coreHalfW);
       } else {
         z = z >= 0 ? coreHalfD : -coreHalfD;
@@ -365,13 +389,32 @@ export class TowerWalkController {
     cam.position.z = z;
   }
 
+  _tryStartEscalatorRide() {
+    if (this.escalatorCooldown > 0 || this.escalatorRide || !this.tower.escalatorSpecs) return false;
+    if (this.currentFloor < 1 || this.currentFloor > 6) return false;
+
+    const pos = this.sceneManager.camera.position;
+    for (const spec of this.tower.escalatorSpecs) {
+      if (spec.fromFloor !== this.currentFloor) continue;
+      if (Math.abs(pos.x - spec.x) <= 1.35 && Math.abs(pos.z - spec.startZ) <= 1.65) {
+        this.escalatorRide = {
+          spec,
+          progress: 0,
+          duration: 2.35,
+        };
+        return true;
+      }
+    }
+    return false;
+  }
+
   _hideInteractPrompt() {
     this.activeInteract = null;
     this.uiRefs.interactPrompt?.classList.remove('visible');
   }
 
   _updateInteractPrompt() {
-    if (!this.active || this.elevatorController?.isRiding()) {
+    if (!this.active || this.elevatorController?.isRiding() || this.escalatorRide) {
       this._hideInteractPrompt();
       return;
     }
@@ -380,27 +423,39 @@ export class TowerWalkController {
     let found = null;
 
     if (this.elevatorController) {
-      const banks = ['west', 'east'];
-      if (this.currentFloor <= 6) banks.push('mall');
+      // Strictly separate Mall elevator (inside mall/parking) vs 3 External Hub elevators
+      const candidates = [];
+      if (this.currentFloor <= 6) {
+        candidates.push(['mall', '백화점 층간 엘리베이터 (B6~6F)']);
+        if (this.currentFloor === 1) {
+          candidates.push(['office', '서측 사무동 허브 엘리베이터']);
+          candidates.push(['sky140', '140F 스카이 전망·카페 직통 셔틀']);
+          candidates.push(['hotel', '동측 호텔 허브 엘리베이터']);
+        }
+      } else {
+        if (this.currentFloor === 140) {
+          candidates.push(['sky140', '140F 직통 셔틀 (1F 허브 하행)']);
+        }
+        candidates.push([cam.x < 0 ? 'office' : 'hotel', cam.x < 0 ? '사무동 엘리베이터' : '호텔 엘리베이터']);
+      }
 
-      let bestDist = 7.2;
-      for (const b of banks) {
-        const a = this.elevatorController.getBankAnchor(b, this.currentFloor);
+      let bestDist = 7.8;
+      for (const [bank, label] of candidates) {
+        const a = this.elevatorController.getBankAnchor(bank, this.currentFloor);
         const d = Math.hypot(cam.x - a.x, cam.z - a.z);
         if (d < bestDist) {
           bestDist = d;
-          const bName = b === 'west' ? '서측 타워' : b === 'east' ? '동측 타워' : '쇼핑몰 셔틀';
           found = {
             type: 'elevator',
-            bank: b,
-            label: `[E] ${bName} 엘리베이터 탑승`,
+            bank,
+            label: `[E] ${label} 탑승`,
           };
         }
       }
     }
 
     if (!found && this.tower.parkingSystem?.exitPortals) {
-      let bestDist = 8.0;
+      let bestDist = 8.5;
       for (const p of this.tower.parkingSystem.exitPortals) {
         if (Math.abs(p.y - (cam.y - EYE_HEIGHT)) > 3.5) continue;
         const d = Math.hypot(cam.x - p.x, cam.z - p.z);
@@ -432,11 +487,42 @@ export class TowerWalkController {
     cam.rotation.y = this.yaw;
     cam.rotation.x = this.pitch;
 
+    if (this.escalatorCooldown > 0) {
+      this.escalatorCooldown = Math.max(0, this.escalatorCooldown - dt);
+    }
+
     if (this.elevatorController?.isRiding()) {
       return;
     }
 
-    const speed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 15 : 6.5) * dt;
+    // Active animated escalator riding between 1F <-> 6F
+    if (this.escalatorRide) {
+      const ride = this.escalatorRide;
+      ride.progress = Math.min(1, ride.progress + dt / ride.duration);
+      const t = ride.progress;
+      const s = ride.spec;
+
+      cam.position.x = s.x;
+      cam.position.y = THREE.MathUtils.lerp(s.startY, s.endY, t) + 0.35 + EYE_HEIGHT;
+      cam.position.z = THREE.MathUtils.lerp(s.startZ, s.endZ, t);
+
+      if (t >= 1) {
+        this.escalatorRide = null;
+        this.escalatorCooldown = 1.4;
+        // Step 2.2m forward off the escalator landing onto the floor slab
+        cam.position.z = s.endZ + (s.endZ > s.startZ ? 2.2 : -2.2);
+        const destFl = this.tower.floorMap.get(s.toFloor);
+        if (destFl) {
+          this.currentFloor = destFl.floor;
+          cam.position.y = destFl.y + 0.28 + EYE_HEIGHT;
+          this._updateBadge(destFl);
+          this.onFloorSync?.(destFl);
+        }
+      }
+      return;
+    }
+
+    const speed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 16 : 6.8) * dt;
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
@@ -449,6 +535,8 @@ export class TowerWalkController {
     if (fl) {
       this._clampHorizontal(fl);
       cam.position.y = fl.y + (fl.floor <= -1 ? EYE_HEIGHT : 0.28 + EYE_HEIGHT);
+      this._updateBadge(fl);
+      this._tryStartEscalatorRide();
     }
 
     this._updateInteractPrompt();
