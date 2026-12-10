@@ -475,7 +475,7 @@ function buildEoullimLandscaping() {
   // 1. Base green grass pad strictly inside Eoullim's bounding roads
   const grassGeo = new THREE.PlaneGeometry(width, depth);
   const grassMat = new THREE.MeshStandardMaterial({
-    map: createComplex1GrassTexture(Math.round(width / 8), Math.round(depth / 8)),
+    color: 0x455c42,
     roughness: 0.94,
     polygonOffset: true,
     polygonOffsetFactor: 2,
