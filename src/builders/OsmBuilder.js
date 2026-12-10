@@ -1129,11 +1129,32 @@ out skel qt;
               ? 42
               : 14;
 
-        if (pLocal.x >= -90 && pLocal.x <= 178 && pLocal.z >= 258 && pLocal.z <= 545) {
+        if (pLocal.x >= -82 && pLocal.x <= 176 && pLocal.z >= 258 && pLocal.z <= 498) {
           if (isApt || heightM >= 22) {
-            const rawLabel = (w.tags['addr:housenumber'] || w.tags.name || '').match(/\d{3}/)?.[0];
-            const dongLabel = rawLabel || String(101 + (bldgCount % 12));
-            this.osmGroup.add(buildEoullimFromFootprint(pts, cx, cz, Math.max(heightM, 36), dongLabel));
+            const eoullimAnchors = [
+              { dong: '111', floors: 15, x: 145, z: 290 },
+              { dong: '110', floors: 15, x: 90, z: 290 },
+              { dong: '109', floors: 13, x: 25, z: 290 },
+              { dong: '108', floors: 10, x: -35, z: 290 },
+              { dong: '107', floors: 10, x: -35, z: 345 },
+              { dong: '104', floors: 10, x: -35, z: 395 },
+              { dong: '101', floors: 10, x: -35, z: 445 },
+              { dong: '106', floors: 15, x: 130, z: 365 },
+              { dong: '103', floors: 15, x: 130, z: 445 },
+              { dong: '105', floors: 15, x: 55, z: 365 },
+              { dong: '102', floors: 15, x: 55, z: 445 },
+            ];
+            let best = eoullimAnchors[0];
+            let bestDist = Infinity;
+            for (const a of eoullimAnchors) {
+              const d = Math.hypot(pLocal.x - a.x, pLocal.z - a.z);
+              if (d < bestDist) {
+                bestDist = d;
+                best = a;
+              }
+            }
+            const exactH = best.floors * 2.95;
+            this.osmGroup.add(buildEoullimFromFootprint(pts, cx, cz, exactH, best.dong));
           } else {
             this.osmGroup.add(buildCornerShopFromFootprint(pts, cx, cz));
           }
