@@ -1,6 +1,6 @@
-import { CanvasRenderer } from './CanvasRenderer.js?v=2';
-import { GridHudController } from './GridHudController.js?v=2';
-import { GridSocketClient } from './GridSocketClient.js?v=2';
+import { CanvasRenderer } from './CanvasRenderer.js?v=4';
+import { GridHudController } from './GridHudController.js?v=4';
+import { GridSocketClient } from './GridSocketClient.js?v=4';
 import {
   getCurrentIdToken,
   initFirebaseAuth,
@@ -80,11 +80,19 @@ const socket = new GridSocketClient({
   onStatusChange: (status) => hud.setConnectionStatus(status),
   onInit: (msg) => {
     hud.setServerClock(msg.serverNow);
-    hud.setOnlineCount(msg.onlineCount);
+    hud.setPresence({
+      onlineCount: msg.onlineCount,
+      onlineUsers: msg.onlineUsers || [],
+      guestCount: msg.guestCount ?? 0,
+    });
     renderer.setLines(msg.lines || []);
   },
-  onPresence: (onlineCount) => {
-    hud.setOnlineCount(onlineCount);
+  onPresence: (msg) => {
+    hud.setPresence({
+      onlineCount: msg.onlineCount,
+      onlineUsers: msg.onlineUsers || [],
+      guestCount: msg.guestCount ?? 0,
+    });
   },
   onLineAdded: (line) => {
     const added = renderer.addLine(line);

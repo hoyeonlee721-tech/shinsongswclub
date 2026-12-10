@@ -24,6 +24,8 @@ export class GridSocketClient {
         this.handlers.onInit?.({
           lines: data.lines,
           onlineCount: data.onlineCount ?? 1,
+          onlineUsers: data.onlineUsers ?? [],
+          guestCount: data.guestCount ?? 0,
           serverNow: data.serverNow ?? Date.now(),
           config: { authConfigured: Boolean(data.authConfigured) },
         });
@@ -80,7 +82,7 @@ export class GridSocketClient {
           this.handlers.onInit?.(msg);
           break;
         case 'presence':
-          this.handlers.onPresence?.(msg.onlineCount);
+          this.handlers.onPresence?.(msg);
           break;
         case 'line_added':
           this.handlers.onLineAdded?.(msg.line);

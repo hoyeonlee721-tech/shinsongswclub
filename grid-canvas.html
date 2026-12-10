@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>무한 격자 선 잇기 캔버스 — Shinsong SW club</title>
-  <link rel="stylesheet" href="./grid-canvas.css?v=2" />
+  <link rel="stylesheet" href="./grid-canvas.css?v=4" />
 </head>
 <body>
   <canvas id="grid-canvas" aria-label="무한 격자 참여형 선 잇기 캔버스"></canvas>
@@ -33,10 +33,22 @@
     <div class="hud-card hud-session">
       <div class="status-group">
         <span id="ws-status-dot" class="ws-dot connecting" title="실시간 연결 상태"></span>
-        <span id="online-count" class="online-pill">접속자 --명</span>
+        <button id="online-list-btn" type="button" class="online-list-btn" aria-expanded="false" title="접속자 아이디 목록 보기">
+          <span id="online-count" class="online-pill">접속자 --명</span>
+          <span class="online-caret">▾</span>
+        </button>
       </div>
       <span id="user-badge" class="user-badge hidden"></span>
       <button id="auth-btn" type="button" class="auth-btn">Google 로그인</button>
+    </div>
+
+    <div id="presence-popover" class="hud-card presence-popover hidden" role="region" aria-label="현재 접속자 아이디 목록">
+      <div class="presence-header">
+        <strong>현재 접속자 목록</strong>
+        <span id="presence-total-badge" class="presence-total-badge">0명</span>
+      </div>
+      <ul id="presence-user-list" class="presence-list"></ul>
+      <div id="presence-guest-note" class="presence-guest-note"></div>
     </div>
   </header>
 
@@ -92,6 +104,6 @@
   <!-- 알림 토스트 -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./src/grid-canvas/main.js?v=3"></script>
+  <script type="module" src="./src/grid-canvas/main.js?v=4"></script>
 </body>
 </html>

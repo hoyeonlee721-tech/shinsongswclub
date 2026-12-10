@@ -17,7 +17,12 @@ export class GridHudController {
       inkBarFill: document.getElementById('ink-bar-fill'),
       rechargeTimer: document.getElementById('recharge-timer'),
       wsStatusDot: document.getElementById('ws-status-dot'),
+      onlineListBtn: document.getElementById('online-list-btn'),
       onlineCount: document.getElementById('online-count'),
+      presencePopover: document.getElementById('presence-popover'),
+      presenceTotalBadge: document.getElementById('presence-total-badge'),
+      presenceUserList: document.getElementById('presence-user-list'),
+      presenceGuestNote: document.getElementById('presence-guest-note'),
       userBadge: document.getElementById('user-badge'),
       authBtn: document.getElementById('auth-btn'),
       coordReadout: document.getElementById('coord-readout'),
@@ -49,6 +54,25 @@ export class GridHudController {
         this.callbacks.onSignOut?.();
       } else {
         this.openLoginModal();
+      }
+    });
+
+    this.els.onlineListBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.els.presencePopover) return;
+      const isHidden = this.els.presencePopover.classList.toggle('hidden');
+      this.els.onlineListBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (
+        this.els.presencePopover &&
+        !this.els.presencePopover.classList.contains('hidden') &&
+        !this.els.presencePopover.contains(e.target) &&
+        !this.els.onlineListBtn?.contains(e.target)
+      ) {
+        this.els.presencePopover.classList.add('hidden');
+        this.els.onlineListBtn?.setAttribute('aria-expanded', 'false');
       }
     });
 
@@ -152,9 +176,60 @@ export class GridHudController {
     this.els.wsStatusDot.className = `ws-dot ${status}`;
   }
 
-  setOnlineCount(count) {
+  setPresence({ onlineCount = 1, onlineUsers = [], guestCount = 0 } = {}) {
+    this.lastPresence = { onlineCount, onlineUsers, guestCount };
+    const total = Math.max(1, onlineCount || 1);
     if (this.els.onlineCount) {
-      this.els.onlineCount.textContent = `접속자 ${Math.max(1, count || 1)}명`;
+      this.els.onlineCount.textContent = `접속자 ${total}명`;
+    }
+    if (this.els.presenceTotalBadge) {
+      this.els.presenceTotalBadge.textContent = `${total}명`;
+    }
+    if (this.els.presenceUserList) {
+      this.els.presenceUserList.innerHTML = '';
+      if (onlineUsers.length === 0) {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'presence-item';
+        emptyLi.textContent = '로그인한 접속자가 아직 없습니다.';
+        this.els.presenceUserList.appendChild(emptyLi);
+      } else {
+        for (const u of onlineUsers) {
+          const li = document.createElement('li');
+          li.className = 'presence-item';
+
+          const left = document.createElement('div');
+          left.className = 'presence-item-left';
+
+          const dot = document.createElement('span');
+          dot.className = 'presence-dot';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'presence-name';
+          nameSpan.textContent = u.displayName || '참여자';
+
+          const idSpan = document.createElement('span');
+          idSpan.className = 'presence-id';
+          idSpan.textContent = `@${u.userId || ''}${u.count > 1 ? ` (${u.count})` : ''}`;
+
+          left.append(dot, nameSpan, idSpan);
+          li.appendChild(left);
+
+          if (this.userState?.uid && u.uid === this.userState.uid) {
+            const meTag = document.createElement('span');
+            meTag.className = 'presence-me-tag';
+            meTag.textContent = '나';
+            li.appendChild(meTag);
+          }
+
+          this.els.presenceUserList.appendChild(li);
+        }
+      }
+    }
+    if (this.els.presenceGuestNote) {
+      this.els.presenceGuestNote.textContent =
+        guestCount > 0
+          ? `비로그인 구경 중 ${guestCount}명`
+          : '모든 접속자가 로그인 상태입니다.';
     }
   }
 
@@ -200,6 +275,9 @@ export class GridHudController {
     }
 
     this._renderInkAndCountdown();
+    if (this.lastPresence) {
+      this.setPresence(this.lastPresence);
+    }
   }
 
   openLoginModal() {

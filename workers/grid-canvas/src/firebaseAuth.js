@@ -129,8 +129,14 @@ export async function verifyFirebaseIdToken(idToken, projectId) {
       ? payload.email.split('@')[0]
       : '참여자';
 
+  const userId =
+    typeof payload.email === 'string' && payload.email.includes('@')
+      ? payload.email.split('@')[0]
+      : payload.sub.slice(0, 8);
+
   return {
     uid: payload.sub,
+    userId,
     displayName:
       typeof payload.name === 'string' && payload.name.trim()
         ? payload.name.trim()

@@ -171,6 +171,42 @@ export class GridCanvasRoom extends DurableObject {
       .toArray();
   }
 
+  getPresenceInfo(excludeWs = null) {
+    const sockets = this.ctx.getWebSockets().filter((s) => s !== excludeWs);
+    const userMap = new Map();
+    let guestCount = 0;
+
+    for (const sock of sockets) {
+      let att = null;
+      try {
+        att = sock.deserializeAttachment();
+      } catch {
+        att = null;
+      }
+      if (att && att.uid) {
+        const existing = userMap.get(att.uid);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          userMap.set(att.uid, {
+            uid: att.uid,
+            displayName: att.displayName || '참여자',
+            userId: att.userId || att.uid.slice(0, 8),
+            count: 1,
+          });
+        }
+      } else {
+        guestCount += 1;
+      }
+    }
+
+    return {
+      onlineCount: sockets.length,
+      onlineUsers: Array.from(userMap.values()),
+      guestCount,
+    };
+  }
+
   broadcast(payload, excludeWs = null) {
     const message = typeof payload === 'string' ? payload : JSON.stringify(payload);
     for (const sock of this.ctx.getWebSockets()) {
@@ -196,9 +232,12 @@ export class GridCanvasRoom extends DurableObject {
 
     if (url.pathname === '/api/snapshot' && request.method === 'GET') {
       const lines = this.getAllLines();
+      const presence = this.getPresenceInfo();
       return Response.json({
         lines,
-        onlineCount: this.ctx.getWebSockets().length,
+        onlineCount: presence.onlineCount,
+        onlineUsers: presence.onlineUsers,
+        guestCount: presence.guestCount,
         serverNow: Date.now(),
         authConfigured: Boolean(this.env.FIREBASE_PROJECT_ID),
       });
@@ -214,15 +253,17 @@ export class GridCanvasRoom extends DurableObject {
       const [client, server] = Object.values(pair);
 
       this.ctx.acceptWebSocket(server);
-      server.serializeAttachment({ uid: null, displayName: null });
+      server.serializeAttachment({ uid: null, displayName: null, userId: null });
 
       const lines = this.getAllLines();
-      const onlineCount = this.ctx.getWebSockets().length;
+      const presence = this.getPresenceInfo();
 
       this.sendJson(server, {
         type: 'init',
         lines,
-        onlineCount,
+        onlineCount: presence.onlineCount,
+        onlineUsers: presence.onlineUsers,
+        guestCount: presence.guestCount,
         serverNow: Date.now(),
         config: {
           maxInk: MAX_INK,
@@ -232,7 +273,15 @@ export class GridCanvasRoom extends DurableObject {
         },
       });
 
-      this.broadcast({ type: 'presence', onlineCount }, server);
+      this.broadcast(
+        {
+          type: 'presence',
+          onlineCount: presence.onlineCount,
+          onlineUsers: presence.onlineUsers,
+          guestCount: presence.guestCount,
+        },
+        server,
+      );
 
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -261,8 +310,16 @@ export class GridCanvasRoom extends DurableObject {
         ws.serializeAttachment({
           uid: claims.uid,
           displayName: claims.displayName,
+          userId: claims.userId,
         });
         this.sendJson(ws, { type: 'auth_ok', user });
+        const presence = this.getPresenceInfo();
+        this.broadcast({
+          type: 'presence',
+          onlineCount: presence.onlineCount,
+          onlineUsers: presence.onlineUsers,
+          guestCount: presence.guestCount,
+        });
       } catch (err) {
         this.sendJson(ws, {
           type: 'auth_error',
@@ -287,6 +344,7 @@ export class GridCanvasRoom extends DurableObject {
           ws.serializeAttachment({
             uid: claims.uid,
             displayName: claims.displayName,
+            userId: claims.userId,
           });
         } catch {
           this.sendJson(ws, {
@@ -310,8 +368,15 @@ export class GridCanvasRoom extends DurableObject {
     }
 
     if (msg.type === 'logout') {
-      ws.serializeAttachment({ uid: null, displayName: null });
+      ws.serializeAttachment({ uid: null, displayName: null, userId: null });
       this.sendJson(ws, { type: 'logged_out' });
+      const presence = this.getPresenceInfo();
+      this.broadcast({
+        type: 'presence',
+        onlineCount: presence.onlineCount,
+        onlineUsers: presence.onlineUsers,
+        guestCount: presence.guestCount,
+      });
       return;
     }
 
@@ -424,6 +489,7 @@ export class GridCanvasRoom extends DurableObject {
       ws.serializeAttachment({
         uid: claims.uid,
         displayName: claims.displayName,
+        userId: claims.userId,
       });
 
       this.broadcast({ type: 'line_added', line: inserted });
@@ -449,10 +515,16 @@ export class GridCanvasRoom extends DurableObject {
     } catch {
       // Ignore close failures
     }
-    const remaining = this.ctx
-      .getWebSockets()
-      .filter((sock) => sock !== ws).length;
-    this.broadcast({ type: 'presence', onlineCount: remaining }, ws);
+    const presence = this.getPresenceInfo(ws);
+    this.broadcast(
+      {
+        type: 'presence',
+        onlineCount: presence.onlineCount,
+        onlineUsers: presence.onlineUsers,
+        guestCount: presence.guestCount,
+      },
+      ws,
+    );
   }
 
   webSocketError(ws) {
@@ -461,9 +533,15 @@ export class GridCanvasRoom extends DurableObject {
     } catch {
       // Ignore
     }
-    const remaining = this.ctx
-      .getWebSockets()
-      .filter((sock) => sock !== ws).length;
-    this.broadcast({ type: 'presence', onlineCount: remaining }, ws);
+    const presence = this.getPresenceInfo(ws);
+    this.broadcast(
+      {
+        type: 'presence',
+        onlineCount: presence.onlineCount,
+        onlineUsers: presence.onlineUsers,
+        guestCount: presence.guestCount,
+      },
+      ws,
+    );
   }
 }
