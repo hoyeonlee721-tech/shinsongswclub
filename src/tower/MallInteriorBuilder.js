@@ -329,6 +329,73 @@ export function buildMallInteriors(parentGroup, floorMap = null) {
       fg.add(gInst);
     }
 
+    // Inner-zone Biophilic Garden Planters, Lounge Benches & Curated Pop-Up Kiosks (fills r=36..62m ring)
+    const gardenLeafMat = new THREE.MeshStandardMaterial({ color: 0x417a45, roughness: 0.8 });
+    const gardenTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.9 });
+    const loungeMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.65 });
+    const kioskAngles = [42, 138, 222, 318];
+    const kioskLabels = {
+      1: ['FRAGRANCE POP-UP', '니치 향수 쇼케이스'],
+      2: ['DESIGNER CAPSULE', '한정판 패션 팝업'],
+      3: ['SOUNDS CAFE', '스페셜티 로스터리'],
+      4: ['AI TECH POD', '스마트 디바이스 체험'],
+      5: ['ARTISAN BAKERY', '시그니처 베이커리'],
+    };
+
+    kioskAngles.forEach((deg, kIdx) => {
+      const ang = THREE.MathUtils.degToRad(deg);
+      const kr = 54.0;
+      const kx = Math.cos(ang) * kr;
+      const kz = Math.sin(ang) * kr;
+      // Avoid tower elevator cores & mall elevator core
+      if (Math.hypot(kx + 62.5, kz) < 18 || Math.hypot(kx - 62.5, kz) < 18 || Math.hypot(kx, kz - 65.5) < 14) {
+        return;
+      }
+
+      const kiosk = new THREE.Group();
+      kiosk.position.set(kx, 0, kz);
+      kiosk.rotation.y = -ang - Math.PI / 2;
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.05, 5.2), marbleCounterMat);
+      base.position.y = 0.52;
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.28, 5.8), walnutMat);
+      canopy.position.y = 3.55;
+      const lightRing = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.08, 5.2), warmLightMat);
+      lightRing.position.y = 3.38;
+
+      for (const px of [-4.0, 4.0]) {
+        for (const pz of [-2.3, 2.3]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 8), metalRackMat);
+          post.position.set(px, 2.25, pz);
+          kiosk.add(post);
+        }
+      }
+
+      const [kTitle, kSub] = kioskLabels[fNum] || ['POP-UP', '스페셜 부스'];
+      const kSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(7.6, 0.85),
+        new THREE.MeshBasicMaterial({ map: createShopSignTexture(kTitle, kSub, '#1e293b', '#facc15') }),
+      );
+      kSign.position.set(0, 3.55, 2.95);
+      kiosk.add(base, canopy, lightRing, kSign);
+      fg.add(kiosk);
+
+      // Adjacent garden planter & curved lounge bench overlooking the atrium (r = 38m)
+      const gr = 38.0;
+      const gx = Math.cos(ang + (kIdx % 2 === 0 ? 0.18 : -0.18)) * gr;
+      const gz = Math.sin(ang + (kIdx % 2 === 0 ? 0.18 : -0.18)) * gr;
+      const planter = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 0.55, 14), walnutMat);
+      planter.position.set(gx, 0.28, gz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.1, 8), gardenTrunkMat);
+      trunk.position.set(gx, 1.4, gz);
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), gardenLeafMat);
+      crown.position.set(gx, 2.75, gz);
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.45, 1.0), loungeMat);
+      bench.position.set(gx * 0.92, 0.24, gz * 0.92);
+      bench.rotation.y = -ang;
+      fg.add(planter, trunk, crown, bench);
+    });
+
     // 5F Promenade Food Court Dining Tables & Chairs around r = 56..66m
     if (fNum === 5) {
       const tableCoords = [];
@@ -484,6 +551,18 @@ export function buildMallInteriors(parentGroup, floorMap = null) {
       hg.add(seatInst);
       fg6.add(hg);
     });
+    // 6F Concourse Waiting Lounge Sofas & Garden Planters around r = 42..58m
+    for (const deg of [45, 135, 225, 315]) {
+      const ang = THREE.MathUtils.degToRad(deg);
+      const lx = Math.cos(ang) * 44;
+      const lz = Math.sin(ang) * 44;
+      const sofa = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.72, 1.6), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }));
+      sofa.position.set(lx, 0.36, lz);
+      sofa.rotation.y = -ang;
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.48, 12), walnutMat);
+      table.position.set(Math.cos(ang) * 47, 0.24, Math.sin(ang) * 47);
+      fg6.add(sofa, table);
+    }
   }
 
   function updateMallVisibility(cameraPos, activeFloor = null) {

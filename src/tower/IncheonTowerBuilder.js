@@ -270,23 +270,24 @@ function createMallShellTexture() {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#f5f6f8';
-  ctx.fillRect(0, 0, 1024, 512);
+  ctx.clearRect(0, 0, 1024, 512);
 
-  // 6 floors of luxury white department-store ribbon bands
+  // 6 floors of airy white GFRC bands + wide translucent sky-blue panoramic glazing
   const floors = 6;
   const rowH = 512 / floors;
   for (let f = 0; f < floors; f += 1) {
     const ry = f * rowH;
-    // Deep recessed glass ribbon band
-    ctx.fillStyle = '#33485c';
-    ctx.fillRect(0, ry + rowH * 0.36, 1024, rowH * 0.50);
-    // Warm backlit interior hint
-    ctx.fillStyle = 'rgba(255, 244, 218, 0.32)';
-    ctx.fillRect(0, ry + rowH * 0.56, 1024, rowH * 0.26);
-    // Crisp architectural white GFRC horizontal band
+    // Translucent panoramic glass band allowing daylight & outside skyline visibility
+    ctx.fillStyle = 'rgba(135, 206, 250, 0.34)';
+    ctx.fillRect(0, ry + rowH * 0.28, 1024, rowH * 0.64);
+    // Subtle vertical glass mullions
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    for (let x = 0; x < 1024; x += 64) {
+      ctx.fillRect(x, ry + rowH * 0.28, 3, rowH * 0.64);
+    }
+    // Crisp architectural white GFRC horizontal spandrel band
     ctx.fillStyle = '#f7f8fa';
-    ctx.fillRect(0, ry, 1024, rowH * 0.38);
+    ctx.fillRect(0, ry, 1024, rowH * 0.30);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -862,19 +863,19 @@ export function buildIncheonTower(scene) {
       metalness: 0.08,
     });
 
-    // Cylindrical exterior cladding with horizontal white spandrel ribbons & glazing
+    // Cylindrical exterior cladding with translucent panoramic glass bands & white spandrels
     const drumMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(mallR, mallR, mallH, 72, 1, true),
       new THREE.MeshStandardMaterial({
         map: createMallShellTexture(),
-        roughness: 0.42,
-        metalness: 0.12,
+        transparent: true,
+        roughness: 0.28,
+        metalness: 0.18,
         side: THREE.DoubleSide,
       }),
     );
     drumMesh.position.y = mallH * 0.5;
-    drumMesh.castShadow = true;
-    drumMesh.receiveShadow = true;
+    drumMesh.renderOrder = 1;
     layers.mallShell.add(drumMesh);
 
     // 72 Fluted architectural white vertical fins wrapping the cylinder
@@ -920,10 +921,12 @@ export function buildIncheonTower(scene) {
     mallSolidRoof.receiveShadow = true;
     layers.mallShell.add(mallSolidRoof);
 
-    // Ornate indoor acoustic coffered ceiling & 3000K recessed halo lighting at y = 33.65m
+    // Bright luminous daylight skylight ceiling underside at mallH - 0.35m (open-sky atrium feel without upper-tower bleed)
     const ceilingMat = new THREE.MeshStandardMaterial({
-      color: 0xded3c3,
-      roughness: 0.78,
+      color: 0xf0f7ff,
+      emissive: 0xdbeafe,
+      emissiveIntensity: 0.55,
+      roughness: 0.45,
       side: THREE.DoubleSide,
     });
     const mallCeiling = new THREE.Mesh(new THREE.CircleGeometry(mallR - 0.5, 72), ceilingMat);
@@ -931,27 +934,27 @@ export function buildIncheonTower(scene) {
     mallCeiling.position.y = mallH - 0.35;
     layers.mallShell.add(mallCeiling);
 
-    const ceilWoodMat = new THREE.MeshStandardMaterial({ color: 0x6f4e32, roughness: 0.65 });
+    const ceilFrameMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.42, metalness: 0.25 });
     const ceilLedMat = new THREE.MeshStandardMaterial({
-      color: 0xfff3df,
-      emissive: 0xffd59e,
-      emissiveIntensity: 0.95,
+      color: 0xffffff,
+      emissive: 0xfff5e4,
+      emissiveIntensity: 0.9,
     });
     const ceilBrassMat = new THREE.MeshStandardMaterial({ color: 0xc8a468, metalness: 0.72, roughness: 0.28 });
 
-    for (const haloR of [14, 26, 48]) {
+    for (const haloR of [16, 30, 52, 78, 102]) {
       const halo = new THREE.Mesh(new THREE.TorusGeometry(haloR, 0.22, 8, 64), ceilLedMat);
       halo.rotation.x = Math.PI / 2;
       halo.position.y = mallH - 0.48;
       layers.mallShell.add(halo);
     }
-    for (let rIdx = 0; rIdx < 12; rIdx += 1) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, mallR * 1.9), ceilWoodMat);
+    for (let rIdx = 0; rIdx < 16; rIdx += 1) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, mallR * 1.94), ceilFrameMat);
       rib.position.y = mallH - 0.52;
-      rib.rotation.y = (rIdx / 12) * Math.PI;
+      rib.rotation.y = (rIdx / 16) * Math.PI;
       layers.mallShell.add(rib);
     }
-    const chandelier = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.35, 10, 48), ceilBrassMat);
+    const chandelier = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.32, 10, 48), ceilBrassMat);
     chandelier.rotation.x = Math.PI / 2;
     chandelier.position.y = mallH - 1.3;
     layers.mallShell.add(chandelier);
@@ -1132,11 +1135,14 @@ export function buildIncheonTower(scene) {
           cove.position.y = fl.y - 0.88;
           layers.mallFloors.add(fascia, cove);
 
-          // Central atrium crossover timber pedestrian walkway (bridges across r=30m void)
-          const walkway = new THREE.Mesh(new THREE.BoxGeometry(64, 0.32, 9.0), woodMat);
-          walkway.position.set(0, fl.y + 0.18, 0);
-          walkway.receiveShadow = true;
-          layers.mallFloors.add(walkway);
+          // Central atrium crossover timber pedestrian bridges (+ shape across r=30m void)
+          const walkwayEW = new THREE.Mesh(new THREE.BoxGeometry(64, 0.32, 9.0), woodMat);
+          walkwayEW.position.set(0, fl.y + 0.18, 0);
+          walkwayEW.receiveShadow = true;
+          const walkwayNS = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.32, 64), woodMat);
+          walkwayNS.position.set(0, fl.y + 0.18, 0);
+          walkwayNS.receiveShadow = true;
+          layers.mallFloors.add(walkwayEW, walkwayNS);
         }
       }
     }
@@ -1240,13 +1246,46 @@ export function buildIncheonTower(scene) {
     mallElevCore.position.set(0, mallTopY * 0.5, 65.5);
     layers.mallFloors.add(mallElevCore);
 
-    // 1F Grand Mall Lobby planters with lush indoor atrium trees & wood seating
+    // 1F Central Atrium Waterfall Garden & Reflecting Pool (inspired by The Hyundai Seoul)
+    const atriumPool = new THREE.Mesh(
+      new THREE.CircleGeometry(14.5, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.14, metalness: 0.42, transparent: true, opacity: 0.85 }),
+    );
+    atriumPool.rotation.x = -Math.PI / 2;
+    atriumPool.position.y = 0.06;
+    const poolRim = new THREE.Mesh(
+      new THREE.RingGeometry(14.3, 15.8, 48),
+      new THREE.MeshStandardMaterial({ color: 0xe2ddd3, roughness: 0.55 }),
+    );
+    poolRim.rotation.x = -Math.PI / 2;
+    poolRim.position.y = 0.08;
+
+    const waterfallCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.2, 4.4, 11.5, 24),
+      new THREE.MeshStandardMaterial({ color: 0xd6d3cb, roughness: 0.65 }),
+    );
+    waterfallCore.position.y = 5.75;
+    const waterfallCurtain = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.45, 4.65, 10.8, 24, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.35,
+        transparent: true,
+        opacity: 0.62,
+        side: THREE.DoubleSide,
+      }),
+    );
+    waterfallCurtain.position.y = 5.5;
+    layers.mallFloors.add(atriumPool, poolRim, waterfallCore, waterfallCurtain);
+
+    // 1F Grand Mall Lobby planters with lush indoor atrium trees & curved wood seating
     const planterMat = new THREE.MeshStandardMaterial({ color: 0x8b6744, roughness: 0.68 });
     const innerLeafMat = new THREE.MeshStandardMaterial({ color: 0x3d7340, roughness: 0.82 });
     const innerTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.9 });
     for (let i = 0; i < 8; i += 1) {
       const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const pr = 40.0;
+      const pr = 36.0;
       const px = Math.cos(ang) * pr;
       const pz = Math.sin(ang) * pr;
       const island = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.65, 16), planterMat);
