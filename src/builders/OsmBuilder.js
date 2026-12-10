@@ -1135,8 +1135,7 @@ out skel qt;
             const dongLabel = rawLabel || String(101 + (bldgCount % 12));
             this.osmGroup.add(buildEoullimFromFootprint(pts, cx, cz, Math.max(heightM, 36), dongLabel));
           } else {
-            const variant = bldgCount % 3;
-            this.osmGroup.add(buildCommercialPlazaFromFootprint(pts, cx, cz, Math.max(12, Math.min(18, heightM)), variant));
+            this.osmGroup.add(buildCornerShopFromFootprint(pts, cx, cz));
           }
           bldgCount += 1;
           continue;
