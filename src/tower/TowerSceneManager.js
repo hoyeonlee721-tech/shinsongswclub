@@ -236,7 +236,7 @@ export class TowerSceneManager {
       this.transition = null;
       this.camera.position.add(delta);
       this.controls.target.add(delta);
-      if (this.camera.position.y < -13.0) this.camera.position.y = -13.0;
+      if (this.camera.position.y < -31.0) this.camera.position.y = -31.0;
     }
   }
 

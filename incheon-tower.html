@@ -39,15 +39,15 @@
           </div>
           <div class="spec-item">
             <span class="spec-label">규모</span>
-            <strong>지상 151층 + B2</strong>
+            <strong>지상 151층 · B6</strong>
           </div>
           <div class="spec-item">
-            <span class="spec-label">타워 구성</span>
-            <strong>쌍둥이 · 3 스카이브릿지</strong>
+            <span class="spec-label">타워 · 승강기</span>
+            <strong>쌍둥이 · B6~151F 고속</strong>
           </div>
           <div class="spec-item">
-            <span class="spec-label">하부 쇼핑몰</span>
-            <strong>원기둥 + 뿌리 구조물</strong>
+            <span class="spec-label">하부 · 지하</span>
+            <strong>원기둥 · 뿌리 · B3~B6 주차장</strong>
           </div>
         </div>
       </section>
@@ -59,44 +59,54 @@
           <button type="button" class="preset-btn" data-preset="roots">하부 뿌리·쇼핑몰</button>
           <button type="button" class="preset-btn" data-preset="atrium">쇼핑몰 아트리움</button>
           <button type="button" class="preset-btn" data-preset="skybridge">100F 스카이브릿지</button>
+          <button type="button" class="preset-btn" data-preset="parking">지하주차장 (B3~B6)</button>
+          <button type="button" class="preset-btn" data-preset="exits">차량·보행 출구</button>
           <button type="button" class="preset-btn full-width" data-preset="topDeck">151F 최상층 전망대 (574m)</button>
         </div>
       </section>
 
       <section class="hud-section">
-        <h2>층별 탐색 &amp; 1인칭 도보</h2>
+        <h2>층별 탐색 · 엘리베이터 · 도보</h2>
         <div class="zone-group">
           <button type="button" class="zone-btn active" data-zone="west">서측 타워</button>
           <button type="button" class="zone-btn" data-zone="east">동측 타워</button>
           <button type="button" class="zone-btn" data-zone="mall">하부 쇼핑몰</button>
+          <button type="button" class="zone-btn" data-zone="parking">지하주차장</button>
         </div>
 
         <div class="floor-readout-row">
           <span>선택 층</span>
           <strong id="floor-readout">1F · 지상 0.0 m (로비·쇼핑몰)</strong>
         </div>
-        <input id="floor-slider" type="range" min="-2" max="151" step="1" value="1" />
+        <input id="floor-slider" type="range" min="-6" max="151" step="1" value="1" />
 
         <div class="quick-floor-grid">
+          <button type="button" class="quick-floor-btn" data-floor="-6">B6 주차장</button>
+          <button type="button" class="quick-floor-btn" data-floor="-3">B3 EV주차</button>
           <button type="button" class="quick-floor-btn" data-floor="-2">B2 뿌리광장</button>
           <button type="button" class="quick-floor-btn" data-floor="1">1F 로비</button>
           <button type="button" class="quick-floor-btn" data-floor="3">3F 쇼핑몰</button>
           <button type="button" class="quick-floor-btn" data-floor="50">50F 브릿지</button>
           <button type="button" class="quick-floor-btn" data-floor="100">100F 브릿지</button>
           <button type="button" class="quick-floor-btn" data-floor="140">140F 브릿지</button>
-          <button type="button" class="quick-floor-btn full-width" data-floor="151">151F 최상층</button>
+          <button type="button" class="quick-floor-btn" data-floor="151">151F 최상층</button>
         </div>
 
-        <button id="toggle-walk-btn" type="button" class="walk-primary-btn">
-          🚶 선택한 층 도보 진입 (1.65m)
-        </button>
+        <div class="action-btn-stack">
+          <button id="toggle-walk-btn" type="button" class="walk-primary-btn">
+            🚶 선택한 층 도보 진입 (1.65m)
+          </button>
+          <button id="board-elev-btn" type="button" class="elev-launch-btn">
+            🛗 초고속 엘리베이터 바로 탑승 (B6~151F)
+          </button>
+        </div>
         <p class="walk-mini-tip">
-          도보 중 Q / E 키로 층을 위·아래로 바로 이동할 수 있습니다.
+          도보 중 엘리베이터·출구 앞에서 [E]로 탑승/이동하며, Q/E 또는 PgUp/PgDn으로 층 이동이 가능합니다.
         </p>
       </section>
 
       <section class="hud-section">
-        <h2>레이어 표시</h2>
+        <h2>레이어 &amp; 투시 표시</h2>
         <div class="toggle-list">
           <label class="toggle-item">
             <input type="checkbox" data-layer="towerShell" checked />
@@ -117,6 +127,18 @@
           <label class="toggle-item">
             <input type="checkbox" data-layer="rootStructures" checked />
             <span>하부 뿌리 구조물</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="parking" checked />
+            <span>지하주차장 (B3~B6) · 램프</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="exits" checked />
+            <span>차량·보행 출구 (1~4번 출구)</span>
+          </label>
+          <label class="toggle-item">
+            <input id="parking-cutaway-toggle" type="checkbox" />
+            <span>🔍 지하주차장 단면 투시 (지반 숨김)</span>
           </label>
           <label class="toggle-item">
             <input type="checkbox" data-layer="floorDetails" checked />
@@ -148,14 +170,39 @@
 
   <div id="walk-banner" class="glass-panel">
     <strong id="walk-location-badge">1F · 지상 0.0m (1.65m 도보 시점)</strong>
-    <span>WASD 이동 · Shift 달리기 · Q/E 층 이동 · 마우스 시점(클릭 잠금 / ESC 해제)</span>
+    <span>WASD 이동 · Shift 달리기 · [E] 엘베/출구 상호작용 · Q/E 층 이동 · ESC 해제</span>
   </div>
 
   <div id="walk-crosshair"></div>
 
+  <div id="interact-prompt" class="glass-panel">
+    <button id="interact-btn" type="button">
+      <span id="interact-text">[E] 상호작용</span>
+    </button>
+  </div>
+
+  <div id="tower-elevator-panel" class="glass-panel">
+    <div class="elev-header">
+      <h3 id="elevator-title">서측 타워 초고속 엘리베이터</h3>
+      <div id="elevator-display" class="elev-led">1F · 대기</div>
+    </div>
+    <div class="elev-tabs">
+      <button type="button" class="elev-tab-btn" data-elev-tab="basement">지하 B6~B3</button>
+      <button type="button" class="elev-tab-btn active" data-elev-tab="mall">쇼핑몰 B2~6F</button>
+      <button type="button" class="elev-tab-btn" data-elev-tab="low">저층 7~50F</button>
+      <button type="button" class="elev-tab-btn" data-elev-tab="mid">중층 51~100F</button>
+      <button type="button" class="elev-tab-btn" data-elev-tab="high">고층 101~151F</button>
+    </div>
+    <div id="elevator-floor-grid" class="elev-grid"></div>
+    <div class="elev-footer">
+      <button id="elev-door-toggle-btn" type="button" class="elev-sec-btn">문 열림/닫힘</button>
+      <button id="elev-close-btn" type="button" class="elev-sec-btn">하차 (내리기)</button>
+    </div>
+  </div>
+
   <div id="loading-overlay">
     <div class="spinner"></div>
-    <p>151 인천타워 (613m) 3D 모델을 생성하는 중...</p>
+    <p>151 인천타워 (613m · B6~151F) 3D 모델을 생성하는 중...</p>
   </div>
 
   <script type="module" src="./src/tower/main.js"></script>

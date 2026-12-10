@@ -2,15 +2,17 @@ import * as THREE from 'three';
 
 /**
  * Binds HUD interactions for the 151 Incheon Tower simulator:
- * camera presets, floor explorer (-2..151), 1st-person walk, layers, quality, and stats.
+ * camera presets, floor explorer (-6..151), elevators, cutaway view, 1st-person walk, layers, quality, stats.
  */
 export class TowerHudController {
-  constructor(sceneManager, tower, walkController) {
+  constructor(sceneManager, tower, walkController, elevatorController = null) {
     this.sceneManager = sceneManager;
     this.tower = tower;
     this.walkController = walkController;
+    this.elevatorController = elevatorController;
     this.selectedZone = 'west';
     this.selectedFloor = 1;
+    this.cutawayMode = false;
 
     this._bindCollapse();
     this._bindPresets();
@@ -29,6 +31,21 @@ export class TowerHudController {
     });
   }
 
+  setCutawayMode(enabled) {
+    this.cutawayMode = Boolean(enabled);
+    const toggle = document.getElementById('parking-cutaway-toggle');
+    if (toggle) toggle.checked = this.cutawayMode;
+
+    if (this.tower.layers.siteGround) {
+      this.tower.layers.siteGround.visible = !this.cutawayMode;
+    }
+    this.tower.parkingSystem?.updateParkingVisibility(
+      this.sceneManager.camera.position,
+      this.walkController.active ? this.walkController.currentFloor : null,
+      this.cutawayMode,
+    );
+  }
+
   _bindPresets() {
     const buttons = document.querySelectorAll('.preset-btn');
     buttons.forEach((btn) => {
@@ -39,6 +56,11 @@ export class TowerHudController {
 
         if (this.walkController.active) {
           this.walkController.exit();
+        }
+        if (key === 'parking') {
+          this.setCutawayMode(true);
+        } else if (this.cutawayMode && key !== 'parking') {
+          this.setCutawayMode(false);
         }
         buttons.forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
@@ -61,10 +83,18 @@ export class TowerHudController {
 
   _focusDroneOnFloor(fl) {
     if (!fl) return;
+    if (fl.floor <= -3) {
+      this.setCutawayMode(true);
+      this.sceneManager.flyTo(new THREE.Vector3(140, 12, 155), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
+      return;
+    }
     if (fl.floor <= -1) {
+      this.setCutawayMode(false);
       this.sceneManager.flyTo(new THREE.Vector3(145, 10, 155), new THREE.Vector3(0, fl.y + 3, 0), 0.75);
       return;
     }
+    if (this.cutawayMode) this.setCutawayMode(false);
+
     if (this.selectedZone === 'mall' && fl.floor <= 6) {
       this.sceneManager.flyTo(new THREE.Vector3(125, fl.y + 24, 140), new THREE.Vector3(0, fl.y + 2, 0), 0.75);
       return;
@@ -84,6 +114,10 @@ export class TowerHudController {
         zoneButtons.forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         this.selectedZone = btn.dataset.zone;
+        if (this.selectedZone === 'parking' && this.selectedFloor > -3) {
+          const fl = this.tower.floorMap.get(-3);
+          if (fl) this.syncFloorDisplay(fl);
+        }
         this.walkController.setZone(this.selectedZone);
         if (!this.walkController.active) {
           this._focusDroneOnFloor(this.tower.floorMap.get(this.selectedFloor));
@@ -135,8 +169,20 @@ export class TowerHudController {
       if (this.walkController.active) {
         this.walkController.exit();
       } else {
+        if (this.cutawayMode) this.setCutawayMode(false);
         this.walkController.enter(this.selectedZone, this.selectedFloor);
       }
+    });
+
+    const elevBtn = document.getElementById('board-elev-btn');
+    elevBtn?.addEventListener('click', () => {
+      if (!this.elevatorController) return;
+      if (this.cutawayMode) this.setCutawayMode(false);
+      if (!this.walkController.active) {
+        this.walkController.enter(this.selectedZone, this.selectedFloor);
+      }
+      const bank = this.selectedZone === 'mall' && this.selectedFloor <= 6 ? 'mall' : this.selectedZone === 'east' ? 'east' : 'west';
+      this.elevatorController.board(bank, this.selectedFloor);
     });
   }
 
@@ -149,6 +195,11 @@ export class TowerHudController {
           group.visible = checkbox.checked;
         }
       });
+    });
+
+    const cutawayToggle = document.getElementById('parking-cutaway-toggle');
+    cutawayToggle?.addEventListener('change', () => {
+      this.setCutawayMode(cutawayToggle.checked);
     });
   }
 

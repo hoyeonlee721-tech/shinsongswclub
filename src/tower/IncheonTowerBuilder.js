@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildUndergroundParking } from './UndergroundParkingBuilder.js';
 
 const TRANSFER_FLOORS = new Set([50, 100, 140]);
 
@@ -28,6 +29,20 @@ export function getTowerProfileAtY(y) {
  */
 export function buildFloorSchedule() {
   const floors = [];
+
+  for (let i = 0; i < 4; i += 1) {
+    const f = -6 + i;
+    const y = -32.0 + i * 4.5;
+    floors.push({
+      floor: f,
+      label: `B${Math.abs(f)}`,
+      y,
+      height: 4.5,
+      zone: 'parking',
+      note: `지하 주차장 B${Math.abs(f)}층 (4.5m)`,
+      ...getTowerProfileAtY(0),
+    });
+  }
 
   floors.push({
     floor: -2,
@@ -396,6 +411,8 @@ export function buildIncheonTower(scene) {
 
   const layers = {
     siteGround: new THREE.Group(),
+    parking: new THREE.Group(),
+    exits: new THREE.Group(),
     towerShell: new THREE.Group(),
     floorSlabs: new THREE.Group(),
     skybridges: new THREE.Group(),
@@ -409,6 +426,8 @@ export function buildIncheonTower(scene) {
     grp.name = `TowerLayer_${key}`;
     root.add(grp);
   });
+
+  const parkingSystem = buildUndergroundParking(layers.parking, layers.exits);
 
   // 1. Sunken Circular Basin (-14m) + Outer Ground Plane (cutout r=128m)
   {
@@ -490,7 +509,7 @@ export function buildIncheonTower(scene) {
 
     const coreGeo = new THREE.BoxGeometry(1, 1, 1);
     const coreMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
-    const coreInst = new THREE.InstancedMesh(coreGeo, coreMat, aboveFloors.length * 2);
+    const coreInst = new THREE.InstancedMesh(coreGeo, coreMat, floors.length * 2);
     coreInst.castShadow = true;
     coreInst.receiveShadow = true;
 
@@ -500,7 +519,19 @@ export function buildIncheonTower(scene) {
 
     const dummy = new THREE.Object3D();
     let sIdx = 0;
+    let coreIdx = 0;
     let cIdx = 0;
+
+    for (const fl of floors) {
+      for (const cx of [fl.westX, fl.eastX]) {
+        dummy.position.set(cx, fl.y + fl.height * 0.5, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(Math.max(7.5, fl.halfW * 0.44), fl.height, Math.max(6.0, fl.halfD * 0.44));
+        dummy.updateMatrix();
+        coreInst.setMatrixAt(coreIdx, dummy.matrix);
+        coreIdx += 1;
+      }
+    }
 
     for (const fl of aboveFloors) {
       for (const cx of [fl.westX, fl.eastX]) {
@@ -510,12 +541,6 @@ export function buildIncheonTower(scene) {
         dummy.scale.set(fl.halfW, 1, fl.halfD);
         dummy.updateMatrix();
         slabInst.setMatrixAt(sIdx, dummy.matrix);
-
-        // Central concrete elevator core
-        dummy.position.set(cx, fl.y + fl.height * 0.5, 0);
-        dummy.scale.set(Math.max(7.5, fl.halfW * 0.44), fl.height, Math.max(6.0, fl.halfD * 0.44));
-        dummy.updateMatrix();
-        coreInst.setMatrixAt(sIdx, dummy.matrix);
 
         // 8 Perimeter mega-columns along chamfered edges
         const pts = getChamferedPoints(fl.halfW - 0.75, fl.halfD - 0.75, fl.chamfer);
@@ -983,7 +1008,7 @@ export function buildIncheonTower(scene) {
     for (let f = targetFloor - r; f <= targetFloor + r; f += 1) {
       if (slotIdx >= detailPool.length) break;
       const fl = floorMap.get(f);
-      if (!fl) continue;
+      if (!fl || fl.floor <= -3) continue;
 
       const rig = detailPool[slotIdx];
       slotIdx += 1;
@@ -1040,6 +1065,14 @@ export function buildIncheonTower(scene) {
       position: new THREE.Vector3(96, 598, 120),
       target: new THREE.Vector3(0, 582, 0),
     },
+    parking: {
+      position: new THREE.Vector3(165, 28, 180),
+      target: new THREE.Vector3(0, -24, 0),
+    },
+    exits: {
+      position: new THREE.Vector3(185, 42, 185),
+      target: new THREE.Vector3(80, 0, 50),
+    },
   };
 
   return {
@@ -1048,6 +1081,7 @@ export function buildIncheonTower(scene) {
     floors,
     floorMap,
     presets,
+    parkingSystem,
     updateFloorWindow,
   };
 }

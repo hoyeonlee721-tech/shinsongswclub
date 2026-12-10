@@ -1,6 +1,7 @@
 import { TowerSceneManager } from './TowerSceneManager.js';
 import { buildIncheonTower } from './IncheonTowerBuilder.js';
 import { TowerWalkController } from './TowerWalkController.js';
+import { TowerElevatorController } from './TowerElevatorController.js';
 import { TowerHudController } from './TowerHudController.js';
 
 function bootstrapTower() {
@@ -18,20 +19,45 @@ function bootstrapTower() {
       locationBadge: document.getElementById('walk-location-badge'),
       crosshair: document.getElementById('walk-crosshair'),
       walkBtn: document.getElementById('toggle-walk-btn'),
+      interactPrompt: document.getElementById('interact-prompt'),
+      interactBtn: document.getElementById('interact-btn'),
+      interactText: document.getElementById('interact-text'),
     };
 
     const walkController = new TowerWalkController(sceneManager, tower, walkUiRefs, (fl) => {
       hudController?.syncFloorDisplay(fl);
     });
 
-    hudController = new TowerHudController(sceneManager, tower, walkController);
+    const elevUiRefs = {
+      panel: document.getElementById('tower-elevator-panel'),
+      title: document.getElementById('elevator-title'),
+      display: document.getElementById('elevator-display'),
+      floorGrid: document.getElementById('elevator-floor-grid'),
+      tabs: document.querySelectorAll('.elev-tab-btn'),
+      doorToggleBtn: document.getElementById('elev-door-toggle-btn'),
+      closeBtn: document.getElementById('elev-close-btn'),
+    };
+
+    const elevatorController = new TowerElevatorController(sceneManager, tower, elevUiRefs, (fl, bank) => {
+      walkController.syncExternalFloor(fl, bank);
+    });
+    walkController.setElevatorController(elevatorController);
+
+    hudController = new TowerHudController(sceneManager, tower, walkController, elevatorController);
 
     sceneManager.setUpdateCallback((dt) => {
+      elevatorController.update(dt);
       walkController.update(dt);
+      const activeFloor = walkController.active ? walkController.currentFloor : null;
       tower.updateFloorWindow(
         sceneManager.camera.position,
-        walkController.active ? walkController.currentFloor : null,
+        activeFloor,
         sceneManager.getFloorWindowRadius(),
+      );
+      tower.parkingSystem?.updateParkingVisibility(
+        sceneManager.camera.position,
+        activeFloor,
+        hudController.cutawayMode,
       );
     });
 
@@ -41,6 +67,7 @@ function bootstrapTower() {
     sceneManager.controls.update();
 
     tower.updateFloorWindow(sceneManager.camera.position, 1, sceneManager.getFloorWindowRadius());
+    tower.parkingSystem?.updateParkingVisibility(sceneManager.camera.position, null, false);
     sceneManager.start();
     loadingOverlay?.classList.add('hidden');
   } catch (err) {
