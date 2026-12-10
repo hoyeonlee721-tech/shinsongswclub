@@ -565,7 +565,7 @@ body {
   }
 }
 
-/* Home Landing Screen */
+/* Home Landing Screen — White Flat Design */
 #home-screen {
   position: fixed;
   inset: 0;
@@ -574,26 +574,14 @@ body {
   align-items: center;
   justify-content: center;
   padding: 28px 20px;
-  background: radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.16), transparent 45%),
-              radial-gradient(circle at 82% 85%, rgba(52, 211, 153, 0.12), transparent 45%),
-              linear-gradient(155deg, #070b12 0%, #0d1522 55%, #09101b 100%);
-  transition: opacity 0.35s ease, visibility 0.35s ease;
+  background: #f8fafc;
+  color: #0f172a;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
 #home-screen.hidden {
   opacity: 0;
   visibility: hidden;
-  pointer-events: none;
-}
-
-.home-backdrop {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.85) 20%, transparent 78%);
   pointer-events: none;
 }
 
@@ -610,30 +598,28 @@ body {
 .home-eyebrow {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.18em;
-  color: var(--accent);
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  letter-spacing: 0.16em;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
   padding: 5px 14px;
   border-radius: 999px;
   margin-bottom: 18px;
 }
 
 .home-title {
-  font-size: clamp(34px, 6vw, 56px);
+  font-size: clamp(34px, 6vw, 54px);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.1;
-  background: linear-gradient(135deg, #ffffff 0%, #dbeafe 55%, #7dd3fc 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #0f172a;
   margin-bottom: 10px;
 }
 
 .home-subtitle {
-  font-size: clamp(16px, 2.3vw, 21px);
+  font-size: clamp(16px, 2.3vw, 20px);
   font-weight: 500;
-  color: var(--text-muted);
+  color: #475569;
   letter-spacing: -0.01em;
   margin-bottom: 40px;
 }
@@ -647,9 +633,9 @@ body {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--text-muted);
+  color: #64748b;
   margin-bottom: 12px;
-  padding-left: 4px;
+  padding-left: 2px;
 }
 
 .service-grid {
@@ -662,25 +648,22 @@ body {
   width: 100%;
   text-align: left;
   padding: 24px;
-  border-radius: 18px;
-  background: rgba(17, 25, 39, 0.78);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  color: var(--text-main);
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
-  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+  box-shadow: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
 }
 
 .service-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(56, 189, 248, 0.58);
-  background: rgba(21, 32, 50, 0.9);
-  box-shadow: 0 22px 48px rgba(14, 165, 233, 0.18);
+  transform: translateY(-2px);
+  border-color: #2563eb;
+  background: #ffffff;
 }
 
 .service-card-top {
@@ -692,17 +675,17 @@ body {
 .service-pill {
   font-size: 11px;
   font-weight: 700;
-  color: var(--emerald);
-  background: rgba(52, 211, 153, 0.14);
-  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #059669;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
   padding: 3px 10px;
   border-radius: 999px;
 }
 
 .service-arrow {
   font-size: 18px;
-  color: var(--accent);
-  transition: transform 0.2s ease;
+  color: #2563eb;
+  transition: transform 0.18s ease;
 }
 
 .service-card:hover .service-arrow {
@@ -713,13 +696,13 @@ body {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.015em;
-  color: #f8fafc;
+  color: #0f172a;
 }
 
 .service-card-desc {
   font-size: 13px;
   line-height: 1.55;
-  color: var(--text-muted);
+  color: #475569;
 }
 
 .service-cta {
@@ -727,16 +710,16 @@ body {
   align-self: flex-start;
   font-size: 12px;
   font-weight: 700;
-  color: #082f49;
-  background: linear-gradient(135deg, #38bdf8, #34d399);
-  padding: 7px 14px;
-  border-radius: 9px;
+  color: #ffffff;
+  background: #2563eb;
+  padding: 8px 16px;
+  border-radius: 8px;
 }
 
 .home-footer {
   margin-top: 34px;
   font-size: 12px;
-  color: rgba(154, 167, 184, 0.65);
+  color: #94a3b8;
 }
 
 .hud-header-actions {
