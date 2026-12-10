@@ -28,6 +28,6 @@
     }
   },
   "vars": {
-    "FIREBASE_PROJECT_ID": ""
+    "FIREBASE_PROJECT_ID": "shinsong-sw"
   }
 }
