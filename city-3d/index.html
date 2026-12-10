@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>City 3D Builder — District 01</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <aside id="hud-panel" class="glass-panel">
+    <header class="hud-header">
+      <div>
+        <span class="badge">1 unit = 1 meter</span>
+        <h1 id="district-title">1구역 (201~214동 아파트 단지)</h1>
+      </div>
+      <button id="toggle-hud-btn" type="button" title="패널 접기/펼치기">−</button>
+    </header>
+
+    <div id="hud-body">
+      <section class="hud-section">
+        <h2>구역 제원</h2>
+        <div class="spec-grid">
+          <div class="spec-item">
+            <span class="spec-label">면적</span>
+            <strong id="spec-area">61,485.38 m²</strong>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">둘레 (곡선 포함)</span>
+            <strong id="spec-perimeter">1,060.89 m</strong>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">단지 축척</span>
+            <strong id="spec-footprint">340 × 181 m</strong>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">기준 원점</span>
+            <strong>(0, 0, 0)</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="hud-section">
+        <h2>카메라 시점</h2>
+        <div class="preset-grid">
+          <button type="button" class="preset-btn active" data-preset="overview">전체 조감</button>
+          <button type="button" class="preset-btn" data-preset="se-road">남동측 도로</button>
+          <button type="button" class="preset-btn" data-preset="pedestrian">보행자 시점</button>
+          <button type="button" class="preset-btn" data-preset="top-down">탑뷰 (위성 대조)</button>
+          <button type="button" class="preset-btn" data-preset="facade">209동 정면 (실사)</button>
+          <button type="button" class="preset-btn" data-preset="mgmt-office">관리사무소 · 타워</button>
+          <button type="button" class="preset-btn" data-preset="t-junction">첫 삼거리 (교차로)</button>
+          <button type="button" class="preset-btn" data-preset="school">먼우금초등학교</button>
+        </div>
+      </section>
+
+      <section class="hud-section">
+        <h2>실제 크기 도보 · 엘리베이터</h2>
+        <button id="walk-mode-btn" type="button" class="walk-primary-btn">
+          🚶 1인칭 도보 모드 시작 (1.65m)
+        </button>
+        <div id="walk-controls-box" class="walk-controls-box">
+          <div class="spawn-grid">
+            <button type="button" class="spawn-btn" data-spawn="unit-1502">209동 1502호 앞</button>
+            <button type="button" class="spawn-btn" data-spawn="bldg-209">209동 1층 현관</button>
+            <button type="button" class="spawn-btn" data-spawn="tower-204">204동 타워 앞</button>
+            <button type="button" class="spawn-btn" data-spawn="central-plaza">중앙 광장</button>
+          </div>
+          <p class="walk-mini-tip">WASD 이동 · Shift 달리기 · 마우스 시점 · <b>E</b> 현관/엘베</p>
+        </div>
+      </section>
+
+      <section class="hud-section">
+        <h2>레이어 표시</h2>
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="satellite" />
+            <span>위성사진 배경</span>
+          </label>
+          <div class="slider-row">
+            <label for="satellite-opacity">위성사진 투명도</label>
+            <span id="satellite-opacity-val">92%</span>
+          </div>
+          <input id="satellite-opacity" type="range" min="0" max="100" value="92" />
+
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="grid" checked />
+            <span>미터 그리드 (10m / 50m)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="boundary" checked />
+            <span>구역 경계선</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="road" checked />
+            <span>도로 · 첫 삼거리 (3D)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="greenery" checked />
+            <span>완충녹지 · 가로수</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="siteFeatures" checked />
+            <span>단지 내부 도로·광장·놀이터</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="buildings" checked />
+            <span>아파트 단지 (201~214동 · 상가)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="school" checked />
+            <span>인천먼우금초등학교 (3D)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="surroundings" checked />
+            <span>풍림아이원 1단지 (실루엣)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="osm" checked />
+            <span>OSM 주변 도시 배경</span>
+          </label>
+          <button id="load-osm-btn" type="button" class="osm-btn">
+            🔄 OSM 주변 도시 새로고침 (550m)
+          </button>
+          <p id="osm-status" class="walk-mini-tip">
+            OSM 550m 자동 불러오는 중...
+          </p>
+        </div>
+      </section>
+
+      <section class="hud-section">
+        <h2>그래픽 품질 (성능 조절)</h2>
+        <div class="quality-group">
+          <button type="button" class="quality-btn" data-quality="low">저</button>
+          <button type="button" class="quality-btn active" data-quality="medium">중</button>
+          <button type="button" class="quality-btn" data-quality="high">고</button>
+        </div>
+      </section>
+
+      <section class="hud-section stats-bar">
+        <div><span>FPS</span><strong id="stat-fps">--</strong></div>
+        <div><span>Draw Calls</span><strong id="stat-calls">--</strong></div>
+        <div><span>Triangles</span><strong id="stat-tris">--</strong></div>
+      </section>
+    </div>
+  </aside>
+
+  <div id="controls-hint" class="glass-panel">
+    좌클릭 드래그: 회전 · 우클릭 드래그: 이동 · 휠: 줌 · WASD / Q·E: 자유 비행
+  </div>
+  <div id="osm-credit" class="glass-panel">© OpenStreetMap contributors</div>
+
+  <div id="walk-banner" class="glass-panel">
+    <strong id="walk-location-badge">단지 외부 (1.65m 도보 시점)</strong>
+    <span>WASD 이동 · 마우스 시점(클릭 잠금 / ESC 해제) · E 상호작용</span>
+  </div>
+
+  <div id="walk-crosshair"></div>
+
+  <div id="interact-prompt" class="glass-panel">
+    <button id="interact-btn" type="button">
+      <span id="interact-text">[E] 상호작용</span>
+    </button>
+  </div>
+
+  <div id="elevator-panel" class="glass-panel">
+    <div class="elev-header">
+      <h3 id="elevator-title">엘리베이터</h3>
+      <div id="elevator-display" class="elev-led">1F</div>
+    </div>
+    <div id="elevator-floor-grid" class="elev-grid"></div>
+    <div class="elev-footer">
+      <button id="elev-door-toggle-btn" type="button" class="preset-btn">문 열림/닫힘</button>
+      <button id="elev-close-btn" type="button" class="preset-btn">닫기</button>
+    </div>
+  </div>
+
+  <div id="portal-fade"></div>
+
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <p>1구역 3D 씬을 불러오는 중...</p>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

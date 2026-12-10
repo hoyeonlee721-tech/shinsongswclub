@@ -1,0 +1,375 @@
+{
+  "districtId": "district-01",
+  "seRoad": {
+    "name": "남동측 도로",
+    "lengthM": 368.5,
+    "xMin": -195,
+    "xMax": 173.5,
+    "centerZ": 100.5,
+    "carriagewayWidthM": 14.5,
+    "laneWidthM": 3.3,
+    "medianWidthM": 1.3,
+    "nwSidewalkWidthM": 3.5,
+    "seSidewalkWidthM": 3.0,
+    "curbHeightM": 0.16,
+    "nwBufferStrip": {
+      "zStart": 78.5,
+      "zEnd": 90.5,
+      "widthM": 12.0,
+      "treeRows": 2
+    },
+    "crosswalks": [
+      { "x": -168, "widthM": 5.0, "color": "#f2be22" },
+      { "x": -48, "widthM": 4.5, "color": "#f2be22" },
+      { "x": 169.8, "widthM": 5.0, "color": "#f2be22" }
+    ],
+    "redZones": [
+      { "xStart": -162, "xEnd": -130, "label": "어린이보호구역" },
+      { "xStart": -42, "xEnd": 5, "label": "어린이보호구역" },
+      { "xStart": 130, "xEnd": 164, "label": "어린이보호구역" }
+    ],
+    "medianHatches": {
+      "enabled": true,
+      "color": "#f0b41d",
+      "stripeSpacingM": 2.4
+    },
+    "streetlightSpacingM": 28,
+    "swMedianRoad": {
+      "junctionXMin": -211,
+      "junctionXMax": -195,
+      "xMin": -335,
+      "xMax": -211,
+      "centerZ": 100.5,
+      "halfCarriagewayWidthM": 7.0,
+      "medianWidthM": 4.0,
+      "sidewalkWidthM": 3.0,
+      "curbHeightM": 0.16
+    }
+  },
+  "tJunction": {
+    "name": "첫 삼거리 (북동측 교차로)",
+    "centerX": 181.0,
+    "centerZ": 100.5,
+    "neRoad": {
+      "carriagewayWidthM": 15.0,
+      "laneWidthM": 3.4,
+      "medianWidthM": 1.4,
+      "swSidewalkWidthM": 3.5,
+      "neSidewalkWidthM": 3.5,
+      "curbHeightM": 0.16,
+      "streetlightSpacingM": 28,
+      "nwJunction": { "zMin": -108.0, "zMax": -93.0, "widthM": 18.0 },
+      "nwLeg": {
+        "zMin": -93.0,
+        "zMax": 93.25,
+        "crosswalkZ": 89.6,
+        "crosswalkWidthM": 5.0,
+        "redZone": { "zStart": 30, "zEnd": 82 }
+      },
+      "seLeg": {
+        "zMin": 107.75,
+        "zMax": 245.0,
+        "crosswalkZ": 111.4,
+        "endCrosswalkZ": 241.0,
+        "crosswalkWidthM": 5.0,
+        "redZone": { "zStart": 118, "zEnd": 234 }
+      }
+    }
+  },
+  "seJunction": {
+    "name": "남동측 사거리 (대각선 횡단보도)",
+    "centerX": 181.0,
+    "centerZ": 251.5,
+    "crossRoadWidthM": 13.0,
+    "sidewalkWidthM": 3.0,
+    "curbHeightM": 0.16,
+    "seExtLeg": {
+      "zMin": 258.0,
+      "zMax": 542.0,
+      "endX": 196.0,
+      "crosswalkZ": 261.5,
+      "endCrosswalkZ": 365.0,
+      "farCrosswalkZ": 528.0,
+      "crosswalkWidthM": 5.0
+    },
+    "swLeg": {
+      "xMin": 45.0,
+      "xMax": 173.5,
+      "crosswalkX": 169.5,
+      "endCrosswalkX": 80.0,
+      "crosswalkWidthM": 4.8,
+      "redZone": { "xStart": 88, "xEnd": 164 }
+    },
+    "neLeg": {
+      "xMin": 188.5,
+      "xMax": 415.0,
+      "crosswalkX": 192.5,
+      "endCrosswalkX": 340.0,
+      "crosswalkWidthM": 4.8,
+      "plazaX": 216.0
+    }
+  },
+  "buildings": [
+    {
+      "id": "207",
+      "label": "207동",
+      "type": "slab",
+      "localX": -120,
+      "localZ": 71,
+      "lengthM": 32,
+      "depthM": 13.5,
+      "floors": 15,
+      "heightM": 44.5,
+      "rotYDeg": 0,
+      "penthouses": 2
+    },
+    {
+      "id": "209",
+      "label": "209동",
+      "type": "slab",
+      "localX": -48,
+      "localZ": 71,
+      "lengthM": 58,
+      "depthM": 13.5,
+      "floors": 15,
+      "heightM": 44.5,
+      "rotYDeg": 0,
+      "penthouses": 3
+    },
+    {
+      "id": "211",
+      "label": "211동",
+      "type": "slab",
+      "localX": 35,
+      "localZ": 71,
+      "lengthM": 60,
+      "depthM": 13.5,
+      "floors": 15,
+      "heightM": 44.5,
+      "rotYDeg": 0,
+      "penthouses": 3
+    },
+    {
+      "id": "213",
+      "label": "213동",
+      "type": "slab",
+      "localX": 116,
+      "localZ": 71,
+      "lengthM": 56,
+      "depthM": 13.5,
+      "floors": 15,
+      "heightM": 44.5,
+      "rotYDeg": 0,
+      "penthouses": 3
+    },
+    {
+      "id": "214",
+      "label": "214동",
+      "type": "slab",
+      "localX": 142,
+      "localZ": 10,
+      "lengthM": 66,
+      "depthM": 13.5,
+      "floors": 15,
+      "heightM": 44.5,
+      "rotYDeg": 90,
+      "penthouses": 3
+    },
+    {
+      "id": "203",
+      "label": "203동",
+      "type": "slab",
+      "localX": -52,
+      "localZ": -40,
+      "lengthM": 58,
+      "depthM": 13.5,
+      "floors": 20,
+      "heightM": 59.0,
+      "rotYDeg": 90,
+      "penthouses": 3
+    },
+    {
+      "id": "202",
+      "label": "202동",
+      "type": "slab",
+      "localX": 12,
+      "localZ": -40,
+      "lengthM": 56,
+      "depthM": 13.5,
+      "floors": 20,
+      "heightM": 59.0,
+      "rotYDeg": 90,
+      "penthouses": 3
+    },
+    {
+      "id": "201",
+      "label": "201동",
+      "type": "slab",
+      "localX": 76,
+      "localZ": -40,
+      "lengthM": 58,
+      "depthM": 13.5,
+      "floors": 20,
+      "heightM": 59.0,
+      "rotYDeg": 90,
+      "penthouses": 3
+    },
+    {
+      "id": "208",
+      "label": "208동",
+      "type": "stepped-slab",
+      "localX": -52,
+      "localZ": 28,
+      "lengthM": 54,
+      "depthM": 13.5,
+      "floors": 20,
+      "heightM": 59.0,
+      "stepFloors": 17,
+      "stepHeightM": 50.3,
+      "rotYDeg": 90,
+      "penthouses": 3
+    },
+    {
+      "id": "210",
+      "label": "210동",
+      "type": "stepped-slab",
+      "localX": 12,
+      "localZ": 28,
+      "lengthM": 54,
+      "depthM": 13.5,
+      "floors": 20,
+      "heightM": 59.0,
+      "stepFloors": 17,
+      "stepHeightM": 50.3,
+      "rotYDeg": 90,
+      "penthouses": 3
+    },
+    {
+      "id": "212",
+      "label": "212동",
+      "type": "stepped-slab",
+      "localX": 76,
+      "localZ": 28,
+      "lengthM": 54,
+      "depthM": 13.5,
+      "floors": 20,
+      "heightM": 59.0,
+      "stepFloors": 17,
+      "stepHeightM": 50.3,
+      "rotYDeg": 90,
+      "penthouses": 3
+    },
+    {
+      "id": "204",
+      "label": "204동",
+      "type": "tower-l",
+      "localX": -130,
+      "localZ": -54,
+      "lengthM": 28,
+      "depthM": 26,
+      "floors": 25,
+      "heightM": 73.5,
+      "rotYDeg": 0,
+      "penthouses": 1
+    },
+    {
+      "id": "205",
+      "label": "205동",
+      "type": "tower-l",
+      "localX": -112,
+      "localZ": 2,
+      "lengthM": 28,
+      "depthM": 26,
+      "floors": 24,
+      "heightM": 70.6,
+      "rotYDeg": 0,
+      "penthouses": 1
+    },
+    {
+      "id": "206",
+      "label": "206동",
+      "type": "tower-l",
+      "localX": -130,
+      "localZ": 52,
+      "lengthM": 28,
+      "depthM": 26,
+      "floors": 23,
+      "heightM": 67.7,
+      "rotYDeg": 0,
+      "penthouses": 1
+    },
+    {
+      "id": "commercial-1",
+      "label": "근린생활시설",
+      "type": "commercial",
+      "localX": 134,
+      "localZ": -64,
+      "lengthM": 42,
+      "depthM": 22,
+      "floors": 2,
+      "heightM": 8.5,
+      "rotYDeg": 0
+    },
+    {
+      "id": "community-1",
+      "label": "관리사무소 · 어린이집 · 경로당",
+      "type": "mgmt-office",
+      "localX": -94,
+      "localZ": -64,
+      "lengthM": 42.5,
+      "depthM": 16.5,
+      "floors": 2,
+      "heightM": 8.6,
+      "rotYDeg": 90
+    }
+  ],
+  "siteFeatures": {
+    "internalRoads": [
+      { "id": "west-entrance", "x": -78, "z": -42, "widthM": 11, "lengthM": 96 },
+      { "id": "east-entrance", "x": 100, "z": -42, "widthM": 10, "lengthM": 96 },
+      { "id": "central-spine", "x": 12, "z": -4, "widthM": 210, "lengthM": 12 },
+      { "id": "sw-ramp-drive", "x": -128, "z": -28, "widthM": 72, "lengthM": 10 },
+      { "id": "ne-pedestrian", "x": 124, "z": 18, "widthM": 8, "lengthM": 92 },
+      { "id": "se-walkway", "x": 0, "z": 84, "widthM": 300, "lengthM": 4 }
+    ],
+    "plazas": [
+      { "id": "central-plaza", "label": "중앙 원형광장", "x": 12, "z": -4, "radiusM": 15 },
+      { "id": "west-entry-plaza", "label": "진입 광장", "x": -78, "z": -4, "radiusM": 14 }
+    ],
+    "playgrounds": [
+      { "id": "pg-central", "label": "중앙 놀이터", "x": -18, "z": 16, "widthM": 20, "depthM": 16 },
+      { "id": "pg-ne", "label": "동측 놀이터", "x": 120, "z": -26, "widthM": 18, "depthM": 14 },
+      { "id": "pg-nw", "label": "어린이놀이터", "x": -40, "z": -80, "widthM": 26, "depthM": 10 },
+      { "id": "pg-sw", "label": "어린이공원/놀이터", "x": -154, "z": 12, "widthM": 22, "depthM": 46 }
+    ],
+    "sportsCourt": {
+      "id": "resident-court",
+      "label": "주민운동시설",
+      "x": 8,
+      "z": -78,
+      "widthM": 16,
+      "depthM": 12
+    },
+    "parkingZones": [
+      { "id": "pk-nw-1", "x": -20, "z": -40, "widthM": 26, "depthM": 46, "orientation": "NS" },
+      { "id": "pk-nw-2", "x": 44, "z": -40, "widthM": 26, "depthM": 46, "orientation": "NS" },
+      { "id": "pk-se-1", "x": -20, "z": 34, "widthM": 28, "depthM": 36, "orientation": "EW" },
+      { "id": "pk-se-2", "x": 44, "z": 34, "widthM": 28, "depthM": 36, "orientation": "EW" },
+      { "id": "pk-sw-1", "x": -96, "z": 48, "widthM": 26, "depthM": 44, "orientation": "NS" }
+    ]
+  },
+  "school": {
+    "id": "meonugeum-elem",
+    "name": "인천먼우금초등학교",
+    "parcel": { "xMin": 72, "xMax": 170, "zMin": 112, "zMax": 242 },
+    "wings": [
+      { "id": "top-arc", "cx": 124, "cz": 164, "innerR": 25, "outerR": 37, "tStartDeg": 40, "tEndDeg": 120, "heightM": 14.5 },
+      { "id": "mid-arc", "cx": 116, "cz": 132, "innerR": 22, "outerR": 32, "tStartDeg": -90, "tEndDeg": -15, "heightM": 14.5 },
+      { "id": "bot-arc", "cx": 136, "cz": 142, "innerR": 28, "outerR": 38, "tStartDeg": -155, "tEndDeg": -85, "heightM": 11.5 }
+    ],
+    "connector": { "localX": 118, "localZ": 152, "lengthM": 12, "depthM": 28, "heightM": 14.5 },
+    "gymWing": { "localX": 102, "localZ": 148, "lengthM": 15, "depthM": 27, "heightM": 11.2 },
+    "field": { "localX": 136, "localZ": 206, "widthM": 58, "depthM": 36 },
+    "gate": { "localX": 156, "localZ": 112.5 }
+  }
+}

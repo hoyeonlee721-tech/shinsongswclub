@@ -1,0 +1,1158 @@
+import * as THREE from 'three';
+
+const METERS_PER_DEG_LAT = 110985;
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+
+const DRIVABLE_HIGHWAYS = new Set([
+  'motorway',
+  'trunk',
+  'primary',
+  'secondary',
+  'tertiary',
+  'unclassified',
+  'residential',
+  'service',
+  'living_street',
+  'track',
+]);
+
+function createOsmRoadTexture(kind) {
+  const isHi = kind === 'major' || kind === 'medium';
+  const wPx = isHi ? 512 : 256;
+  const hPx = isHi ? 256 : 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const ctx = canvas.getContext('2d');
+
+  if (kind === 'major') {
+    ctx.fillStyle = '#353a42';
+    ctx.fillRect(0, 0, wPx, hPx);
+    for (let i = 0; i < 600; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+      ctx.fillRect((i * 73) % wPx, (i * 41) % hPx, 3, 2);
+    }
+    // White solid edges
+    ctx.fillStyle = '#e5eaef';
+    ctx.fillRect(0, 5, wPx, 4);
+    ctx.fillRect(0, hPx - 9, wPx, 4);
+    // White dashed lane dividers (4-lane layout)
+    ctx.fillStyle = '#dce3ea';
+    for (const y of [hPx * 0.25, hPx * 0.75]) {
+      for (let x = 14; x < wPx; x += 64) {
+        ctx.fillRect(x, y - 1.5, 28, 3);
+      }
+    }
+    // Yellow hatched double center median
+    ctx.fillStyle = '#f0b41d';
+    ctx.fillRect(0, hPx * 0.5 - 8, wPx, 3);
+    ctx.fillRect(0, hPx * 0.5 + 5, wPx, 3);
+    ctx.strokeStyle = '#f0b41d';
+    ctx.lineWidth = 2.5;
+    for (let x = 0; x < wPx; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, hPx * 0.5 + 5);
+      ctx.lineTo(x + 16, hPx * 0.5 - 5);
+      ctx.stroke();
+    }
+  } else if (kind === 'medium') {
+    ctx.fillStyle = '#3a3f47';
+    ctx.fillRect(0, 0, wPx, hPx);
+    ctx.fillStyle = '#e2e7ed';
+    ctx.fillRect(0, 5, wPx, 3.5);
+    ctx.fillRect(0, hPx - 8.5, wPx, 3.5);
+    // Yellow double center line
+    ctx.fillStyle = '#f0b41d';
+    ctx.fillRect(0, hPx * 0.5 - 4.5, wPx, 2.5);
+    ctx.fillRect(0, hPx * 0.5 + 2, wPx, 2.5);
+  } else if (kind === 'minor') {
+    ctx.fillStyle = '#464b54';
+    ctx.fillRect(0, 0, wPx, hPx);
+    ctx.fillStyle = '#cfd6de';
+    ctx.fillRect(0, 3, wPx, 2);
+    ctx.fillRect(0, hPx - 5, wPx, 2);
+    ctx.fillStyle = 'rgba(235, 240, 245, 0.78)';
+    for (let x = 10; x < wPx; x += 44) {
+      ctx.fillRect(x, hPx * 0.5 - 1, 20, 2);
+    }
+  } else if (kind === 'oneway') {
+    ctx.fillStyle = '#353a42';
+    ctx.fillRect(0, 0, wPx, hPx);
+    ctx.fillStyle = '#e5eaef';
+    ctx.fillRect(0, 5, wPx, 3.5);
+    ctx.fillRect(0, hPx - 8.5, wPx, 3.5);
+    ctx.fillStyle = '#dce3ea';
+    for (let x = 14; x < wPx; x += 64) {
+      ctx.fillRect(x, hPx * 0.5 - 1.5, 28, 3);
+    }
+  } else if (kind === 'cycle') {
+    ctx.fillStyle = '#8e4a44';
+    ctx.fillRect(0, 0, wPx, hPx);
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+    ctx.fillRect(0, 3, wPx, 2.5);
+    ctx.fillRect(0, hPx - 5.5, wPx, 2.5);
+    for (let x = 8; x < wPx; x += 36) {
+      ctx.fillRect(x, hPx * 0.5 - 1.2, 16, 2.4);
+    }
+  } else {
+    // 'foot': light gray-tan paved walkway blocks
+    ctx.fillStyle = '#8c939c';
+    ctx.fillRect(0, 0, wPx, hPx);
+    ctx.strokeStyle = 'rgba(40, 48, 56, 0.25)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= wPx; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, hPx);
+      ctx.stroke();
+    }
+    for (let y = 32; y < hPx; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(wPx, y);
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createRoadBucket() {
+  return { positions: [], normals: [], uvs: [], indices: [], vertCount: 0 };
+}
+
+function pushRoadQuad(bucket, p0, p1, halfW, y, tileSpanM) {
+  const dx = p1.x - p0.x;
+  const dz = p1.z - p0.z;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.25) return;
+
+  const fx = dx / len;
+  const fz = dz / len;
+  const nx = -fz * halfW;
+  const nz = fx * halfW;
+  const uEnd = len / tileSpanM;
+
+  const i = bucket.vertCount;
+  bucket.positions.push(
+    p0.x + nx, y, p0.z + nz,
+    p1.x + nx, y, p1.z + nz,
+    p1.x - nx, y, p1.z - nz,
+    p0.x - nx, y, p0.z - nz,
+  );
+  bucket.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+  bucket.uvs.push(0, 0, uEnd, 0, uEnd, 1, 0, 1);
+  // CCW winding when viewed from +Y gives +Y normal
+  bucket.indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  bucket.vertCount += 4;
+}
+
+function finalizeBucketMesh(bucket, material) {
+  if (bucket.vertCount === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(bucket.positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(bucket.normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(bucket.uvs, 2));
+  geo.setIndex(bucket.indices);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function createCornerShop2FTexture() {
+  const wPx = 1024;
+  const hPx = 384;
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const ctx = canvas.getContext('2d');
+
+  // Warm beige stone/brick wall background
+  ctx.fillStyle = '#cfc2b6';
+  ctx.fillRect(0, 0, wPx, hPx);
+
+  // Top fascia trim under overhanging eaves
+  ctx.fillStyle = '#dcd4cb';
+  ctx.fillRect(0, 0, wPx, 16);
+
+  // 2F large glass windows + red-accent frames + signs
+  const winCount = 8;
+  const winSlot = wPx / winCount;
+  for (let i = 0; i < winCount; i += 1) {
+    const wx = i * winSlot + 10;
+    const ww = winSlot - 20;
+    ctx.fillStyle = '#334654';
+    ctx.fillRect(wx, 24, ww, 114);
+    ctx.fillStyle = 'rgba(186, 224, 248, 0.22)';
+    ctx.fillRect(wx + 4, 28, ww * 0.48, 106);
+    ctx.strokeStyle = i < 4 ? '#992b2b' : '#475569';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(wx, 24, ww, 114);
+  }
+
+  // 2F spandrel band with "모던리빙인테리어" & "화실/수학" signboards
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(24, 144, 340, 34);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 20px "Malgun Gothic", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('모던리빙인테리어', 194, 161);
+
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(420, 144, 250, 34);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 17px "Malgun Gothic", sans-serif';
+  ctx.fillText('Yegye 화실 · 세무', 545, 161);
+
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(710, 144, 280, 34);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('수학 · 영어 교습소', 850, 161);
+
+  // 1F colorful Korean street-level shopfronts matching corner-shop-2f-ref.jpg
+  const shops = [
+    { x: 0, w: 140, signBg: '#1e3a8a', text: '인테리어', awning: '#334155', glass: '#475569' },
+    { x: 140, w: 130, signBg: '#b91c1c', text: '창정 858', awning: '#991b1b', glass: '#384c5c' },
+    { x: 270, w: 230, signBg: '#facc15', text: '피자스쿨 PIZZA', textCol: '#1e293b', awning: '#9f2a30', glass: '#fde68a' },
+    { x: 500, w: 135, signBg: '#dc2626', text: '해돋이부동산', awning: '#b91c1c', glass: '#334857' },
+    { x: 635, w: 135, signBg: '#0284c7', text: '미용실', awning: '#0369a1', glass: '#475569' },
+    { x: 770, w: 130, signBg: '#ca8a04', text: '공인중개사', awning: '#15803d', glass: '#384c5c' },
+    { x: 900, w: 124, signBg: '#16a34a', text: '편의점', awning: '#166534', glass: '#475569' },
+  ];
+
+  for (const s of shops) {
+    ctx.fillStyle = s.signBg;
+    ctx.fillRect(s.x + 3, 190, s.w - 6, 44);
+    ctx.fillStyle = s.textCol || '#ffffff';
+    ctx.font = 'bold 18px "Malgun Gothic", sans-serif';
+    ctx.fillText(s.text, s.x + s.w * 0.5, 212);
+
+    // Awning bar
+    ctx.fillStyle = s.awning;
+    ctx.fillRect(s.x + 3, 234, s.w - 6, 18);
+
+    // Storefront glass & door mullions
+    ctx.fillStyle = s.glass;
+    ctx.fillRect(s.x + 6, 254, s.w - 12, 112);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(s.x + 12, 260, (s.w - 24) * 0.45, 98);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(s.x + 6, 254, s.w - 12, 112);
+  }
+
+  // Granite ground plinth
+  ctx.fillStyle = '#8c929a';
+  ctx.fillRect(0, 368, wPx, 16);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function buildCornerShopFromFootprint(pts, cx, cz) {
+  const g = new THREE.Group();
+  g.name = 'OsmCornerShop2F';
+  const wallH = 8.4;
+  const tileSpanM = 28;
+
+  // 1. 2F perimeter facade walls with continuous horizontal UVs
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  let s = 0;
+  let vIdx = 0;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const segLen = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+    if (segLen < 0.2) continue;
+    const u0 = s / tileSpanM;
+    s += segLen;
+    const u1 = s / tileSpanM;
+
+    positions.push(p0.x, 0, p0.z, p1.x, 0, p1.z, p1.x, wallH, p1.z, p0.x, wallH, p0.z);
+    uvs.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    indices.push(vIdx, vIdx + 1, vIdx + 2, vIdx, vIdx + 2, vIdx + 3);
+    vIdx += 4;
+  }
+
+  const wallGeo = new THREE.BufferGeometry();
+  wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  wallGeo.setIndex(indices);
+  wallGeo.computeVertexNormals();
+
+  const wallMesh = new THREE.Mesh(
+    wallGeo,
+    new THREE.MeshStandardMaterial({
+      map: createCornerShop2FTexture(),
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    }),
+  );
+  wallMesh.castShadow = true;
+  wallMesh.receiveShadow = true;
+  g.add(wallMesh);
+
+  // 2. Overhanging light-gray soffit eave & warm dark-brown hipped roof (모임지붕)
+  const eavePts = pts.map((p) => ({
+    x: cx + (p.x - cx) * 1.08,
+    z: cz + (p.z - cz) * 1.08,
+  }));
+  const ridgePts = pts.map((p) => ({
+    x: cx + (p.x - cx) * 0.32,
+    z: cz + (p.z - cz) * 0.32,
+  }));
+
+  const soffitShape = new THREE.Shape();
+  eavePts.forEach((p, idx) => {
+    if (idx === 0) soffitShape.moveTo(p.x, -p.z);
+    else soffitShape.lineTo(p.x, -p.z);
+  });
+  soffitShape.closePath();
+
+  const soffitGeo = new THREE.ExtrudeGeometry(soffitShape, { depth: 0.24, bevelEnabled: false });
+  const soffitMesh = new THREE.Mesh(
+    soffitGeo,
+    new THREE.MeshStandardMaterial({ color: '#d4cfc8', roughness: 0.85 }),
+  );
+  soffitMesh.rotation.x = -Math.PI / 2;
+  soffitMesh.position.y = wallH - 0.05;
+  soffitMesh.castShadow = true;
+  g.add(soffitMesh);
+
+  const roofPos = [];
+  const roofIdx = [];
+  let rIdx = 0;
+  const eaveY = wallH + 0.18;
+  const ridgeY = wallH + 2.25;
+  for (let i = 0; i < eavePts.length - 1; i += 1) {
+    const e0 = eavePts[i];
+    const e1 = eavePts[i + 1];
+    const r0 = ridgePts[i];
+    const r1 = ridgePts[i + 1];
+    roofPos.push(
+      e0.x, eaveY, e0.z,
+      e1.x, eaveY, e1.z,
+      r1.x, ridgeY, r1.z,
+      r0.x, ridgeY, r0.z,
+    );
+    roofIdx.push(rIdx, rIdx + 1, rIdx + 2, rIdx, rIdx + 2, rIdx + 3);
+    rIdx += 4;
+  }
+  const slopeGeo = new THREE.BufferGeometry();
+  slopeGeo.setAttribute('position', new THREE.Float32BufferAttribute(roofPos, 3));
+  slopeGeo.setIndex(roofIdx);
+  slopeGeo.computeVertexNormals();
+
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: '#4d3c36',
+    roughness: 0.82,
+    side: THREE.DoubleSide,
+  });
+  const slopeMesh = new THREE.Mesh(slopeGeo, roofMat);
+  slopeMesh.castShadow = true;
+  slopeMesh.receiveShadow = true;
+  g.add(slopeMesh);
+
+  const ridgeShape = new THREE.Shape();
+  ridgePts.forEach((p, idx) => {
+    if (idx === 0) ridgeShape.moveTo(p.x, -p.z);
+    else ridgeShape.lineTo(p.x, -p.z);
+  });
+  ridgeShape.closePath();
+  const ridgeCap = new THREE.Mesh(new THREE.ShapeGeometry(ridgeShape), roofMat);
+  ridgeCap.rotation.x = -Math.PI / 2;
+  ridgeCap.position.y = ridgeY;
+  g.add(ridgeCap);
+
+  return g;
+}
+
+function createCommercialPlazaTexture(variant = 0) {
+  const wPx = 1024;
+  const hPx = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const ctx = canvas.getContext('2d');
+
+  // Daytime reflective blue-silver glass curtain-wall base
+  ctx.fillStyle = '#4e748b';
+  ctx.fillRect(0, 0, wPx, hPx);
+
+  // Subtle vertical sky/cloud reflection gradient across the glass curtain wall
+  const grad = ctx.createLinearGradient(0, 0, wPx, hPx);
+  grad.addColorStop(0.0, 'rgba(205, 232, 248, 0.28)');
+  grad.addColorStop(0.45, 'rgba(90, 136, 165, 0.08)');
+  grad.addColorStop(1.0, 'rgba(220, 240, 252, 0.24)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, wPx, hPx);
+
+  const floors = 7;
+  const floorH = hPx / floors;
+  const signSets = [
+    ['아이원프라자', 'DDPC', '편의점', '약국'],
+    ['아크로폴리스', '피트니스', '카페', '부동산'],
+    ['센트럴타워', '한의원', '베이커리', '문구'],
+  ];
+  const signs = signSets[variant % signSets.length];
+  const signColors = ['#1e3a8a', '#b91c1c', '#15803d', '#0284c7'];
+
+  for (let f = 0; f < floors; f += 1) {
+    const y = f * floorH;
+    const is1F = f === floors - 1;
+
+    // Slim aluminum/slate spandrel band
+    ctx.fillStyle = is1F ? '#2e353d' : '#3a4e5c';
+    ctx.fillRect(0, y, wPx, floorH * 0.16);
+
+    // Curtain-wall glass panes with crisp mullions
+    const bays = 10;
+    const bayW = wPx / bays;
+    for (let b = 0; b < bays; b += 1) {
+      const bx = b * bayW;
+      ctx.fillStyle = is1F ? '#354957' : (b + f) % 3 === 0 ? '#658fa6' : '#537b92';
+      ctx.fillRect(bx + 2, y + floorH * 0.16, bayW - 4, floorH * 0.82);
+
+      // Crisp dark-aluminum vertical mullion
+      ctx.fillStyle = '#2d3740';
+      ctx.fillRect(bx, y, 3, floorH);
+    }
+
+    // Subtle top building name + 1F street-level shop signs
+    if (f === 0) {
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+      ctx.font = 'bold 20px "Malgun Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(signs[0], wPx * 0.5, y + floorH * 0.45);
+    } else if (is1F) {
+      for (let k = 0; k < 4; k += 1) {
+        const sx = k * (wPx * 0.24) + 18;
+        ctx.fillStyle = signColors[(k + variant) % signColors.length];
+        ctx.fillRect(sx, y + 3, 200, floorH * 0.28);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(signs[k % signs.length], sx + 100, y + 3 + floorH * 0.14);
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function buildCommercialPlazaFromFootprint(pts, cx, cz, heightM = 25, variant = 0) {
+  const g = new THREE.Group();
+  g.name = `OsmCommercialPlaza-${variant}`;
+  const wallH = Math.max(22, Math.min(29, heightM));
+  const tileSpanM = 32;
+
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  let s = 0;
+  let vIdx = 0;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const segLen = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+    if (segLen < 0.2) continue;
+    const u0 = s / tileSpanM;
+    s += segLen;
+    const u1 = s / tileSpanM;
+
+    positions.push(p0.x, 0, p0.z, p1.x, 0, p1.z, p1.x, wallH, p1.z, p0.x, wallH, p0.z);
+    uvs.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    indices.push(vIdx, vIdx + 1, vIdx + 2, vIdx, vIdx + 2, vIdx + 3);
+    vIdx += 4;
+  }
+
+  const wallGeo = new THREE.BufferGeometry();
+  wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  wallGeo.setIndex(indices);
+  wallGeo.computeVertexNormals();
+
+  const wallMesh = new THREE.Mesh(
+    wallGeo,
+    new THREE.MeshStandardMaterial({
+      map: createCommercialPlazaTexture(variant),
+      roughness: 0.18,
+      metalness: 0.48,
+      side: THREE.DoubleSide,
+    }),
+  );
+  wallMesh.castShadow = true;
+  wallMesh.receiveShadow = true;
+  g.add(wallMesh);
+
+  // Dark-slate rooftop slab & compact rooftop stair/HVAC penthouse
+  const roofShape = new THREE.Shape();
+  pts.forEach((p, idx) => {
+    if (idx === 0) roofShape.moveTo(p.x, -p.z);
+    else roofShape.lineTo(p.x, -p.z);
+  });
+  roofShape.closePath();
+
+  const roofMesh = new THREE.Mesh(
+    new THREE.ShapeGeometry(roofShape),
+    new THREE.MeshStandardMaterial({ color: '#454c54', roughness: 0.88 }),
+  );
+  roofMesh.rotation.x = -Math.PI / 2;
+  roofMesh.position.y = wallH;
+  roofMesh.receiveShadow = true;
+  g.add(roofMesh);
+
+  const ph = new THREE.Mesh(
+    new THREE.BoxGeometry(6.5, 2.6, 5.5),
+    new THREE.MeshStandardMaterial({ color: '#3b424a', roughness: 0.8 }),
+  );
+  ph.position.set(cx, wallH + 1.3, cz);
+  ph.castShadow = true;
+  g.add(ph);
+
+  return g;
+}
+
+function classifyOsmHighway(tags) {
+  const hw = tags.highway;
+  if (!hw || hw === 'steps') return null;
+
+  const lanes = parseInt(tags.lanes, 10);
+  if (hw === 'cycleway') {
+    return { kind: 'cycle', widthM: 2.6, y: 0.038, tileSpanM: 8, sidewalkW: 0, curbH: 0, drivable: false };
+  }
+  if (hw === 'footway' || hw === 'path' || hw === 'pedestrian') {
+    return { kind: 'foot', widthM: 2.2, y: 0.032, tileSpanM: 6, sidewalkW: 0, curbH: 0, drivable: false };
+  }
+  if (
+    hw === 'motorway' ||
+    hw === 'trunk' ||
+    hw === 'primary' ||
+    hw === 'secondary' ||
+    (!Number.isNaN(lanes) && lanes >= 4)
+  ) {
+    const isOneWay = tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === '-1';
+    const widthM = !Number.isNaN(lanes) ? Math.max(isOneWay ? 7.0 : 12, lanes * 3.3) : isOneWay ? 7.5 : 16;
+    return { kind: isOneWay ? 'oneway' : 'major', widthM, y: isOneWay ? 0.060 : 0.068, tileSpanM: 16, sidewalkW: 2.6, curbH: 0.14, drivable: true };
+  }
+  if (hw === 'tertiary' || hw === 'unclassified' || hw === 'residential') {
+    const isOneWay = tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === '-1';
+    const widthM = !Number.isNaN(lanes) ? Math.max(isOneWay ? 6.0 : 7, lanes * 3.2) : hw === 'tertiary' ? 11.5 : 8.0;
+    return { kind: isOneWay ? 'oneway' : 'medium', widthM, y: isOneWay ? 0.060 : 0.052, tileSpanM: 14, sidewalkW: 1.9, curbH: 0.12, drivable: true };
+  }
+  if (hw === 'service' || hw === 'living_street' || hw === 'track') {
+    return { kind: 'minor', widthM: 5.2, y: 0.044, tileSpanM: 10, sidewalkW: 0, curbH: 0.09, drivable: true };
+  }
+  return null;
+}
+
+/**
+ * Loads surrounding city buildings, roads, and parks from OpenStreetMap (Overpass API)
+ * anchored to the exact District 01 GPS coordinate, while masking out custom-modeled zones.
+ */
+export class OsmCityLoader {
+  constructor(meta, scene) {
+    this.meta = meta;
+    this.scene = scene;
+    this.osmGroup = new THREE.Group();
+    this.osmGroup.name = 'OsmSurroundingCityGroup';
+    this.scene.add(this.osmGroup);
+    this.loaded = false;
+
+    const anchor = meta.geoAnchors?.centralPlaza || {
+      lat: 37.393555,
+      lon: 126.651978,
+      localX: 12,
+      localZ: -4,
+    };
+    this.anchorLat = anchor.lat;
+    this.anchorLon = anchor.lon;
+    this.metersPerDegLon = 111320 * Math.cos((this.anchorLat * Math.PI) / 180);
+
+    const rotRad = THREE.MathUtils.degToRad(meta.parcelRotationYDeg || 50.4);
+    this.parcelRotRad = rotRad;
+    const anchorWorld = new THREE.Vector3(anchor.localX, 0, anchor.localZ).applyAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      rotRad,
+    );
+    this.anchorWorldX = anchorWorld.x;
+    this.anchorWorldZ = anchorWorld.z;
+  }
+
+  latLonToWorld(lat, lon) {
+    const x = this.anchorWorldX + (lon - this.anchorLon) * this.metersPerDegLon;
+    const z = this.anchorWorldZ - (lat - this.anchorLat) * METERS_PER_DEG_LAT;
+    return { x, z };
+  }
+
+  worldToParcelLocal(wx, wz) {
+    const c = Math.cos(-this.parcelRotRad);
+    const s = Math.sin(-this.parcelRotRad);
+    return {
+      x: wx * c + wz * s,
+      z: -wx * s + wz * c,
+    };
+  }
+
+  _isInCustomZone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    // Exclude District 01 apartment parcel
+    if (p.x >= -176 && p.x <= 173 && p.z >= -93 && p.z <= 93) return true;
+    // Exclude Meonugeum Elementary School parcel
+    if (p.x >= 70 && p.x <= 173 && p.z >= 110 && p.z <= 244) return true;
+    // Exclude modeled Poonglim I-Want Complex 1 silhouettes & internal stubs
+    if (p.x >= 188 && p.x <= 445 && p.z >= -75 && p.z <= 246) return true;
+    return false;
+  }
+
+  _isOnCustomRoad(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    // Exclude custom seRoad + SW garden-median avenue, extended neRoad, and scramble cross-road
+    if (p.x >= -338 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
+    if (p.x >= 169 && p.x <= 208 && p.z >= -96 && p.z <= 545) return true;
+    if (p.x >= 42 && p.x <= 420 && p.z >= 240 && p.z <= 263) return true;
+    return false;
+  }
+
+  async loadAroundOrigin(radiusM = 550, { forceRefresh = false } = {}) {
+    const cacheKey = `city3d-osm-${this.anchorLat}-${this.anchorLon}-${radiusM}`;
+    const cacheTtlMs = 7 * 24 * 60 * 60 * 1000;
+    let data = null;
+    let staleCachedData = null;
+    let fromCache = false;
+
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.data) {
+          staleCachedData = parsed.data;
+          if (!forceRefresh && Date.now() - parsed.savedAt < cacheTtlMs) {
+            data = parsed.data;
+            fromCache = true;
+          }
+        }
+      }
+    } catch {
+      // Ignore storage read/parse errors
+    }
+
+    if (!data) {
+      const query = `
+[out:json][timeout:25];
+(
+  way["building"](around:${radiusM},${this.anchorLat},${this.anchorLon});
+  way["highway"](around:${radiusM},${this.anchorLat},${this.anchorLon});
+  way["leisure"="park"](around:${radiusM},${this.anchorLat},${this.anchorLon});
+);
+out body;
+>;
+out skel qt;
+`.trim();
+
+      let lastErr = null;
+      for (const endpoint of OVERPASS_ENDPOINTS) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: `data=${encodeURIComponent(query)}`,
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+
+          if (!response.ok) {
+            lastErr = new Error(`Overpass API 응답 오류 (${response.status})`);
+            continue;
+          }
+
+          data = await response.json();
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data }));
+          } catch {
+            // Ignore quota exceeded
+          }
+          break;
+        } catch (err) {
+          clearTimeout(timer);
+          lastErr = err?.name === 'AbortError'
+            ? new Error('Overpass API 응답 시간 초과')
+            : err;
+        }
+      }
+
+      if (!data) {
+        if (staleCachedData) {
+          data = staleCachedData;
+          fromCache = true;
+        } else {
+          throw lastErr || new Error('Overpass API 미러 서버 모두 응답 실패');
+        }
+      }
+    }
+    const nodes = new Map();
+    const ways = [];
+
+    for (const el of data.elements || []) {
+      if (el.type === 'node') {
+        nodes.set(el.id, { lat: el.lat, lon: el.lon });
+      } else if (el.type === 'way' && Array.isArray(el.nodes) && el.tags) {
+        ways.push(el);
+      }
+    }
+
+    this._clearGroup();
+
+    const bldgMatApt = new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.88 });
+    const bldgMatOther = new THREE.MeshStandardMaterial({ color: 0xadb5bd, roughness: 0.86 });
+    const parkMat = new THREE.MeshStandardMaterial({
+      color: 0x3b5c3e,
+      roughness: 0.94,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
+    });
+
+    // Pre-count drivable highway node degrees for clean intersection detection & curb trimming
+    const nodeDegree = new Map();
+    for (const w of ways) {
+      const hw = w.tags.highway;
+      if (!hw || !DRIVABLE_HIGHWAYS.has(hw) || w.nodes.length < 2) continue;
+      for (let i = 0; i < w.nodes.length; i += 1) {
+        const nid = w.nodes[i];
+        const inc = i === 0 || i === w.nodes.length - 1 ? 1 : 2;
+        nodeDegree.set(nid, (nodeDegree.get(nid) || 0) + inc);
+      }
+    }
+
+    const buckets = {
+      major: createRoadBucket(),
+      oneway: createRoadBucket(),
+      medium: createRoadBucket(),
+      minor: createRoadBucket(),
+      cycle: createRoadBucket(),
+      foot: createRoadBucket(),
+    };
+    const roadMats = {
+      major: new THREE.MeshStandardMaterial({
+        map: createOsmRoadTexture('major'),
+        roughness: 0.86,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      oneway: new THREE.MeshStandardMaterial({
+        map: createOsmRoadTexture('oneway'),
+        roughness: 0.86,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      medium: new THREE.MeshStandardMaterial({
+        map: createOsmRoadTexture('medium'),
+        roughness: 0.88,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      minor: new THREE.MeshStandardMaterial({
+        map: createOsmRoadTexture('minor'),
+        roughness: 0.9,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      cycle: new THREE.MeshStandardMaterial({
+        map: createOsmRoadTexture('cycle'),
+        roughness: 0.85,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      foot: new THREE.MeshStandardMaterial({
+        map: createOsmRoadTexture('foot'),
+        roughness: 0.92,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    };
+
+    const nodeCapSpecs = new Map(); // nid -> { x, z, radius, y }
+    const curbSpecs = [];
+    const sidewalkSpecs = [];
+    const lightSpecs = [];
+    const treeSpecs = [];
+    const curbW = 0.22;
+
+    let bldgCount = 0;
+    let roadCount = 0;
+
+    for (const w of ways) {
+      const pts = [];
+      const nids = [];
+      for (const nid of w.nodes) {
+        const nd = nodes.get(nid);
+        if (nd) {
+          pts.push(this.latLonToWorld(nd.lat, nd.lon));
+          nids.push(nid);
+        }
+      }
+      if (pts.length < 2) continue;
+
+      if (w.tags.building && pts.length >= 3) {
+        // Compute centroid to skip custom-modeled parcels
+        let cx = 0;
+        let cz = 0;
+        for (const pt of pts) {
+          cx += pt.x;
+          cz += pt.z;
+        }
+        cx /= pts.length;
+        cz /= pts.length;
+        if (this._isInCustomZone(cx, cz)) continue;
+
+        const shape = new THREE.Shape();
+        pts.forEach((pt, idx) => {
+          if (idx === 0) shape.moveTo(pt.x, -pt.z);
+          else shape.lineTo(pt.x, -pt.z);
+        });
+        shape.closePath();
+
+        const rawH = parseFloat(w.tags.height);
+        const levels = parseFloat(w.tags['building:levels']);
+        const isApt = w.tags.building === 'apartments' || w.tags.building === 'residential';
+        const pLocal = this.worldToParcelLocal(cx, cz);
+        if (!isApt && pLocal.x >= 195 && pLocal.x <= 248 && pLocal.z >= 195 && pLocal.z <= 295) {
+          this.osmGroup.add(buildCornerShopFromFootprint(pts, cx, cz));
+          bldgCount += 1;
+          continue;
+        }
+        if (!isApt && pLocal.x >= -48 && pLocal.x <= 125 && pLocal.z >= -185 && pLocal.z <= -108) {
+          const variant = bldgCount % 3;
+          this.osmGroup.add(buildCommercialPlazaFromFootprint(pts, cx, cz, 25, variant));
+          bldgCount += 1;
+          continue;
+        }
+        const heightM = !Number.isNaN(rawH)
+          ? rawH
+          : !Number.isNaN(levels)
+            ? levels * 2.95
+            : isApt
+              ? 42
+              : 14;
+
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: heightM, bevelEnabled: false });
+        const mesh = new THREE.Mesh(geo, isApt ? bldgMatApt : bldgMatOther);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        this.osmGroup.add(mesh);
+        bldgCount += 1;
+      } else if (w.tags.highway) {
+        const spec = classifyOsmHighway(w.tags);
+        if (!spec) continue;
+
+        const halfW = spec.widthM * 0.5;
+        let wayAdded = false;
+
+        for (let i = 0; i < pts.length - 1; i += 1) {
+          const p0 = pts[i];
+          const p1 = pts[i + 1];
+          const midX = (p0.x + p1.x) * 0.5;
+          const midZ = (p0.z + p1.z) * 0.5;
+          if (this._isOnCustomRoad(midX, midZ)) continue;
+          if (!spec.drivable || spec.kind === 'minor') {
+            if (
+              this._isInCustomZone(midX, midZ) ||
+              this._isInCustomZone(p0.x, p0.z) ||
+              this._isInCustomZone(p1.x, p1.z)
+            ) {
+              continue;
+            }
+          }
+
+          const dx = p1.x - p0.x;
+          const dz = p1.z - p0.z;
+          const segLen = Math.hypot(dx, dz);
+          if (segLen < 0.8) continue;
+
+          pushRoadQuad(buckets[spec.kind], p0, p1, halfW, spec.y, spec.tileSpanM);
+          wayAdded = true;
+
+          if (!spec.drivable) continue;
+
+          // Circular cap at each vertex to seal sharp bends & multi-way junctions
+          for (const [nid, pt] of [[nids[i], p0], [nids[i + 1], p1]]) {
+            const prevCap = nodeCapSpecs.get(nid);
+            if (!prevCap || halfW > prevCap.radius) {
+              nodeCapSpecs.set(nid, { x: pt.x, z: pt.z, radius: halfW, y: spec.y });
+            }
+          }
+
+          // Trim curbs/sidewalks clear of >= 3-way intersections
+          const trimStart = (nodeDegree.get(nids[i]) || 0) >= 3 ? spec.widthM * 0.65 : 0;
+          const trimEnd = (nodeDegree.get(nids[i + 1]) || 0) >= 3 ? spec.widthM * 0.65 : 0;
+          const trimLen = segLen - trimStart - trimEnd;
+          if (trimLen < 3.0) continue;
+
+          const fx = dx / segLen;
+          const fz = dz / segLen;
+          const nx = -fz;
+          const nz = fx;
+          const rotY = -Math.atan2(dz, dx);
+          const centerOffset = (trimStart + segLen - trimEnd) * 0.5;
+          const cx = p0.x + fx * centerOffset;
+          const cz = p0.z + fz * centerOffset;
+
+          for (const side of [-1, 1]) {
+            const curbOff = side * (halfW + curbW * 0.5);
+            curbSpecs.push({
+              x: cx + nx * curbOff,
+              y: spec.curbH * 0.5 + 0.02,
+              z: cz + nz * curbOff,
+              rotY,
+              len: trimLen,
+              h: spec.curbH,
+              w: curbW,
+            });
+
+            if (spec.sidewalkW > 0) {
+              const walkW = Math.max(0.6, spec.sidewalkW - curbW);
+              const walkOff = side * (halfW + curbW + walkW * 0.5);
+              sidewalkSpecs.push({
+                x: cx + nx * walkOff,
+                y: spec.curbH * 0.5 + 0.02,
+                z: cz + nz * walkOff,
+                rotY,
+                len: trimLen,
+                h: spec.curbH,
+                w: walkW,
+              });
+            }
+          }
+
+          // Alternating streetlights & trees along trimmed major/medium sidewalks
+          if (spec.sidewalkW > 0 && trimLen >= 18) {
+            const lightStep = spec.kind === 'major' ? 36 : 44;
+            let lIdx = 0;
+            for (let s = 8; s <= trimLen - 8; s += lightStep) {
+              const side = lIdx % 2 === 0 ? 1 : -1;
+              const dAlong = trimStart + s;
+              const off = side * (halfW + 0.55);
+              lightSpecs.push({
+                x: p0.x + fx * dAlong + nx * off,
+                z: p0.z + fz * dAlong + nz * off,
+                rotY: side > 0 ? rotY + Math.PI : rotY,
+              });
+              lIdx += 1;
+            }
+
+            const treeStep = spec.kind === 'major' ? 22 : 28;
+            let tIdx = 0;
+            for (let s = 9; s <= trimLen - 9; s += treeStep) {
+              const side = tIdx % 2 === 0 ? 1 : -1;
+              const dAlong = trimStart + s;
+              const walkW = Math.max(0.6, spec.sidewalkW - curbW);
+              const off = side * (halfW + curbW + walkW * 0.55);
+              treeSpecs.push({
+                x: p0.x + fx * dAlong + nx * off,
+                z: p0.z + fz * dAlong + nz * off,
+                scale: 0.78 + ((tIdx * 17) % 10) * 0.032,
+                tone: ((tIdx * 29) % 10) * 0.1,
+              });
+              tIdx += 1;
+            }
+          }
+        }
+        if (wayAdded) roadCount += 1;
+      } else if (w.tags.leisure === 'park' && pts.length >= 3) {
+        const shape = new THREE.Shape();
+        pts.forEach((pt, idx) => {
+          if (idx === 0) shape.moveTo(pt.x, -pt.z);
+          else shape.lineTo(pt.x, -pt.z);
+        });
+        shape.closePath();
+        const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), parkMat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = 0.015;
+        mesh.receiveShadow = true;
+        this.osmGroup.add(mesh);
+      }
+    }
+
+    // Add merged road meshes (one draw call per road class)
+    for (const kind of ['foot', 'cycle', 'minor', 'medium', 'oneway', 'major']) {
+      const roadMesh = finalizeBucketMesh(buckets[kind], roadMats[kind]);
+      if (roadMesh) this.osmGroup.add(roadMesh);
+    }
+
+    const dummy = new THREE.Object3D();
+
+    // Circular intersection & bend asphalt caps
+    const caps = Array.from(nodeCapSpecs.values());
+    if (caps.length > 0) {
+      const capGeo = new THREE.CylinderGeometry(1, 1, 0.02, 14);
+      const capMat = new THREE.MeshStandardMaterial({ color: 0x383d45, roughness: 0.88 });
+      const capInst = new THREE.InstancedMesh(capGeo, capMat, caps.length);
+      capInst.receiveShadow = true;
+      caps.forEach((c, i) => {
+        dummy.position.set(c.x, c.y - 0.012, c.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(c.radius, 1, c.radius);
+        dummy.updateMatrix();
+        capInst.setMatrixAt(i, dummy.matrix);
+      });
+      capInst.instanceMatrix.needsUpdate = true;
+      this.osmGroup.add(capInst);
+    }
+
+    // Instanced 3D Curbs & Sidewalks
+    if (curbSpecs.length > 0) {
+      const curbGeo = new THREE.BoxGeometry(1, 1, 1);
+      const curbMat = new THREE.MeshStandardMaterial({ color: 0xb2b8bf, roughness: 0.88 });
+      const curbInst = new THREE.InstancedMesh(curbGeo, curbMat, curbSpecs.length);
+      curbInst.receiveShadow = true;
+      curbSpecs.forEach((c, i) => {
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, c.rotY, 0);
+        dummy.scale.set(c.len, c.h, c.w);
+        dummy.updateMatrix();
+        curbInst.setMatrixAt(i, dummy.matrix);
+      });
+      curbInst.instanceMatrix.needsUpdate = true;
+      this.osmGroup.add(curbInst);
+    }
+
+    if (sidewalkSpecs.length > 0) {
+      const walkGeo = new THREE.BoxGeometry(1, 1, 1);
+      const walkMat = new THREE.MeshStandardMaterial({ color: 0x8e959d, roughness: 0.92 });
+      const walkInst = new THREE.InstancedMesh(walkGeo, walkMat, sidewalkSpecs.length);
+      walkInst.receiveShadow = true;
+      sidewalkSpecs.forEach((s, i) => {
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.set(0, s.rotY, 0);
+        dummy.scale.set(s.len, s.h, s.w);
+        dummy.updateMatrix();
+        walkInst.setMatrixAt(i, dummy.matrix);
+      });
+      walkInst.instanceMatrix.needsUpdate = true;
+      this.osmGroup.add(walkInst);
+    }
+
+    // Instanced Streetlights along OSM roads
+    if (lightSpecs.length > 0) {
+      const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 7.2, 6);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, metalness: 0.55, roughness: 0.45 });
+      const lampGeo = new THREE.BoxGeometry(0.32, 0.12, 1.5);
+      const lampMat = new THREE.MeshStandardMaterial({
+        color: 0xfff5d6,
+        emissive: 0xffdf9a,
+        emissiveIntensity: 0.35,
+        roughness: 0.3,
+      });
+      const poles = new THREE.InstancedMesh(poleGeo, poleMat, lightSpecs.length);
+      const lamps = new THREE.InstancedMesh(lampGeo, lampMat, lightSpecs.length);
+      lightSpecs.forEach((l, i) => {
+        dummy.rotation.set(0, l.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.position.set(l.x, 3.6, l.z);
+        dummy.updateMatrix();
+        poles.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(
+          l.x + Math.sin(l.rotY) * 0.7,
+          7.15,
+          l.z + Math.cos(l.rotY) * 0.7,
+        );
+        dummy.updateMatrix();
+        lamps.setMatrixAt(i, dummy.matrix);
+      });
+      poles.instanceMatrix.needsUpdate = true;
+      lamps.instanceMatrix.needsUpdate = true;
+      this.osmGroup.add(poles, lamps);
+    }
+
+    // Instanced Roadside Trees along OSM roads
+    if (treeSpecs.length > 0) {
+      const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.5, 6);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.92 });
+      const crownGeo = new THREE.DodecahedronGeometry(2.05, 1);
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpecs.length);
+      const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeSpecs.length);
+      crowns.castShadow = true;
+      crowns.receiveShadow = true;
+      const col = new THREE.Color();
+
+      treeSpecs.forEach((t, i) => {
+        dummy.rotation.set(0, t.tone * Math.PI * 2, 0);
+        dummy.scale.set(t.scale, t.scale, t.scale);
+        dummy.position.set(t.x, 1.25 * t.scale, t.z);
+        dummy.updateMatrix();
+        trunks.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(t.x, 3.6 * t.scale, t.z);
+        dummy.scale.set(t.scale * 1.05, t.scale * 0.9, t.scale * 1.05);
+        dummy.updateMatrix();
+        crowns.setMatrixAt(i, dummy.matrix);
+
+        col.setHSL(0.28 + (t.tone - 0.5) * 0.05, 0.35 + t.tone * 0.1, 0.25 + t.tone * 0.09);
+        crowns.setColorAt(i, col);
+      });
+      trunks.instanceMatrix.needsUpdate = true;
+      crowns.instanceMatrix.needsUpdate = true;
+      if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+      this.osmGroup.add(trunks, crowns);
+    }
+
+    this.loaded = true;
+    return { bldgCount, roadCount, fromCache };
+  }
+
+  _clearGroup() {
+    const mats = new Set();
+    const texs = new Set();
+    while (this.osmGroup.children.length > 0) {
+      const child = this.osmGroup.children[0];
+      this.osmGroup.remove(child);
+      child.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of matList) {
+          if (m) {
+            if (m.map) texs.add(m.map);
+            mats.add(m);
+          }
+        }
+      });
+    }
+    texs.forEach((t) => t.dispose());
+    mats.forEach((m) => m.dispose());
+  }
+}

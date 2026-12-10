@@ -1,0 +1,38 @@
+{
+  "id": "district-01",
+  "name": "1구역 (201~214동 아파트 단지)",
+  "unit": "meter",
+  "areaSqm": 61485.38,
+  "perimeterM": 1060.89,
+  "worldOffset": [0, 0, 0],
+  "parcelRotationYDeg": 50.4,
+  "parcelLengthM": 340,
+  "parcelDepthM": 181,
+  "cornerRadiusM": 12,
+  "geoAnchors": {
+    "centralPlaza": { "lat": 37.393555, "lon": 126.651978, "localX": 12, "localZ": -4 },
+    "tJunction": { "lat": 37.394117, "lon": 126.654060, "localX": 181, "localZ": 100.5 }
+  },
+  "satellite": {
+    "file": "textures/satellite.jpg",
+    "widthM": 419.3,
+    "heightM": 442.0,
+    "offsetX": -20.9,
+    "offsetZ": -9.6
+  },
+  "referencePhotos": {
+    "seRoad": "textures/se-road-ref.png",
+    "facadeFront": "textures/facade-front-ref.jpg",
+    "sitePlan": "textures/site-plan-ref.jpg",
+    "towersPlan": "textures/towers-204-206-plan-ref.jpg",
+    "mgmtOfficeTop": "textures/mgmt-office-top-ref.png",
+    "mgmtOfficeFront": "textures/mgmt-office-front-ref.png",
+    "mgmtOfficeRear": "textures/mgmt-office-rear-ref.png",
+    "tJunction": "textures/t-junction-ref.jpg",
+    "unitFloorplans": "textures/unit-floorplans-ref.png",
+    "schoolTop": "textures/school-top-ref.jpg",
+    "schoolPlayground": "textures/school-playground-ref.jpg",
+    "schoolCornerShop": "textures/school-corner-shop-ref.jpg",
+    "schoolAerial": "textures/school-aerial-ref.jpg"
+  }
+}
