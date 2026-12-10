@@ -837,6 +837,9 @@ export class OsmCityLoader {
     this.osmGroup.name = 'OsmSurroundingCityGroup';
     this.scene.add(this.osmGroup);
     this.loaded = false;
+    this.chunks = new Map();
+    this._lastCullCam = null;
+    this._lastCullDist = null;
 
     const anchor = meta.geoAnchors?.centralPlaza || {
       lat: 37.393555,
@@ -1012,14 +1015,41 @@ out skel qt;
       }
     }
 
-    const buckets = {
-      major: createRoadBucket(),
-      oneway: createRoadBucket(),
-      medium: createRoadBucket(),
-      minor: createRoadBucket(),
-      cycle: createRoadBucket(),
-      foot: createRoadBucket(),
+    const chunkSize = 250;
+    const getChunk = (wx, wz) => {
+      const ix = Math.floor(wx / chunkSize);
+      const iz = Math.floor(wz / chunkSize);
+      const key = `${ix},${iz}`;
+      if (!this.chunks.has(key)) {
+        const group = new THREE.Group();
+        group.name = `OsmChunk_${ix}_${iz}`;
+        const detailGroup = new THREE.Group();
+        detailGroup.name = `OsmChunkDetail_${ix}_${iz}`;
+        group.add(detailGroup);
+        this.osmGroup.add(group);
+        this.chunks.set(key, {
+          group,
+          detailGroup,
+          cx: (ix + 0.5) * chunkSize,
+          cz: (iz + 0.5) * chunkSize,
+          buckets: {
+            major: createRoadBucket(),
+            oneway: createRoadBucket(),
+            medium: createRoadBucket(),
+            minor: createRoadBucket(),
+            cycle: createRoadBucket(),
+            foot: createRoadBucket(),
+          },
+          caps: [],
+          curbs: [],
+          sidewalks: [],
+          lights: [],
+          trees: [],
+        });
+      }
+      return this.chunks.get(key);
     };
+
     const roadMats = {
       major: new THREE.MeshStandardMaterial({
         map: createOsmRoadTexture('major'),
@@ -1066,10 +1096,6 @@ out skel qt;
     };
 
     const nodeCapSpecs = new Map(); // nid -> { x, z, radius, y }
-    const curbSpecs = [];
-    const sidewalkSpecs = [];
-    const lightSpecs = [];
-    const treeSpecs = [];
     const curbW = 0.22;
 
     let bldgCount = 0;
@@ -1111,13 +1137,13 @@ out skel qt;
         const isApt = w.tags.building === 'apartments' || w.tags.building === 'residential';
         const pLocal = this.worldToParcelLocal(cx, cz);
         if (!isApt && pLocal.x >= 195 && pLocal.x <= 248 && pLocal.z >= 195 && pLocal.z <= 295) {
-          this.osmGroup.add(buildCornerShopFromFootprint(pts, cx, cz));
+          getChunk(cx, cz).group.add(buildCornerShopFromFootprint(pts, cx, cz));
           bldgCount += 1;
           continue;
         }
         if (!isApt && pLocal.x >= -48 && pLocal.x <= 255 && pLocal.z >= -185 && pLocal.z <= -108) {
           const variant = bldgCount % 3;
-          this.osmGroup.add(buildCommercialPlazaFromFootprint(pts, cx, cz, 25, variant));
+          getChunk(cx, cz).group.add(buildCommercialPlazaFromFootprint(pts, cx, cz, 25, variant));
           bldgCount += 1;
           continue;
         }
@@ -1154,9 +1180,9 @@ out skel qt;
               }
             }
             const exactH = best.floors * 2.95;
-            this.osmGroup.add(buildEoullimFromFootprint(pts, cx, cz, exactH, best.dong));
+            getChunk(cx, cz).group.add(buildEoullimFromFootprint(pts, cx, cz, exactH, best.dong));
           } else {
-            this.osmGroup.add(buildCornerShopFromFootprint(pts, cx, cz));
+            getChunk(cx, cz).group.add(buildCornerShopFromFootprint(pts, cx, cz));
           }
           bldgCount += 1;
           continue;
@@ -1167,7 +1193,7 @@ out skel qt;
         mesh.rotation.x = -Math.PI / 2;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        this.osmGroup.add(mesh);
+        getChunk(cx, cz).group.add(mesh);
         bldgCount += 1;
       } else if (w.tags.highway) {
         const spec = classifyOsmHighway(w.tags);
@@ -1197,7 +1223,8 @@ out skel qt;
           const segLen = Math.hypot(dx, dz);
           if (segLen < 0.8) continue;
 
-          pushRoadQuad(buckets[spec.kind], p0, p1, halfW, spec.y, spec.tileSpanM);
+          const segChunk = getChunk(midX, midZ);
+          pushRoadQuad(segChunk.buckets[spec.kind], p0, p1, halfW, spec.y, spec.tileSpanM);
           wayAdded = true;
 
           if (!spec.drivable) continue;
@@ -1235,10 +1262,12 @@ out skel qt;
 
             if (!nearNwJunction) {
               const centerOffset = (tA + tB) * 0.5;
-              targetList.push({
-                x: p0.x + fx * centerOffset + nx * off,
+              const ix = p0.x + fx * centerOffset + nx * off;
+              const iz = p0.z + fz * centerOffset + nz * off;
+              getChunk(ix, iz)[targetList].push({
+                x: ix,
                 y: spec.curbH * 0.5 + 0.02,
-                z: p0.z + fz * centerOffset + nz * off,
+                z: iz,
                 rotY,
                 len: trimLen,
                 h,
@@ -1261,10 +1290,12 @@ out skel qt;
                 const rLen = runEnd - runStart;
                 if (rLen >= 1.5) {
                   const midT = (runStart + runEnd) * 0.5;
-                  targetList.push({
-                    x: p0.x + fx * midT + nx * off,
+                  const ix = p0.x + fx * midT + nx * off;
+                  const iz = p0.z + fz * midT + nz * off;
+                  getChunk(ix, iz)[targetList].push({
+                    x: ix,
                     y: spec.curbH * 0.5 + 0.02,
-                    z: p0.z + fz * midT + nz * off,
+                    z: iz,
                     rotY,
                     len: rLen,
                     h,
@@ -1278,12 +1309,12 @@ out skel qt;
 
           for (const side of [-1, 1]) {
             const curbOff = side * (halfW + curbW * 0.5);
-            pushSegmentedStrip(curbSpecs, curbOff, spec.curbH, curbW);
+            pushSegmentedStrip('curbs', curbOff, spec.curbH, curbW);
 
             if (spec.sidewalkW > 0) {
               const walkW = Math.max(0.6, spec.sidewalkW - curbW);
               const walkOff = side * (halfW + curbW + walkW * 0.5);
-              pushSegmentedStrip(sidewalkSpecs, walkOff, spec.curbH, walkW);
+              pushSegmentedStrip('sidewalks', walkOff, spec.curbH, walkW);
             }
           }
 
@@ -1298,7 +1329,7 @@ out skel qt;
               const lx = p0.x + fx * dAlong + nx * off;
               const lz = p0.z + fz * dAlong + nz * off;
               if (!this._isNearCustomJunction(lx, lz)) {
-                lightSpecs.push({
+                getChunk(lx, lz).lights.push({
                   x: lx,
                   z: lz,
                   rotY: side > 0 ? rotY + Math.PI : rotY,
@@ -1317,7 +1348,7 @@ out skel qt;
               const tx = p0.x + fx * dAlong + nx * off;
               const tz = p0.z + fz * dAlong + nz * off;
               if (!this._isNearCustomJunction(tx, tz)) {
-                treeSpecs.push({
+                getChunk(tx, tz).trees.push({
                   x: tx,
                   z: tz,
                   scale: 0.78 + ((tIdx * 17) % 10) * 0.032,
@@ -1340,140 +1371,178 @@ out skel qt;
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.y = 0.015;
         mesh.receiveShadow = true;
-        this.osmGroup.add(mesh);
+        getChunk(pts[0].x, pts[0].z).group.add(mesh);
       }
     }
 
-    // Add merged road meshes (one draw call per road class)
-    for (const kind of ['foot', 'cycle', 'minor', 'medium', 'oneway', 'major']) {
-      const roadMesh = finalizeBucketMesh(buckets[kind], roadMats[kind]);
-      if (roadMesh) this.osmGroup.add(roadMesh);
+    for (const c of nodeCapSpecs.values()) {
+      getChunk(c.x, c.z).caps.push(c);
     }
 
+    // Shared geometries & materials across spatial chunks for fast GPU culling
     const dummy = new THREE.Object3D();
+    const capGeo = new THREE.CylinderGeometry(1, 1, 0.02, 14);
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x383d45, roughness: 0.88 });
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0xb2b8bf, roughness: 0.88 });
+    const walkMat = new THREE.MeshStandardMaterial({ color: 0x8e959d, roughness: 0.92 });
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 7.2, 6);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, metalness: 0.55, roughness: 0.45 });
+    const lampGeo = new THREE.BoxGeometry(0.32, 0.12, 1.5);
+    const lampMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5d6,
+      emissive: 0xffdf9a,
+      emissiveIntensity: 0.35,
+      roughness: 0.3,
+    });
+    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.5, 6);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.92 });
+    const crownGeo = new THREE.DodecahedronGeometry(2.05, 1);
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+    const col = new THREE.Color();
 
-    // Circular intersection & bend asphalt caps
-    const caps = Array.from(nodeCapSpecs.values());
-    if (caps.length > 0) {
-      const capGeo = new THREE.CylinderGeometry(1, 1, 0.02, 14);
-      const capMat = new THREE.MeshStandardMaterial({ color: 0x383d45, roughness: 0.88 });
-      const capInst = new THREE.InstancedMesh(capGeo, capMat, caps.length);
-      capInst.receiveShadow = true;
-      caps.forEach((c, i) => {
-        dummy.position.set(c.x, c.y - 0.012, c.z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(c.radius, 1, c.radius);
-        dummy.updateMatrix();
-        capInst.setMatrixAt(i, dummy.matrix);
-      });
-      capInst.instanceMatrix.needsUpdate = true;
-      this.osmGroup.add(capInst);
-    }
+    for (const chunk of this.chunks.values()) {
+      for (const kind of ['foot', 'cycle', 'minor', 'medium', 'oneway', 'major']) {
+        const roadMesh = finalizeBucketMesh(chunk.buckets[kind], roadMats[kind]);
+        if (roadMesh) chunk.group.add(roadMesh);
+      }
+      chunk.buckets = null;
 
-    // Instanced 3D Curbs & Sidewalks
-    if (curbSpecs.length > 0) {
-      const curbGeo = new THREE.BoxGeometry(1, 1, 1);
-      const curbMat = new THREE.MeshStandardMaterial({ color: 0xb2b8bf, roughness: 0.88 });
-      const curbInst = new THREE.InstancedMesh(curbGeo, curbMat, curbSpecs.length);
-      curbInst.receiveShadow = true;
-      curbSpecs.forEach((c, i) => {
-        dummy.position.set(c.x, c.y, c.z);
-        dummy.rotation.set(0, c.rotY, 0);
-        dummy.scale.set(c.len, c.h, c.w);
-        dummy.updateMatrix();
-        curbInst.setMatrixAt(i, dummy.matrix);
-      });
-      curbInst.instanceMatrix.needsUpdate = true;
-      this.osmGroup.add(curbInst);
-    }
+      if (chunk.caps.length > 0) {
+        const capInst = new THREE.InstancedMesh(capGeo, capMat, chunk.caps.length);
+        capInst.receiveShadow = true;
+        chunk.caps.forEach((c, i) => {
+          dummy.position.set(c.x, c.y - 0.012, c.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(c.radius, 1, c.radius);
+          dummy.updateMatrix();
+          capInst.setMatrixAt(i, dummy.matrix);
+        });
+        capInst.instanceMatrix.needsUpdate = true;
+        chunk.group.add(capInst);
+      }
 
-    if (sidewalkSpecs.length > 0) {
-      const walkGeo = new THREE.BoxGeometry(1, 1, 1);
-      const walkMat = new THREE.MeshStandardMaterial({ color: 0x8e959d, roughness: 0.92 });
-      const walkInst = new THREE.InstancedMesh(walkGeo, walkMat, sidewalkSpecs.length);
-      walkInst.receiveShadow = true;
-      sidewalkSpecs.forEach((s, i) => {
-        dummy.position.set(s.x, s.y, s.z);
-        dummy.rotation.set(0, s.rotY, 0);
-        dummy.scale.set(s.len, s.h, s.w);
-        dummy.updateMatrix();
-        walkInst.setMatrixAt(i, dummy.matrix);
-      });
-      walkInst.instanceMatrix.needsUpdate = true;
-      this.osmGroup.add(walkInst);
-    }
+      if (chunk.curbs.length > 0) {
+        const curbInst = new THREE.InstancedMesh(boxGeo, curbMat, chunk.curbs.length);
+        curbInst.receiveShadow = true;
+        chunk.curbs.forEach((c, i) => {
+          dummy.position.set(c.x, c.y, c.z);
+          dummy.rotation.set(0, c.rotY, 0);
+          dummy.scale.set(c.len, c.h, c.w);
+          dummy.updateMatrix();
+          curbInst.setMatrixAt(i, dummy.matrix);
+        });
+        curbInst.instanceMatrix.needsUpdate = true;
+        chunk.group.add(curbInst);
+      }
 
-    // Instanced Streetlights along OSM roads
-    if (lightSpecs.length > 0) {
-      const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 7.2, 6);
-      const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, metalness: 0.55, roughness: 0.45 });
-      const lampGeo = new THREE.BoxGeometry(0.32, 0.12, 1.5);
-      const lampMat = new THREE.MeshStandardMaterial({
-        color: 0xfff5d6,
-        emissive: 0xffdf9a,
-        emissiveIntensity: 0.35,
-        roughness: 0.3,
-      });
-      const poles = new THREE.InstancedMesh(poleGeo, poleMat, lightSpecs.length);
-      const lamps = new THREE.InstancedMesh(lampGeo, lampMat, lightSpecs.length);
-      lightSpecs.forEach((l, i) => {
-        dummy.rotation.set(0, l.rotY, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.position.set(l.x, 3.6, l.z);
-        dummy.updateMatrix();
-        poles.setMatrixAt(i, dummy.matrix);
+      if (chunk.sidewalks.length > 0) {
+        const walkInst = new THREE.InstancedMesh(boxGeo, walkMat, chunk.sidewalks.length);
+        walkInst.receiveShadow = true;
+        chunk.sidewalks.forEach((s, i) => {
+          dummy.position.set(s.x, s.y, s.z);
+          dummy.rotation.set(0, s.rotY, 0);
+          dummy.scale.set(s.len, s.h, s.w);
+          dummy.updateMatrix();
+          walkInst.setMatrixAt(i, dummy.matrix);
+        });
+        walkInst.instanceMatrix.needsUpdate = true;
+        chunk.group.add(walkInst);
+      }
 
-        dummy.position.set(
-          l.x + Math.sin(l.rotY) * 0.7,
-          7.15,
-          l.z + Math.cos(l.rotY) * 0.7,
-        );
-        dummy.updateMatrix();
-        lamps.setMatrixAt(i, dummy.matrix);
-      });
-      poles.instanceMatrix.needsUpdate = true;
-      lamps.instanceMatrix.needsUpdate = true;
-      this.osmGroup.add(poles, lamps);
-    }
+      if (chunk.lights.length > 0) {
+        const poles = new THREE.InstancedMesh(poleGeo, poleMat, chunk.lights.length);
+        const lamps = new THREE.InstancedMesh(lampGeo, lampMat, chunk.lights.length);
+        chunk.lights.forEach((l, i) => {
+          dummy.rotation.set(0, l.rotY, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.position.set(l.x, 3.6, l.z);
+          dummy.updateMatrix();
+          poles.setMatrixAt(i, dummy.matrix);
 
-    // Instanced Roadside Trees along OSM roads
-    if (treeSpecs.length > 0) {
-      const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.5, 6);
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.92 });
-      const crownGeo = new THREE.DodecahedronGeometry(2.05, 1);
-      const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpecs.length);
-      const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeSpecs.length);
-      crowns.castShadow = true;
-      crowns.receiveShadow = true;
-      const col = new THREE.Color();
+          dummy.position.set(
+            l.x + Math.sin(l.rotY) * 0.7,
+            7.15,
+            l.z + Math.cos(l.rotY) * 0.7,
+          );
+          dummy.updateMatrix();
+          lamps.setMatrixAt(i, dummy.matrix);
+        });
+        poles.instanceMatrix.needsUpdate = true;
+        lamps.instanceMatrix.needsUpdate = true;
+        chunk.detailGroup.add(poles, lamps);
+      }
 
-      treeSpecs.forEach((t, i) => {
-        dummy.rotation.set(0, t.tone * Math.PI * 2, 0);
-        dummy.scale.set(t.scale, t.scale, t.scale);
-        dummy.position.set(t.x, 1.25 * t.scale, t.z);
-        dummy.updateMatrix();
-        trunks.setMatrixAt(i, dummy.matrix);
+      if (chunk.trees.length > 0) {
+        const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, chunk.trees.length);
+        const crowns = new THREE.InstancedMesh(crownGeo, crownMat, chunk.trees.length);
+        crowns.castShadow = true;
+        crowns.receiveShadow = true;
+        chunk.trees.forEach((t, i) => {
+          dummy.rotation.set(0, t.tone * Math.PI * 2, 0);
+          dummy.scale.set(t.scale, t.scale, t.scale);
+          dummy.position.set(t.x, 1.25 * t.scale, t.z);
+          dummy.updateMatrix();
+          trunks.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(t.x, 3.6 * t.scale, t.z);
-        dummy.scale.set(t.scale * 1.05, t.scale * 0.9, t.scale * 1.05);
-        dummy.updateMatrix();
-        crowns.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(t.x, 3.6 * t.scale, t.z);
+          dummy.scale.set(t.scale * 1.05, t.scale * 0.9, t.scale * 1.05);
+          dummy.updateMatrix();
+          crowns.setMatrixAt(i, dummy.matrix);
 
-        col.setHSL(0.28 + (t.tone - 0.5) * 0.05, 0.35 + t.tone * 0.1, 0.25 + t.tone * 0.09);
-        crowns.setColorAt(i, col);
-      });
-      trunks.instanceMatrix.needsUpdate = true;
-      crowns.instanceMatrix.needsUpdate = true;
-      if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
-      this.osmGroup.add(trunks, crowns);
+          col.setHSL(0.28 + (t.tone - 0.5) * 0.05, 0.35 + t.tone * 0.1, 0.25 + t.tone * 0.09);
+          crowns.setColorAt(i, col);
+        });
+        trunks.instanceMatrix.needsUpdate = true;
+        crowns.instanceMatrix.needsUpdate = true;
+        if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+        chunk.detailGroup.add(trunks, crowns);
+      }
+
+      chunk.caps = null;
+      chunk.curbs = null;
+      chunk.sidewalks = null;
+      chunk.lights = null;
+      chunk.trees = null;
     }
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };
   }
 
+  /**
+   * Distance-based chunk culling: hides chunks beyond maxDist completely (0 draw calls).
+   */
+  updateCulling(cameraPos, maxDist = 950, detailDist = 520) {
+    if (!this.loaded || this.chunks.size === 0 || !cameraPos) return;
+    if (
+      this._lastCullCam &&
+      Math.hypot(cameraPos.x - this._lastCullCam.x, cameraPos.z - this._lastCullCam.z) < 12 &&
+      this._lastCullDist === maxDist
+    ) {
+      return;
+    }
+    this._lastCullCam = { x: cameraPos.x, z: cameraPos.z };
+    this._lastCullDist = maxDist;
+
+    const maxDistSq = maxDist * maxDist;
+    const detailDistSq = detailDist * detailDist;
+    for (const chunk of this.chunks.values()) {
+      const dx = chunk.cx - cameraPos.x;
+      const dz = chunk.cz - cameraPos.z;
+      const distSq = dx * dx + dz * dz;
+      const visible = distSq <= maxDistSq;
+      chunk.group.visible = visible;
+      if (visible) {
+        chunk.detailGroup.visible = distSq <= detailDistSq;
+      }
+    }
+  }
+
   _clearGroup() {
+    this.chunks.clear();
+    this._lastCullCam = null;
+    this._lastCullDist = null;
     const mats = new Set();
     const texs = new Set();
     while (this.osmGroup.children.length > 0) {

@@ -9,6 +9,7 @@ const QUALITY_PRESETS = {
     fogNear: 450,
     fogFar: 1200,
     lodDistance: 300,
+    osmCullDistance: 680,
   },
   medium: {
     maxDpr: 1.5,
@@ -17,6 +18,7 @@ const QUALITY_PRESETS = {
     fogNear: 650,
     fogFar: 1650,
     lodDistance: 550,
+    osmCullDistance: 950,
   },
   high: {
     maxDpr: 2,
@@ -25,6 +27,7 @@ const QUALITY_PRESETS = {
     fogNear: 800,
     fogFar: 2100,
     lodDistance: 950,
+    osmCullDistance: 1350,
   },
 };
 
@@ -74,7 +77,7 @@ export class SceneManager {
     this.scene.fog = this.exteriorFog;
 
     // Subtle dark base horizon ground below satellite layer
-    const groundGeo = new THREE.PlaneGeometry(4000, 4000);
+    const groundGeo = new THREE.PlaneGeometry(6000, 6000);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x1b232e,
       roughness: 0.95,
@@ -205,6 +208,10 @@ export class SceneManager {
       this.exteriorFog.far = preset.fogFar;
     }
     this.onQualityChange?.(preset, level);
+  }
+
+  getOsmCullDistance() {
+    return (QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.medium).osmCullDistance;
   }
 
   registerExteriorRoot(obj) {

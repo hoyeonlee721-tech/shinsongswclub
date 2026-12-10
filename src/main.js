@@ -37,7 +37,11 @@ async function bootstrap() {
     };
 
     const walkController = new WalkController(sceneManager, district, coreInterior, walkUiRefs, unitInterior);
-    sceneManager.setUpdateCallback((dt) => walkController.update(dt));
+    sceneManager.setUpdateCallback((dt) => {
+      walkController.update(dt);
+      const cullDist = sceneManager.getOsmCullDistance ? sceneManager.getOsmCullDistance() : 950;
+      district.osmLoader?.updateCulling(sceneManager.camera.position, cullDist);
+    });
 
     new HudController(sceneManager, district, walkController);
 

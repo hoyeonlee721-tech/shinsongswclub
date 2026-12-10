@@ -124,11 +124,13 @@ export class HudController {
       btn.disabled = true;
       status.textContent = forceRefresh
         ? 'OpenStreetMap 최신 데이터 불러오는 중...'
-        : 'OSM 550m 자동 불러오는 중...';
+        : 'OSM 1,100m 자동 불러오는 중...';
       try {
-        const { bldgCount, roadCount, fromCache } = await this.district.osmLoader.loadAroundOrigin(550, {
+        const { bldgCount, roadCount, fromCache } = await this.district.osmLoader.loadAroundOrigin(1100, {
           forceRefresh,
         });
+        const cullDist = this.sceneManager.getOsmCullDistance ? this.sceneManager.getOsmCullDistance() : 950;
+        this.district.osmLoader.updateCulling(this.sceneManager.camera.position, cullDist);
         const srcTag = fromCache ? '캐시' : '실시간';
         status.textContent = `로드 완료 (${srcTag}): 주변 건물 ${bldgCount}개 · 도로 ${roadCount}개`;
         if (credit) credit.classList.add('visible');
