@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, isFirebaseConfigured } from './config.js';
+import { FIREBASE_CONFIG, isFirebaseConfigured } from './config.js?v=2';
 
 const FIREBASE_APP_CDN =
   'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';

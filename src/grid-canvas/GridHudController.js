@@ -3,7 +3,7 @@ import {
   CHARGE_INTERVAL_SEC,
   MAX_INK_METERS,
   isFirebaseConfigured,
-} from './config.js';
+} from './config.js?v=2';
 
 export class GridHudController {
   constructor(callbacks = {}) {

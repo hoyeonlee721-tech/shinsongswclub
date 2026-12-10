@@ -1,4 +1,4 @@
-import { API_BASE_URL, WS_URL } from './config.js';
+import { API_BASE_URL, WS_URL } from './config.js?v=2';
 
 export class GridSocketClient {
   constructor(handlers = {}) {

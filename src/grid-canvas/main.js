@@ -1,12 +1,12 @@
-import { CanvasRenderer } from './CanvasRenderer.js';
-import { GridHudController } from './GridHudController.js';
-import { GridSocketClient } from './GridSocketClient.js';
+import { CanvasRenderer } from './CanvasRenderer.js?v=2';
+import { GridHudController } from './GridHudController.js?v=2';
+import { GridSocketClient } from './GridSocketClient.js?v=2';
 import {
   getCurrentIdToken,
   initFirebaseAuth,
   signInWithGoogle,
   signOutGoogle,
-} from './firebaseAuth.js';
+} from './firebaseAuth.js?v=2';
 
 let currentFirebaseUser = null;
 let lastKnownUserState = null;
