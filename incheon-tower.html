@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>신송중학교-151 인천타워 3D</title>
+  <link rel="stylesheet" href="./tower.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <aside id="hud-panel" class="glass-panel">
+    <header class="hud-header">
+      <div>
+        <span class="badge">1 unit = 1 meter</span>
+        <h1>151 인천타워 (613m)</h1>
+      </div>
+      <div class="hud-header-actions">
+        <a href="./index.html" id="home-back-btn" title="홈 화면으로">홈</a>
+        <button id="toggle-hud-btn" type="button" title="패널 접기/펼치기">−</button>
+      </div>
+    </header>
+
+    <div id="hud-body">
+      <section class="hud-section">
+        <h2>타워 제원</h2>
+        <div class="spec-grid">
+          <div class="spec-item">
+            <span class="spec-label">총 높이</span>
+            <strong>613.0 m</strong>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">규모</span>
+            <strong>지상 151층 + B2</strong>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">타워 구성</span>
+            <strong>쌍둥이 · 3 스카이브릿지</strong>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">하부 쇼핑몰</span>
+            <strong>원기둥 + 뿌리 구조물</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="hud-section">
+        <h2>카메라 시점</h2>
+        <div class="preset-grid">
+          <button type="button" class="preset-btn active" data-preset="overview">전체 조감</button>
+          <button type="button" class="preset-btn" data-preset="roots">하부 뿌리·쇼핑몰</button>
+          <button type="button" class="preset-btn" data-preset="atrium">쇼핑몰 아트리움</button>
+          <button type="button" class="preset-btn" data-preset="skybridge">100F 스카이브릿지</button>
+          <button type="button" class="preset-btn full-width" data-preset="topDeck">151F 최상층 전망대 (574m)</button>
+        </div>
+      </section>
+
+      <section class="hud-section">
+        <h2>층별 탐색 &amp; 1인칭 도보</h2>
+        <div class="zone-group">
+          <button type="button" class="zone-btn active" data-zone="west">서측 타워</button>
+          <button type="button" class="zone-btn" data-zone="east">동측 타워</button>
+          <button type="button" class="zone-btn" data-zone="mall">하부 쇼핑몰</button>
+        </div>
+
+        <div class="floor-readout-row">
+          <span>선택 층</span>
+          <strong id="floor-readout">1F · 지상 0.0 m (로비·쇼핑몰)</strong>
+        </div>
+        <input id="floor-slider" type="range" min="-2" max="151" step="1" value="1" />
+
+        <div class="quick-floor-grid">
+          <button type="button" class="quick-floor-btn" data-floor="-2">B2 뿌리광장</button>
+          <button type="button" class="quick-floor-btn" data-floor="1">1F 로비</button>
+          <button type="button" class="quick-floor-btn" data-floor="3">3F 쇼핑몰</button>
+          <button type="button" class="quick-floor-btn" data-floor="50">50F 브릿지</button>
+          <button type="button" class="quick-floor-btn" data-floor="100">100F 브릿지</button>
+          <button type="button" class="quick-floor-btn" data-floor="140">140F 브릿지</button>
+          <button type="button" class="quick-floor-btn full-width" data-floor="151">151F 최상층</button>
+        </div>
+
+        <button id="toggle-walk-btn" type="button" class="walk-primary-btn">
+          🚶 선택한 층 도보 진입 (1.65m)
+        </button>
+        <p class="walk-mini-tip">
+          도보 중 Q / E 키로 층을 위·아래로 바로 이동할 수 있습니다.
+        </p>
+      </section>
+
+      <section class="hud-section">
+        <h2>레이어 표시</h2>
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="towerShell" checked />
+            <span>타워 유리 외피</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="floorSlabs" checked />
+            <span>151개 전 층 슬래브</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="skybridges" checked />
+            <span>스카이브릿지 (50·100·140F)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="mallShell" checked />
+            <span>쇼핑몰 원기둥 화이트 외피</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="rootStructures" checked />
+            <span>하부 뿌리 구조물</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-layer="floorDetails" checked />
+            <span>가까운 층 디테일 (±4층 자동 최적화)</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="hud-section">
+        <h2>그래픽 품질 (최적화)</h2>
+        <div class="quality-group">
+          <button type="button" class="quality-btn" data-quality="low">저</button>
+          <button type="button" class="quality-btn active" data-quality="medium">중</button>
+          <button type="button" class="quality-btn" data-quality="high">고</button>
+        </div>
+      </section>
+
+      <section class="hud-section stats-bar">
+        <div><span>FPS</span><strong id="stat-fps">--</strong></div>
+        <div><span>Active</span><strong id="stat-floor">1F</strong></div>
+        <div><span>Triangles</span><strong id="stat-tris">--</strong></div>
+      </section>
+    </div>
+  </aside>
+
+  <div id="controls-hint" class="glass-panel">
+    좌클릭 드래그: 회전 · 우클릭 드래그: 이동 · 휠: 줌 · WASD / Q·E: 자유 비행
+  </div>
+
+  <div id="walk-banner" class="glass-panel">
+    <strong id="walk-location-badge">1F · 지상 0.0m (1.65m 도보 시점)</strong>
+    <span>WASD 이동 · Shift 달리기 · Q/E 층 이동 · 마우스 시점(클릭 잠금 / ESC 해제)</span>
+  </div>
+
+  <div id="walk-crosshair"></div>
+
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <p>151 인천타워 (613m) 3D 모델을 생성하는 중...</p>
+  </div>
+
+  <script type="module" src="./src/tower/main.js"></script>
+</body>
+</html>

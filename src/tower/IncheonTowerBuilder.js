@@ -1,0 +1,1053 @@
+import * as THREE from 'three';
+
+const TRANSFER_FLOORS = new Set([50, 100, 140]);
+
+/**
+ * Computes tapering tower center offset & chamfered half-dimensions at height y (meters).
+ */
+export function getTowerProfileAtY(y) {
+  const t = Math.max(0, Math.min(1, y / 584));
+  const centerOffset = 40 - 7 * Math.pow(t, 1.2);
+  const halfW = 24 - 10 * Math.pow(t, 0.92);
+  const halfD = 19 - 8 * Math.pow(t, 0.92);
+  const chamfer = Math.min(halfW, halfD) * 0.24;
+  return {
+    t,
+    centerOffset,
+    westX: -centerOffset,
+    eastX: centerOffset,
+    halfW,
+    halfD,
+    chamfer,
+  };
+}
+
+/**
+ * Generates the exact vertical floor schedule from B2 (-14m) through 151F (584m),
+ * with crown spires reaching 613.0 m.
+ */
+export function buildFloorSchedule() {
+  const floors = [];
+
+  floors.push({
+    floor: -2,
+    label: 'B2',
+    y: -14.0,
+    height: 7.0,
+    zone: 'roots',
+    note: '하부 뿌리 광장 (선큰)',
+    ...getTowerProfileAtY(0),
+  });
+  floors.push({
+    floor: -1,
+    label: 'B1',
+    y: -7.0,
+    height: 7.0,
+    zone: 'roots',
+    note: '쇼핑몰 지하 아트리움',
+    ...getTowerProfileAtY(0),
+  });
+
+  // 1F (6.5m) + 2F..6F (5 x 5.5m = 27.5m) => mall roof at 34.0m
+  let y = 0.0;
+  for (let f = 1; f <= 6; f += 1) {
+    const h = f === 1 ? 6.5 : 5.5;
+    floors.push({
+      floor: f,
+      label: `${f}F`,
+      y,
+      height: h,
+      zone: 'mall',
+      note: f === 1 ? '그랜드 로비 · 백화점 1층' : `원기둥 쇼핑몰 ${f}층`,
+      ...getTowerProfileAtY(y),
+    });
+    y += h;
+  }
+
+  // 7F..150F (144 floors: 3 transfer/skybridge floors at 6.10m + 141 standard at 3.70m = 540.0m => 574.0m)
+  for (let f = 7; f <= 150; f += 1) {
+    const isBridge = TRANSFER_FLOORS.has(f);
+    const h = isBridge ? 6.1 : 3.7;
+    floors.push({
+      floor: f,
+      label: `${f}F`,
+      y,
+      height: h,
+      zone: isBridge ? 'skybridge' : 'tower',
+      note: isBridge ? `${f}층 스카이브릿지 연결층` : `타워 기준층 (${f}F)`,
+      ...getTowerProfileAtY(y),
+    });
+    y += h;
+  }
+
+  // 151F Observatory: 574.0 .. 584.0 m (+ 29m crown spires => 613.0 m pinnacle)
+  floors.push({
+    floor: 151,
+    label: '151F',
+    y,
+    height: 10.0,
+    zone: 'observatory',
+    note: '151층 최상층 전망대 (스파이어 613m)',
+    ...getTowerProfileAtY(y),
+  });
+
+  return floors;
+}
+
+function getChamferedPoints(halfW, halfD, chamfer) {
+  return [
+    [-halfW + chamfer, -halfD],
+    [halfW - chamfer, -halfD],
+    [halfW, -halfD + chamfer],
+    [halfW, halfD - chamfer],
+    [halfW - chamfer, halfD],
+    [-halfW + chamfer, halfD],
+    [-halfW, halfD - chamfer],
+    [-halfW, -halfD + chamfer],
+  ];
+}
+
+function createChamferedUnitGeometry(thickness = 0.28) {
+  const pts = getChamferedPoints(1, 1, 0.24);
+  const shape = new THREE.Shape();
+  pts.forEach(([px, pz], idx) => {
+    if (idx === 0) shape.moveTo(px, -pz);
+    else shape.lineTo(px, -pz);
+  });
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+function createTowerCurtainTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // Translucent sky-silver curtain wall grid (8 floors high per tile)
+  ctx.fillStyle = '#82b6da';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const floors = 8;
+  const rowH = 512 / floors;
+  const cols = 12;
+  const colW = 512 / cols;
+
+  for (let r = 0; r < floors; r += 1) {
+    const ry = r * rowH;
+    // Aluminum floor spandrel
+    ctx.fillStyle = '#dce6ef';
+    ctx.fillRect(0, ry, 512, rowH * 0.24);
+
+    // Glass reflection variation
+    for (let c = 0; c < cols; c += 1) {
+      const cx = c * colW;
+      ctx.fillStyle = (r + c) % 3 === 0 ? '#97c7e8' : '#74a9cf';
+      ctx.fillRect(cx + 2, ry + rowH * 0.24, colW - 4, rowH * 0.74);
+
+      // Vertical mullion
+      ctx.fillStyle = '#b9c9d6';
+      ctx.fillRect(cx, ry, 2, rowH);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createMallShellTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#f5f6f8';
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // 6 floors of luxury white department-store ribbon bands
+  const floors = 6;
+  const rowH = 512 / floors;
+  for (let f = 0; f < floors; f += 1) {
+    const ry = f * rowH;
+    // Deep recessed glass ribbon band
+    ctx.fillStyle = '#33485c';
+    ctx.fillRect(0, ry + rowH * 0.36, 1024, rowH * 0.50);
+    // Warm backlit interior hint
+    ctx.fillStyle = 'rgba(255, 244, 218, 0.32)';
+    ctx.fillRect(0, ry + rowH * 0.56, 1024, rowH * 0.26);
+    // Crisp architectural white GFRC horizontal band
+    ctx.fillStyle = '#f7f8fa';
+    ctx.fillRect(0, ry, 1024, rowH * 0.38);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(8, 1);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createSunkenPlazaTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#dedad1';
+  ctx.fillRect(0, 0, 512, 512);
+
+  ctx.strokeStyle = 'rgba(130, 126, 118, 0.28)';
+  ctx.lineWidth = 2;
+  for (const r of [60, 110, 165, 215, 248]) {
+    ctx.beginPath();
+    ctx.arc(256, 256, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let a = 0; a < 24; a += 1) {
+    const ang = (a / 24) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(256 + Math.cos(ang) * 40, 256 + Math.sin(ang) * 40);
+    ctx.lineTo(256 + Math.cos(ang) * 255, 256 + Math.sin(ang) * 255);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Generates a watertight tapered organic root mesh along a 3D CatmullRomCurve3.
+ */
+function createTaperedRootGeometry(curve, rStart, rEnd, tubularSegs = 26, radialSegs = 10) {
+  const frames = curve.computeFrenetFrames(tubularSegs, false);
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+
+  const P = new THREE.Vector3();
+  const N = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegs; i += 1) {
+    const u = i / tubularSegs;
+    curve.getPointAt(u, P);
+    const radius = THREE.MathUtils.lerp(rStart, rEnd, u);
+
+    const normal = frames.normals[i];
+    const binormal = frames.binormals[i];
+
+    for (let j = 0; j <= radialSegs; j += 1) {
+      const v = (j / radialSegs) * Math.PI * 2;
+      const sin = Math.sin(v);
+      const cos = -Math.cos(v);
+
+      N.x = cos * normal.x + sin * binormal.x;
+      N.y = cos * normal.y + sin * binormal.y;
+      N.z = cos * normal.z + sin * binormal.z;
+      N.normalize();
+
+      positions.push(P.x + radius * N.x, P.y + radius * N.y, P.z + radius * N.z);
+      normals.push(N.x, N.y, N.z);
+      uvs.push(u, j / radialSegs);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let i = 0; i < tubularSegs; i += 1) {
+    for (let j = 0; j < radialSegs; j += 1) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
+/**
+ * Builds tapered lofted glass skin geometry for one tower from yMin (34m) to yMax (584m).
+ */
+function buildTaperingTowerSkinGeometry(isEast, yMin = 34.0, yMax = 584.0, steps = 34) {
+  const ringCount = steps + 1;
+  const ringVerts = 9; // 8 corners + closed seam
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let r = 0; r < ringCount; r += 1) {
+    const frac = r / steps;
+    const y = THREE.MathUtils.lerp(yMin, yMax, frac);
+    const prof = getTowerProfileAtY(y);
+    const cx = isEast ? prof.eastX : prof.westX;
+    const pts = getChamferedPoints(prof.halfW + 0.18, prof.halfD + 0.18, prof.chamfer);
+
+    // Compute normalized perimeter U
+    let totalPerim = 0;
+    const cumU = [0];
+    for (let i = 0; i < pts.length; i += 1) {
+      const p0 = pts[i];
+      const p1 = pts[(i + 1) % pts.length];
+      totalPerim += Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      cumU.push(totalPerim);
+    }
+
+    const vCoord = (y - yMin) / (3.7 * 8); // 8 floors per texture repeat
+    for (let i = 0; i <= pts.length; i += 1) {
+      const pt = pts[i % pts.length];
+      positions.push(cx + pt[0], y, pt[1]);
+      uvs.push((cumU[i] / totalPerim) * 4, vCoord);
+    }
+  }
+
+  for (let r = 0; r < steps; r += 1) {
+    for (let i = 0; i < ringVerts - 1; i += 1) {
+      const a = r * ringVerts + i;
+      const b = a + 1;
+      const c = (r + 1) * ringVerts + i + 1;
+      const d = (r + 1) * ringVerts + i;
+      indices.push(a, b, c, a, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const floorSignCache = new Map();
+function getFloorSignTexture(label) {
+  if (floorSignCache.has(label)) return floorSignCache.get(label);
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 256, 96);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 88);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = 'bold 42px "Pretendard", "Malgun Gothic", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 128, 49);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  floorSignCache.set(label, tex);
+  return tex;
+}
+
+function createMallEntranceSignTexture(text = '151 INCHEON MALL') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 512, 96);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 34px "Pretendard", "Malgun Gothic", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 48);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Builds the complete 613m 151-floor Incheon Twin Towers + lower white cylindrical department-store
+ * shopping mall with sweeping downward structural roots inside a sunken circular plaza.
+ */
+export function buildIncheonTower(scene) {
+  const root = new THREE.Group();
+  root.name = 'IncheonTower151Root';
+  scene.add(root);
+
+  const floors = buildFloorSchedule();
+  const floorMap = new Map(floors.map((f) => [f.floor, f]));
+
+  const layers = {
+    siteGround: new THREE.Group(),
+    towerShell: new THREE.Group(),
+    floorSlabs: new THREE.Group(),
+    skybridges: new THREE.Group(),
+    mallShell: new THREE.Group(),
+    rootStructures: new THREE.Group(),
+    mallFloors: new THREE.Group(),
+    floorDetails: new THREE.Group(),
+  };
+
+  Object.entries(layers).forEach(([key, grp]) => {
+    grp.name = `TowerLayer_${key}`;
+    root.add(grp);
+  });
+
+  // 1. Sunken Circular Basin (-14m) + Outer Ground Plane (cutout r=128m)
+  {
+    const outerGroundShape = new THREE.Shape();
+    const S = 1800;
+    outerGroundShape.moveTo(-S, -S);
+    outerGroundShape.lineTo(S, -S);
+    outerGroundShape.lineTo(S, S);
+    outerGroundShape.lineTo(-S, S);
+    outerGroundShape.closePath();
+
+    const holePath = new THREE.Path();
+    holePath.absarc(0, 0, 128, 0, Math.PI * 2, true);
+    outerGroundShape.holes.push(holePath);
+
+    const outerGround = new THREE.Mesh(
+      new THREE.ShapeGeometry(outerGroundShape, 72),
+      new THREE.MeshStandardMaterial({ color: 0x202834, roughness: 0.94 }),
+    );
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.y = 0;
+    outerGround.receiveShadow = true;
+    layers.siteGround.add(outerGround);
+
+    // Light coastal promenade apron around the sunken rim (r = 128 .. 165m)
+    const rimRing = new THREE.Mesh(
+      new THREE.RingGeometry(128, 165, 72),
+      new THREE.MeshStandardMaterial({ color: 0x8b95a3, roughness: 0.88 }),
+    );
+    rimRing.rotation.x = -Math.PI / 2;
+    rimRing.position.y = 0.06;
+    rimRing.receiveShadow = true;
+    layers.siteGround.add(rimRing);
+
+    // Sunken plaza circular floor at y = -14.0m
+    const sunkenFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(128.5, 72),
+      new THREE.MeshStandardMaterial({
+        map: createSunkenPlazaTexture(),
+        roughness: 0.85,
+      }),
+    );
+    sunkenFloor.rotation.x = -Math.PI / 2;
+    sunkenFloor.position.y = -14.0;
+    sunkenFloor.receiveShadow = true;
+    layers.siteGround.add(sunkenFloor);
+
+    // Circular terraced retaining wall from y = -14m to 0m
+    const retainWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(128, 128, 14.2, 72, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0xb7bdc6,
+        roughness: 0.86,
+        side: THREE.DoubleSide,
+      }),
+    );
+    retainWall.position.y = -7.0;
+    retainWall.receiveShadow = true;
+    layers.siteGround.add(retainWall);
+
+    // Clean white rim parapet fence at r = 128m
+    const rimParapet = new THREE.Mesh(
+      new THREE.TorusGeometry(128, 0.55, 8, 72),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 }),
+    );
+    rimParapet.rotation.x = Math.PI / 2;
+    rimParapet.position.y = 0.55;
+    layers.siteGround.add(rimParapet);
+  }
+
+  // 2. All 151 x 2 Floor Slabs + Central Concrete Cores + Perimeter Mega-Columns (InstancedMesh)
+  {
+    const unitSlabGeo = createChamferedUnitGeometry(0.28);
+    const slabMat = new THREE.MeshStandardMaterial({ color: 0xe6eaf0, roughness: 0.72, metalness: 0.08 });
+    const aboveFloors = floors.filter((f) => f.floor >= 1);
+    const slabInst = new THREE.InstancedMesh(unitSlabGeo, slabMat, aboveFloors.length * 2);
+    slabInst.castShadow = true;
+    slabInst.receiveShadow = true;
+
+    const coreGeo = new THREE.BoxGeometry(1, 1, 1);
+    const coreMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
+    const coreInst = new THREE.InstancedMesh(coreGeo, coreMat, aboveFloors.length * 2);
+    coreInst.castShadow = true;
+    coreInst.receiveShadow = true;
+
+    const colGeo = new THREE.BoxGeometry(1.15, 1, 1.15);
+    const colMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42, metalness: 0.25 });
+    const colInst = new THREE.InstancedMesh(colGeo, colMat, aboveFloors.length * 2 * 8);
+
+    const dummy = new THREE.Object3D();
+    let sIdx = 0;
+    let cIdx = 0;
+
+    for (const fl of aboveFloors) {
+      for (const cx of [fl.westX, fl.eastX]) {
+        // Floor slab
+        dummy.position.set(cx, fl.y, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(fl.halfW, 1, fl.halfD);
+        dummy.updateMatrix();
+        slabInst.setMatrixAt(sIdx, dummy.matrix);
+
+        // Central concrete elevator core
+        dummy.position.set(cx, fl.y + fl.height * 0.5, 0);
+        dummy.scale.set(Math.max(7.5, fl.halfW * 0.44), fl.height, Math.max(6.0, fl.halfD * 0.44));
+        dummy.updateMatrix();
+        coreInst.setMatrixAt(sIdx, dummy.matrix);
+
+        // 8 Perimeter mega-columns along chamfered edges
+        const pts = getChamferedPoints(fl.halfW - 0.75, fl.halfD - 0.75, fl.chamfer);
+        for (const [px, pz] of pts) {
+          dummy.position.set(cx + px, fl.y + fl.height * 0.5, pz);
+          dummy.scale.set(1, fl.height, 1);
+          dummy.updateMatrix();
+          colInst.setMatrixAt(cIdx, dummy.matrix);
+          cIdx += 1;
+        }
+        sIdx += 1;
+      }
+    }
+
+    slabInst.instanceMatrix.needsUpdate = true;
+    coreInst.instanceMatrix.needsUpdate = true;
+    colInst.instanceMatrix.needsUpdate = true;
+    layers.floorSlabs.add(slabInst, coreInst, colInst);
+  }
+
+  // 3. Translucent Tapering Exterior Glass Skin + Sculptural Crown Spires (up to 613.0 m)
+  {
+    const curtainMat = new THREE.MeshStandardMaterial({
+      map: createTowerCurtainTexture(),
+      transparent: true,
+      opacity: 0.52,
+      roughness: 0.16,
+      metalness: 0.55,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    for (const isEast of [false, true]) {
+      const skinMesh = new THREE.Mesh(buildTaperingTowerSkinGeometry(isEast, 34.0, 584.0, 34), curtainMat);
+      skinMesh.renderOrder = 2;
+      layers.towerShell.add(skinMesh);
+
+      // Crown & twin pinnacle spire from 584.0m to 613.0m
+      const topProf = getTowerProfileAtY(584);
+      const cx = isEast ? topProf.eastX : topProf.westX;
+
+      const crownMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(topProf.halfD * 0.45, topProf.halfW * 0.92, 12, 8),
+        new THREE.MeshStandardMaterial({ color: 0xeaf1f8, roughness: 0.35, metalness: 0.45 }),
+      );
+      crownMesh.position.set(cx, 590.0, 0);
+      crownMesh.rotation.y = Math.PI / 8;
+      crownMesh.castShadow = true;
+      layers.towerShell.add(crownMesh);
+
+      const spireMast = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 1.35, 19.0, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.72 }),
+      );
+      spireMast.position.set(cx, 603.5, 0); // Top is exactly 603.5 + 9.5 = 613.0 m
+      layers.towerShell.add(spireMast);
+
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff4d4d, emissive: 0xff2222, emissiveIntensity: 1.6 }),
+      );
+      beacon.position.set(cx, 612.8, 0);
+      layers.towerShell.add(beacon);
+    }
+  }
+
+  // 4. Three Walkable Skybridges at 50F, 100F, 140F
+  {
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.38, metalness: 0.6 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x99d1f2,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.12,
+      metalness: 0.45,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 });
+
+    for (const fNum of [50, 100, 140]) {
+      const fl = floorMap.get(fNum);
+      if (!fl) continue;
+
+      const span = (fl.eastX - fl.westX) - fl.halfW * 1.1;
+      const bridgeW = 14.0;
+      const bridgeH = fl.height;
+      const bg = new THREE.Group();
+      bg.name = `Skybridge_${fNum}F`;
+      bg.position.set(0, fl.y, 0);
+
+      const bottomDeck = new THREE.Mesh(new THREE.BoxGeometry(span, 0.4, bridgeW), deckMat);
+      bottomDeck.position.y = 0.2;
+      bottomDeck.receiveShadow = true;
+
+      const topDeck = new THREE.Mesh(new THREE.BoxGeometry(span, 0.45, bridgeW), trussMat);
+      topDeck.position.y = bridgeH - 0.22;
+
+      const glassSides = new THREE.Mesh(new THREE.BoxGeometry(span, bridgeH - 0.8, bridgeW - 0.1), glassMat);
+      glassSides.position.y = bridgeH * 0.5;
+      glassSides.renderOrder = 3;
+
+      bg.add(bottomDeck, topDeck, glassSides);
+
+      // Steel perimeter truss chords & diagonals
+      for (const sideZ of [-bridgeW * 0.5, bridgeW * 0.5]) {
+        const chordTop = new THREE.Mesh(new THREE.BoxGeometry(span, 0.35, 0.35), trussMat);
+        chordTop.position.set(0, bridgeH - 0.3, sideZ);
+        const chordBot = new THREE.Mesh(new THREE.BoxGeometry(span, 0.35, 0.35), trussMat);
+        chordBot.position.set(0, 0.3, sideZ);
+        bg.add(chordTop, chordBot);
+
+        const segs = 6;
+        for (let s = 0; s < segs; s += 1) {
+          const x0 = -span * 0.5 + (s / segs) * span;
+          const x1 = -span * 0.5 + ((s + 1) / segs) * span;
+          const midX = (x0 + x1) * 0.5;
+          const dx = x1 - x0;
+          const diagLen = Math.hypot(dx, bridgeH);
+          const diag = new THREE.Mesh(new THREE.BoxGeometry(diagLen, 0.24, 0.24), trussMat);
+          diag.position.set(midX, bridgeH * 0.5, sideZ);
+          diag.rotation.z = s % 2 === 0 ? Math.atan2(bridgeH, dx) : -Math.atan2(bridgeH, dx);
+          bg.add(diag);
+        }
+      }
+
+      layers.skybridges.add(bg);
+    }
+  }
+
+  // 5. Lower White Cylindrical Department-Store Shopping Mall Shell (r = 90m, y = 0..34m)
+  {
+    const mallR = 90.0;
+    const mallH = 34.0;
+    const whiteMat = new THREE.MeshStandardMaterial({
+      color: 0xf6f7f9,
+      roughness: 0.46,
+      metalness: 0.08,
+    });
+
+    // Cylindrical exterior cladding with horizontal white spandrel ribbons & glazing
+    const drumMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(mallR, mallR, mallH, 72, 1, true),
+      new THREE.MeshStandardMaterial({
+        map: createMallShellTexture(),
+        roughness: 0.42,
+        metalness: 0.12,
+        side: THREE.DoubleSide,
+      }),
+    );
+    drumMesh.position.y = mallH * 0.5;
+    drumMesh.castShadow = true;
+    drumMesh.receiveShadow = true;
+    layers.mallShell.add(drumMesh);
+
+    // 72 Fluted architectural white vertical fins wrapping the cylinder
+    const finCount = 72;
+    const finGeo = new THREE.BoxGeometry(0.75, mallH + 1.2, 1.35);
+    const finInst = new THREE.InstancedMesh(finGeo, whiteMat, finCount);
+    finInst.castShadow = true;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < finCount; i += 1) {
+      const ang = (i / finCount) * Math.PI * 2;
+      const fx = Math.cos(ang) * (mallR + 0.45);
+      const fz = Math.sin(ang) * (mallR + 0.45);
+      dummy.position.set(fx, mallH * 0.5, fz);
+      dummy.rotation.set(0, -ang + Math.PI / 2, 0);
+      dummy.updateMatrix();
+      finInst.setMatrixAt(i, dummy.matrix);
+    }
+    finInst.instanceMatrix.needsUpdate = true;
+    layers.mallShell.add(finInst);
+
+    // Crisp white top parapet crown & bottom collar ring
+    const topBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(mallR + 1.2, mallR + 1.0, 2.2, 72, 1, true),
+      whiteMat,
+    );
+    topBand.position.y = mallH + 0.4;
+    layers.mallShell.add(topBand);
+
+    const botCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(mallR + 1.2, mallR + 1.6, 2.6, 72),
+      whiteMat,
+    );
+    botCollar.position.y = 1.2;
+    layers.mallShell.add(botCollar);
+
+    // Mall roof ring deck (outerR = 91m, innerR = 26m skylight void)
+    const mallRoof = new THREE.Mesh(new THREE.RingGeometry(26, mallR + 1.1, 72), whiteMat);
+    mallRoof.rotation.x = -Math.PI / 2;
+    mallRoof.position.y = mallH + 0.05;
+    mallRoof.receiveShadow = true;
+    layers.mallShell.add(mallRoof);
+
+    // Central translucent glass skylight dome over the 26m atrium void
+    const skylight = new THREE.Mesh(
+      new THREE.SphereGeometry(26.5, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.28),
+      new THREE.MeshStandardMaterial({
+        color: 0xdbeeff,
+        transparent: true,
+        opacity: 0.48,
+        roughness: 0.15,
+        metalness: 0.35,
+        side: THREE.DoubleSide,
+      }),
+    );
+    skylight.position.y = mallH - 16.8;
+    layers.mallShell.add(skylight);
+
+    // 4 Cardinal cantilevered white department-store entrance canopies (N / S / E / W)
+    const signMat = new THREE.MeshStandardMaterial({ map: createMallEntranceSignTexture('151 DEPARTMENT & MALL') });
+    for (let k = 0; k < 4; k += 1) {
+      const ang = (k * Math.PI) / 2;
+      const portal = new THREE.Group();
+      portal.rotation.y = ang;
+
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(24, 1.3, 9.5), whiteMat);
+      canopy.position.set(0, 6.2, mallR + 4.5);
+      canopy.castShadow = true;
+
+      const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.6), signMat);
+      signBoard.position.set(0, 6.3, mallR + 9.35);
+
+      const bridgeWalk = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 0.6, 38),
+        new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.72 }),
+      );
+      bridgeWalk.position.set(0, -0.3, mallR + 19.0);
+      bridgeWalk.receiveShadow = true;
+
+      portal.add(canopy, signBoard, bridgeWalk);
+      layers.mallShell.add(portal);
+    }
+  }
+
+  // 6. Downward-Extending White Structural Roots ("하부에 뿌리 같은 구조물을 밑으로 늘인 원기둥")
+  {
+    const rootMat = new THREE.MeshStandardMaterial({
+      color: 0xf3f5f8,
+      roughness: 0.48,
+      metalness: 0.08,
+    });
+    const padMat = new THREE.MeshStandardMaterial({ color: 0xe4e8ee, roughness: 0.65 });
+
+    // 24 Primary sweeping outer structural roots from cylinder belly down to y = -14.3m
+    const primaryCount = 24;
+    for (let i = 0; i < primaryCount; i += 1) {
+      const ang = (i / primaryCount) * Math.PI * 2;
+      const swing = (i % 2 === 0 ? 1 : -1) * 0.065;
+      const attachY = i % 2 === 0 ? 15.0 : 10.5;
+
+      const p0 = new THREE.Vector3(Math.cos(ang) * 89.2, attachY, Math.sin(ang) * 89.2);
+      const p1 = new THREE.Vector3(
+        Math.cos(ang + swing * 0.4) * 91.5,
+        3.5,
+        Math.sin(ang + swing * 0.4) * 91.5,
+      );
+      const p2 = new THREE.Vector3(
+        Math.cos(ang + swing) * 97.5,
+        -6.5,
+        Math.sin(ang + swing) * 97.5,
+      );
+      const endR = i % 2 === 0 ? 114.0 : 107.0;
+      const p3 = new THREE.Vector3(
+        Math.cos(ang + swing * 1.45) * endR,
+        -14.3,
+        Math.sin(ang + swing * 1.45) * endR,
+      );
+
+      const curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+      const rStart = i % 2 === 0 ? 3.2 : 2.6;
+      const rEnd = i % 2 === 0 ? 1.15 : 0.95;
+      const mesh = new THREE.Mesh(createTaperedRootGeometry(curve, rStart, rEnd, 24, 10), rootMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      layers.rootStructures.add(mesh);
+
+      // Anchor plinth where root meets sunken plaza floor
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(rEnd * 1.4, rEnd * 1.9, 0.8, 12), padMat);
+      plinth.position.set(p3.x, -13.7, p3.z);
+      layers.rootStructures.add(plinth);
+
+      // Secondary branching root tendril splitting outward near y = -1.5m
+      const branchAng = ang - swing * 1.8;
+      const b0 = curve.getPointAt(0.42);
+      const b1 = new THREE.Vector3(
+        Math.cos(ang + swing * 0.3) * 102.0,
+        -7.2,
+        Math.sin(ang + swing * 0.3) * 102.0,
+      );
+      const b2 = new THREE.Vector3(
+        Math.cos(branchAng) * 120.5,
+        -14.3,
+        Math.sin(branchAng) * 120.5,
+      );
+      const bCurve = new THREE.CatmullRomCurve3([b0, b1, b2]);
+      const bMesh = new THREE.Mesh(createTaperedRootGeometry(bCurve, 1.55, 0.62, 16, 8), rootMat);
+      bMesh.castShadow = true;
+      bMesh.receiveShadow = true;
+      layers.rootStructures.add(bMesh);
+    }
+
+    // 16 Inner white sculptural buttress roots supporting the floating mall belly down to sunken plaza
+    const innerCount = 16;
+    for (let i = 0; i < innerCount; i += 1) {
+      const ang = (i / innerCount) * Math.PI * 2 + Math.PI / innerCount;
+      const p0 = new THREE.Vector3(Math.cos(ang) * 76.0, 2.0, Math.sin(ang) * 76.0);
+      const p1 = new THREE.Vector3(Math.cos(ang) * 63.0, -5.0, Math.sin(ang) * 63.0);
+      const p2 = new THREE.Vector3(Math.cos(ang + 0.05) * 44.0, -14.3, Math.sin(ang + 0.05) * 44.0);
+      const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
+      const mesh = new THREE.Mesh(createTaperedRootGeometry(curve, 2.5, 0.9, 18, 8), rootMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      layers.rootStructures.add(mesh);
+    }
+
+    // Smooth white underbelly bowl cap beneath the mall drum so the underside looks finished from B2
+    const underbelly = new THREE.Mesh(
+      new THREE.CylinderGeometry(89.5, 74.0, 3.2, 64, 1, false),
+      rootMat,
+    );
+    underbelly.position.y = -1.4;
+    layers.rootStructures.add(underbelly);
+  }
+
+  // 7. Mall Open Floor Plates (1F..6F Ring Slabs + B1 Mezzanine + Central Atrium Bridges)
+  {
+    const mallSlabMat = new THREE.MeshStandardMaterial({
+      color: 0xf2efe8,
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    });
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.36,
+      roughness: 0.15,
+      side: THREE.DoubleSide,
+    });
+
+    for (const fl of floors) {
+      if (fl.floor === -1) {
+        // Sunken B1 mezzanine ring
+        const b1Ring = new THREE.Mesh(new THREE.RingGeometry(36, 74, 64), mallSlabMat);
+        b1Ring.rotation.x = -Math.PI / 2;
+        b1Ring.position.y = fl.y;
+        b1Ring.receiveShadow = true;
+        layers.mallFloors.add(b1Ring);
+      } else if (fl.floor >= 1 && fl.floor <= 6) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(26, 89.0, 64), mallSlabMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = fl.y;
+        ring.receiveShadow = true;
+        layers.mallFloors.add(ring);
+
+        // Glass atrium guardrail around the central 26m open void
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(26.1, 26.1, 1.15, 64, 1, true), railMat);
+        rail.position.y = fl.y + 0.58;
+        layers.mallFloors.add(rail);
+
+        // Central atrium crossover pedestrian walkway connecting the Twin Towers across the void
+        if (fl.floor >= 2) {
+          const walkway = new THREE.Mesh(new THREE.BoxGeometry(54, 0.35, 8.5), mallSlabMat);
+          walkway.position.set(0, fl.y + 0.05, 0);
+          walkway.receiveShadow = true;
+          layers.mallFloors.add(walkway);
+        }
+      }
+    }
+  }
+
+  // 8. Windowed Floor Detail Pool (renders ONLY nearest +-6 floors dynamically for performance)
+  const poolSize = 13;
+  const detailPool = [];
+  const coreDoorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.28 });
+  const ledMat = new THREE.MeshStandardMaterial({ color: 0xf0f9ff, emissive: 0xbae6fd, emissiveIntensity: 0.8 });
+  const glassRailMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc,
+    transparent: true,
+    opacity: 0.32,
+    roughness: 0.12,
+    side: THREE.DoubleSide,
+  });
+
+  function createFloorRig() {
+    const g = new THREE.Group();
+    g.visible = false;
+
+    const createTowerRig = () => {
+      const tg = new THREE.Group();
+      // Elevator doors on N/S core walls
+      for (const sideZ of [-1, 1]) {
+        for (const dx of [-2.2, 0, 2.2]) {
+          const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.35, 0.14), coreDoorMat);
+          door.position.set(dx, 1.18, sideZ * 3.8);
+          tg.add(door);
+        }
+      }
+      // Illuminated floor number plaque
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 0.95),
+        new THREE.MeshBasicMaterial({ map: getFloorSignTexture('1F') }),
+      );
+      sign.position.set(0, 2.85, 3.88);
+      sign.userData.isFloorSign = true;
+      tg.add(sign);
+
+      // Ceiling LED light loop
+      const ledRing = new THREE.Mesh(new THREE.BoxGeometry(14, 0.08, 10), ledMat);
+      ledRing.position.set(0, 3.35, 0);
+      ledRing.userData.isCeilingLed = true;
+      tg.add(ledRing);
+
+      // Glass interior safety railing along perimeter
+      const railNorth = new THREE.Mesh(new THREE.BoxGeometry(1, 1.1, 0.08), glassRailMat);
+      railNorth.userData.railRole = 'ns';
+      tg.add(railNorth);
+
+      const railSouth = new THREE.Mesh(new THREE.BoxGeometry(1, 1.1, 0.08), glassRailMat);
+      railSouth.userData.railRole = 'ns';
+      tg.add(railSouth);
+
+      return { tg, sign, ledRing, railNorth, railSouth };
+    };
+
+    const west = createTowerRig();
+    const east = createTowerRig();
+    g.add(west.tg, east.tg);
+    layers.floorDetails.add(g);
+
+    return { g, west, east, assignedFloor: null };
+  }
+
+  for (let i = 0; i < poolSize; i += 1) {
+    detailPool.push(createFloorRig());
+  }
+
+  let lastCenterFloor = null;
+  let lastWindowRadius = null;
+
+  function updateFloorWindow(cameraPos, activeFloor = null, windowRadius = 4) {
+    if (!layers.floorDetails.visible) return;
+
+    // Determine nearest floor to either active walk floor or camera height
+    let targetFloor = activeFloor;
+    if (targetFloor === null || targetFloor === undefined) {
+      let bestDist = Infinity;
+      for (const fl of floors) {
+        const d = Math.abs(cameraPos.y - (fl.y + 1.8));
+        if (d < bestDist) {
+          bestDist = d;
+          targetFloor = fl.floor;
+        }
+      }
+    }
+
+    if (targetFloor === lastCenterFloor && windowRadius === lastWindowRadius) return;
+    lastCenterFloor = targetFloor;
+    lastWindowRadius = windowRadius;
+
+    const r = Math.min(6, Math.max(1, windowRadius));
+    let slotIdx = 0;
+
+    for (let f = targetFloor - r; f <= targetFloor + r; f += 1) {
+      if (slotIdx >= detailPool.length) break;
+      const fl = floorMap.get(f);
+      if (!fl) continue;
+
+      const rig = detailPool[slotIdx];
+      slotIdx += 1;
+      rig.g.visible = true;
+      rig.g.position.set(0, fl.y, 0);
+
+      const signTex = getFloorSignTexture(fl.label);
+      const applySide = (sideRig, cx) => {
+        sideRig.tg.position.set(cx, 0, 0);
+        if (sideRig.sign.material.map !== signTex) {
+          sideRig.sign.material.map = signTex;
+          sideRig.sign.material.needsUpdate = true;
+        }
+        const zEdge = Math.max(8, fl.halfD - 0.8);
+        const spanX = Math.max(12, fl.halfW * 1.45);
+        sideRig.sign.position.set(0, Math.min(2.9, fl.height - 0.6), Math.max(3.3, fl.halfD * 0.22) + 0.12);
+        sideRig.ledRing.position.set(0, fl.height - 0.35, 0);
+        sideRig.ledRing.scale.set(spanX / 14, 1, Math.max(6, fl.halfD) / 10);
+
+        sideRig.railNorth.scale.set(spanX, 1, 1);
+        sideRig.railNorth.position.set(0, 0.55, -zEdge);
+        sideRig.railSouth.scale.set(spanX, 1, 1);
+        sideRig.railSouth.position.set(0, 0.55, zEdge);
+      };
+
+      applySide(rig.west, fl.westX);
+      applySide(rig.east, fl.eastX);
+    }
+
+    for (let k = slotIdx; k < detailPool.length; k += 1) {
+      detailPool[k].g.visible = false;
+    }
+  }
+
+  // Camera presets
+  const presets = {
+    overview: {
+      position: new THREE.Vector3(410, 340, 560),
+      target: new THREE.Vector3(0, 230, 0),
+    },
+    roots: {
+      position: new THREE.Vector3(165, 22, 185),
+      target: new THREE.Vector3(0, 6, 0),
+    },
+    atrium: {
+      position: new THREE.Vector3(48, 18, 62),
+      target: new THREE.Vector3(0, 12, 0),
+    },
+    skybridge: {
+      position: new THREE.Vector3(0, 395, 118),
+      target: new THREE.Vector3(0, 368, 0),
+    },
+    topDeck: {
+      position: new THREE.Vector3(96, 598, 120),
+      target: new THREE.Vector3(0, 582, 0),
+    },
+  };
+
+  return {
+    root,
+    layers,
+    floors,
+    floorMap,
+    presets,
+    updateFloorWindow,
+  };
+}
