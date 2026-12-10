@@ -1133,17 +1133,17 @@ export function buildTJunctionAndNeRoad(tJunction, seRoad, seJunction = null) {
   if (neRoad.nwJunction) {
     const nwJ = neRoad.nwJunction;
     const apron = new THREE.Mesh(
-      new THREE.PlaneGeometry(nwJ.widthM, nwJ.zMax - nwJ.zMin),
+      new THREE.PlaneGeometry(neRoad.carriagewayWidthM, nwJ.zMax - nwJ.zMin),
       new THREE.MeshStandardMaterial({
-        color: '#353a42',
+        color: '#343941',
         roughness: 0.86,
         polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
       }),
     );
     apron.rotation.x = -Math.PI / 2;
-    apron.position.set(cx, 0.08, (nwJ.zMin + nwJ.zMax) * 0.5);
+    apron.position.set(cx, 0.046, (nwJ.zMin + nwJ.zMax) * 0.5);
     apron.receiveShadow = true;
     junctionRoadGroup.add(apron);
   }

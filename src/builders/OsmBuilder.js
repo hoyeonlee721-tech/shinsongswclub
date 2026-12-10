@@ -637,6 +637,12 @@ export class OsmCityLoader {
     return false;
   }
 
+  _isNearCustomJunction(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    // Mouth where neRoad (nwLeg) joins the E-W commercial street north of Complex 1 & 2
+    return p.x >= 170.5 && p.x <= 191.5 && p.z >= -114 && p.z <= -88;
+  }
+
   async loadAroundOrigin(radiusM = 550, { forceRefresh = false } = {}) {
     const cacheKey = `city3d-osm-${this.anchorLat}-${this.anchorLon}-${radiusM}`;
     const cacheTtlMs = 7 * 24 * 60 * 60 * 1000;
@@ -853,7 +859,7 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        if (!isApt && pLocal.x >= -48 && pLocal.x <= 125 && pLocal.z >= -185 && pLocal.z <= -108) {
+        if (!isApt && pLocal.x >= -48 && pLocal.x <= 255 && pLocal.z >= -185 && pLocal.z <= -108) {
           const variant = bldgCount % 3;
           this.osmGroup.add(buildCommercialPlazaFromFootprint(pts, cx, cz, 25, variant));
           bldgCount += 1;
@@ -926,34 +932,69 @@ out skel qt;
           const nx = -fz;
           const nz = fx;
           const rotY = -Math.atan2(dz, dx);
-          const centerOffset = (trimStart + segLen - trimEnd) * 0.5;
-          const cx = p0.x + fx * centerOffset;
-          const cz = p0.z + fz * centerOffset;
+          const tA = trimStart;
+          const tB = segLen - trimEnd;
+
+          const pushSegmentedStrip = (targetList, off, h, w) => {
+            const pA = this.worldToParcelLocal(p0.x + fx * tA + nx * off, p0.z + fz * tA + nz * off);
+            const pB = this.worldToParcelLocal(p0.x + fx * tB + nx * off, p0.z + fz * tB + nz * off);
+            const nearNwJunction =
+              Math.min(pA.z, pB.z) <= -85 &&
+              Math.max(pA.z, pB.z) >= -118 &&
+              Math.min(pA.x, pB.x) <= 200 &&
+              Math.max(pA.x, pB.x) >= 162;
+
+            if (!nearNwJunction) {
+              const centerOffset = (tA + tB) * 0.5;
+              targetList.push({
+                x: p0.x + fx * centerOffset + nx * off,
+                y: spec.curbH * 0.5 + 0.02,
+                z: p0.z + fz * centerOffset + nz * off,
+                rotY,
+                len: trimLen,
+                h,
+                w,
+              });
+              return;
+            }
+
+            const step = 1.5;
+            let runStart = null;
+            for (let t = tA; t <= tB + 0.01; t += step) {
+              const tc = Math.min(t, tB);
+              const wx = p0.x + fx * tc + nx * off;
+              const wz = p0.z + fz * tc + nz * off;
+              const blocked = this._isNearCustomJunction(wx, wz);
+              if (!blocked && runStart === null) {
+                runStart = tc;
+              } else if ((blocked || tc >= tB - 0.01) && runStart !== null) {
+                const runEnd = blocked ? tc : tB;
+                const rLen = runEnd - runStart;
+                if (rLen >= 1.5) {
+                  const midT = (runStart + runEnd) * 0.5;
+                  targetList.push({
+                    x: p0.x + fx * midT + nx * off,
+                    y: spec.curbH * 0.5 + 0.02,
+                    z: p0.z + fz * midT + nz * off,
+                    rotY,
+                    len: rLen,
+                    h,
+                    w,
+                  });
+                }
+                runStart = null;
+              }
+            }
+          };
 
           for (const side of [-1, 1]) {
             const curbOff = side * (halfW + curbW * 0.5);
-            curbSpecs.push({
-              x: cx + nx * curbOff,
-              y: spec.curbH * 0.5 + 0.02,
-              z: cz + nz * curbOff,
-              rotY,
-              len: trimLen,
-              h: spec.curbH,
-              w: curbW,
-            });
+            pushSegmentedStrip(curbSpecs, curbOff, spec.curbH, curbW);
 
             if (spec.sidewalkW > 0) {
               const walkW = Math.max(0.6, spec.sidewalkW - curbW);
               const walkOff = side * (halfW + curbW + walkW * 0.5);
-              sidewalkSpecs.push({
-                x: cx + nx * walkOff,
-                y: spec.curbH * 0.5 + 0.02,
-                z: cz + nz * walkOff,
-                rotY,
-                len: trimLen,
-                h: spec.curbH,
-                w: walkW,
-              });
+              pushSegmentedStrip(sidewalkSpecs, walkOff, spec.curbH, walkW);
             }
           }
 
@@ -965,11 +1006,15 @@ out skel qt;
               const side = lIdx % 2 === 0 ? 1 : -1;
               const dAlong = trimStart + s;
               const off = side * (halfW + 0.55);
-              lightSpecs.push({
-                x: p0.x + fx * dAlong + nx * off,
-                z: p0.z + fz * dAlong + nz * off,
-                rotY: side > 0 ? rotY + Math.PI : rotY,
-              });
+              const lx = p0.x + fx * dAlong + nx * off;
+              const lz = p0.z + fz * dAlong + nz * off;
+              if (!this._isNearCustomJunction(lx, lz)) {
+                lightSpecs.push({
+                  x: lx,
+                  z: lz,
+                  rotY: side > 0 ? rotY + Math.PI : rotY,
+                });
+              }
               lIdx += 1;
             }
 
@@ -980,12 +1025,16 @@ out skel qt;
               const dAlong = trimStart + s;
               const walkW = Math.max(0.6, spec.sidewalkW - curbW);
               const off = side * (halfW + curbW + walkW * 0.55);
-              treeSpecs.push({
-                x: p0.x + fx * dAlong + nx * off,
-                z: p0.z + fz * dAlong + nz * off,
-                scale: 0.78 + ((tIdx * 17) % 10) * 0.032,
-                tone: ((tIdx * 29) % 10) * 0.1,
-              });
+              const tx = p0.x + fx * dAlong + nx * off;
+              const tz = p0.z + fz * dAlong + nz * off;
+              if (!this._isNearCustomJunction(tx, tz)) {
+                treeSpecs.push({
+                  x: tx,
+                  z: tz,
+                  scale: 0.78 + ((tIdx * 17) % 10) * 0.032,
+                  tone: ((tIdx * 29) % 10) * 0.1,
+                });
+              }
               tIdx += 1;
             }
           }
