@@ -536,6 +536,262 @@ function buildCommercialPlazaFromFootprint(pts, cx, cz, heightM = 25, variant = 
   return g;
 }
 
+const eoullimSideTexCache = new Map();
+let eoullimFrontTexCache = null;
+
+function createEoullimSideTexture(dongLabel = '111') {
+  if (eoullimSideTexCache.has(dongLabel)) return eoullimSideTexCache.get(dongLabel);
+
+  const wPx = 512;
+  const hPx = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const ctx = canvas.getContext('2d');
+
+  // Warm off-white concrete base
+  ctx.fillStyle = '#e1ded5';
+  ctx.fillRect(0, 0, wPx, hPx);
+
+  // Left ~28% vertical accent column (3 stacked muted blocks: taupe, dusty rose, mauve)
+  const colW = wPx * 0.28;
+  ctx.fillStyle = '#a8a298';
+  ctx.fillRect(0, hPx * 0.24, colW, hPx * 0.20);
+  ctx.fillStyle = '#cbb4b4';
+  ctx.fillRect(0, hPx * 0.44, colW, hPx * 0.22);
+  ctx.fillStyle = '#ac9898';
+  ctx.fillRect(0, hPx * 0.66, colW, hPx * 0.22);
+  ctx.fillStyle = '#8b857e';
+  ctx.fillRect(0, hPx * 0.88, colW, hPx * 0.12);
+
+  // Subtle horizontal floor joint lines across full width
+  const floors = 18;
+  const floorH = hPx / floors;
+  ctx.fillStyle = 'rgba(95, 92, 85, 0.22)';
+  for (let f = 1; f < floors; f += 1) {
+    ctx.fillRect(0, f * floorH, wPx, 2);
+  }
+
+  // Right-side horizontal dark-grey accent louvers on top 4 floors
+  ctx.fillStyle = '#686b6e';
+  for (let f = 1; f <= 4; f += 1) {
+    ctx.fillRect(wPx * 0.68, f * floorH + 6, wPx * 0.32, 8);
+  }
+
+  // Subtle vertical panel seam
+  ctx.fillStyle = 'rgba(95, 92, 85, 0.18)';
+  ctx.fillRect(colW, 0, 2, hPx);
+
+  // Kumho Eoullim wave-branch emblem near top center
+  const cx = wPx * 0.54;
+  const cy = hPx * 0.16;
+  ctx.strokeStyle = '#6e7276';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 46, cy - 18);
+  ctx.bezierCurveTo(cx - 10, cy + 20, cx + 14, cy - 22, cx + 48, cy + 12);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 32, cy + 20);
+  ctx.bezierCurveTo(cx - 4, cy - 14, cx + 22, cy + 18, cx + 44, cy - 14);
+  ctx.stroke();
+
+  ctx.fillStyle = '#6e7276';
+  for (const [dx, dy, r] of [
+    [-46, -18, 9],
+    [48, 12, 8],
+    [-32, 20, 7],
+    [44, -14, 9],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // "어울림" & building number near top, plus repeated number near bottom
+  ctx.fillStyle = '#696c70';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 34px "Malgun Gothic", sans-serif';
+  ctx.fillText('어울림', cx, hPx * 0.235);
+
+  ctx.fillStyle = '#4e5256';
+  ctx.font = 'bold 54px "Malgun Gothic", sans-serif';
+  ctx.fillText(String(dongLabel), cx, hPx * 0.295);
+
+  ctx.font = 'bold 46px "Malgun Gothic", sans-serif';
+  ctx.fillText(String(dongLabel), cx, hPx * 0.905);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  eoullimSideTexCache.set(dongLabel, tex);
+  return tex;
+}
+
+function createEoullimFrontTexture() {
+  if (eoullimFrontTexCache) return eoullimFrontTexCache;
+
+  const wPx = 1024;
+  const hPx = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const ctx = canvas.getContext('2d');
+
+  // Off-white concrete facade base
+  ctx.fillStyle = '#dfdcd3';
+  ctx.fillRect(0, 0, wPx, hPx);
+
+  const floors = 18;
+  const floorH = hPx / floors;
+  const bays = 8;
+  const bayW = wPx / bays;
+
+  for (let f = 0; f < floors; f += 1) {
+    const y = f * floorH;
+    // Slab band
+    ctx.fillStyle = '#d3cfc6';
+    ctx.fillRect(0, y, wPx, floorH * 0.26);
+
+    for (let b = 0; b < bays; b += 1) {
+      const bx = b * bayW;
+      if (b === 2 || b === 5) {
+        // Dark vertical stairwell / core strip
+        ctx.fillStyle = '#73767a';
+        ctx.fillRect(bx + bayW * 0.22, y + 4, bayW * 0.56, floorH - 8);
+        ctx.fillStyle = '#363d45';
+        ctx.fillRect(bx + bayW * 0.30, y + 10, bayW * 0.40, floorH - 18);
+      } else {
+        // Balcony / living room window bay
+        ctx.fillStyle = '#38424b';
+        ctx.fillRect(bx + 10, y + floorH * 0.26, bayW - 20, floorH * 0.58);
+        ctx.fillStyle = (f + b) % 4 === 0 ? '#5c6e7e' : '#4a5a68';
+        ctx.fillRect(bx + 14, y + floorH * 0.30, bayW - 28, floorH * 0.50);
+        // Glass railing / mullion
+        ctx.fillStyle = 'rgba(220, 224, 228, 0.35)';
+        ctx.fillRect(bx + 12, y + floorH * 0.62, bayW - 24, floorH * 0.22);
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  eoullimFrontTexCache = tex;
+  return tex;
+}
+
+function buildEoullimFromFootprint(pts, cx, cz, heightM = 48, dongLabel = '111') {
+  const g = new THREE.Group();
+  g.name = `OsmEoullim-${dongLabel}`;
+  const wallH = Math.max(24, heightM);
+  const frontTileSpanM = 34;
+
+  const frontPos = [];
+  const frontUvs = [];
+  const frontIdx = [];
+  let frontV = 0;
+
+  const sidePos = [];
+  const sideUvs = [];
+  const sideIdx = [];
+  let sideV = 0;
+
+  let s = 0;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const segLen = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+    if (segLen < 0.2) continue;
+
+    if (segLen <= 17.5) {
+      sidePos.push(p0.x, 0, p0.z, p1.x, 0, p1.z, p1.x, wallH, p1.z, p0.x, wallH, p0.z);
+      sideUvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+      sideIdx.push(sideV, sideV + 1, sideV + 2, sideV, sideV + 2, sideV + 3);
+      sideV += 4;
+    } else {
+      const u0 = s / frontTileSpanM;
+      s += segLen;
+      const u1 = s / frontTileSpanM;
+      frontPos.push(p0.x, 0, p0.z, p1.x, 0, p1.z, p1.x, wallH, p1.z, p0.x, wallH, p0.z);
+      frontUvs.push(u0, 0, u1, 0, u1, 1, u0, 1);
+      frontIdx.push(frontV, frontV + 1, frontV + 2, frontV, frontV + 2, frontV + 3);
+      frontV += 4;
+    }
+  }
+
+  if (frontPos.length > 0) {
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute(frontPos, 3));
+    fg.setAttribute('uv', new THREE.Float32BufferAttribute(frontUvs, 2));
+    fg.setIndex(frontIdx);
+    fg.computeVertexNormals();
+    const fm = new THREE.Mesh(
+      fg,
+      new THREE.MeshStandardMaterial({
+        map: createEoullimFrontTexture(),
+        roughness: 0.78,
+        metalness: 0.08,
+        side: THREE.DoubleSide,
+      }),
+    );
+    fm.castShadow = true;
+    fm.receiveShadow = true;
+    g.add(fm);
+  }
+
+  if (sidePos.length > 0) {
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sidePos, 3));
+    sg.setAttribute('uv', new THREE.Float32BufferAttribute(sideUvs, 2));
+    sg.setIndex(sideIdx);
+    sg.computeVertexNormals();
+    const sm = new THREE.Mesh(
+      sg,
+      new THREE.MeshStandardMaterial({
+        map: createEoullimSideTexture(dongLabel),
+        roughness: 0.82,
+        metalness: 0.04,
+        side: THREE.DoubleSide,
+      }),
+    );
+    sm.castShadow = true;
+    sm.receiveShadow = true;
+    g.add(sm);
+  }
+
+  // Light-concrete rooftop slab & elevator/stair penthouse with antennas
+  const roofShape = new THREE.Shape();
+  pts.forEach((p, idx) => {
+    if (idx === 0) roofShape.moveTo(p.x, -p.z);
+    else roofShape.lineTo(p.x, -p.z);
+  });
+  roofShape.closePath();
+
+  const roofMesh = new THREE.Mesh(
+    new THREE.ShapeGeometry(roofShape),
+    new THREE.MeshStandardMaterial({ color: '#c8c5bc', roughness: 0.88 }),
+  );
+  roofMesh.rotation.x = -Math.PI / 2;
+  roofMesh.position.y = wallH;
+  roofMesh.receiveShadow = true;
+  g.add(roofMesh);
+
+  const ph = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 3.2, 5.5),
+    new THREE.MeshStandardMaterial({ color: '#d5d2c9', roughness: 0.84 }),
+  );
+  ph.position.set(cx, wallH + 1.6, cz);
+  ph.castShadow = true;
+  g.add(ph);
+
+  return g;
+}
+
 function classifyOsmHighway(tags) {
   const hw = tags.highway;
   if (!hw || hw === 'steps') return null;
@@ -872,6 +1128,14 @@ out skel qt;
             : isApt
               ? 42
               : 14;
+
+        if (isApt && pLocal.x >= -30 && pLocal.x <= 178 && pLocal.z >= 260 && pLocal.z <= 470) {
+          const rawLabel = (w.tags['addr:housenumber'] || w.tags.name || '').match(/\d{3}/)?.[0];
+          const dongLabel = rawLabel || String(101 + (bldgCount % 12));
+          this.osmGroup.add(buildEoullimFromFootprint(pts, cx, cz, heightM, dongLabel));
+          bldgCount += 1;
+          continue;
+        }
 
         const geo = new THREE.ExtrudeGeometry(shape, { depth: heightM, bevelEnabled: false });
         const mesh = new THREE.Mesh(geo, isApt ? bldgMatApt : bldgMatOther);
