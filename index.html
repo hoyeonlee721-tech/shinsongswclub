@@ -35,16 +35,26 @@
             </p>
             <span class="service-cta">시뮬레이터 실행</span>
           </button>
-          <div class="service-card coming-soon" aria-disabled="true">
+          <div class="service-card tab-title-card">
             <div class="service-card-top">
-              <span class="service-pill coming-soon-pill">COMING SOON</span>
-              <span class="service-arrow">⏳</span>
+              <span class="service-pill">FUN · LAB</span>
+              <span class="service-arrow">🏷️</span>
             </div>
-            <h2 class="service-card-title">신규 서비스 준비 중</h2>
+            <h2 class="service-card-title">탭 이름 바꾸기 체험</h2>
             <p class="service-card-desc">
-              신송중학교 미래채움 동아리의 다음 프로젝트를 준비하고 있습니다. 곧 새로운 서비스로 찾아뵐게요!
+              원하는 이름을 입력하면 잠시 뒤 브라우저 상단 탭 이름이 바뀌었다가 원래대로 돌아옵니다!
             </p>
-            <span class="service-cta coming-soon-cta">준비 중</span>
+            <form id="tab-title-form" class="tab-title-form">
+              <input
+                id="tab-title-input"
+                type="text"
+                maxlength="30"
+                placeholder="새 탭 이름 입력..."
+                autocomplete="off"
+              />
+              <button type="submit" class="service-cta tab-title-btn">바꾸기</button>
+            </form>
+            <div id="tab-title-status" class="tab-title-status">현재 탭: 신송중학교 미래채움</div>
           </div>
           <a href="./grid-canvas.html" class="service-card">
             <div class="service-card-top">

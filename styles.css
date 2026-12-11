@@ -746,6 +746,55 @@ body {
   color: #ffffff;
 }
 
+.tab-title-card {
+  cursor: default;
+}
+
+.tab-title-card:hover {
+  transform: none;
+}
+
+.tab-title-card:hover .service-arrow {
+  transform: none;
+}
+
+.tab-title-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  width: 100%;
+}
+
+#tab-title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid #d5cab9;
+  background: #ffffff;
+  color: #2a241f;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+#tab-title-input:focus {
+  border-color: #8c5832;
+}
+
+.tab-title-btn {
+  margin-top: 0;
+  border: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tab-title-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: #7c6f62;
+}
+
 .home-footer {
   margin-top: 34px;
   font-size: 12px;
