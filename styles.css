@@ -717,6 +717,35 @@ body {
   border-radius: 8px;
 }
 
+.service-card.coming-soon {
+  border-style: dashed;
+  border-color: #d6ccbe;
+  background: rgba(255, 255, 255, 0.58);
+  cursor: default;
+  opacity: 0.88;
+}
+
+.service-card.coming-soon:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: #d6ccbe;
+}
+
+.service-card.coming-soon:hover .service-arrow {
+  transform: none;
+}
+
+.service-pill.coming-soon-pill {
+  background: #ece7df;
+  border-color: #d4cbc0;
+  color: #7c6f62;
+}
+
+.service-cta.coming-soon-cta {
+  background: #b8aea0;
+  color: #ffffff;
+}
+
 .home-footer {
   margin-top: 34px;
   font-size: 12px;
