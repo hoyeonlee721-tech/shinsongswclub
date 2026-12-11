@@ -462,8 +462,8 @@ function buildEoullimLandscaping() {
   const eGroup = new THREE.Group();
   eGroup.name = 'KumhoEoullimLandscaping';
 
-  // Parcel bounds inside the 4 surrounding roads (swLeg, seExtLeg, west 15M, south 15M)
-  const xMin = -50;
+  // Parcel bounds inside the 4 surrounding roads (stopped at pLocal.x = -9.7 on the east/right side)
+  const xMin = -9.7;
   const xMax = 169;
   const zMin = 263;
   const zMax = 472;
@@ -495,9 +495,9 @@ function buildEoullimLandscaping() {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  const ewProm = new THREE.Mesh(new THREE.PlaneGeometry(208, 7.5), brickMat);
+  const ewProm = new THREE.Mesh(new THREE.PlaneGeometry(170, 7.5), brickMat);
   ewProm.rotation.x = -Math.PI / 2;
-  ewProm.position.set(60, 0.042, 372);
+  ewProm.position.set(79, 0.042, 372);
   ewProm.receiveShadow = true;
   eGroup.add(ewProm);
 
@@ -522,9 +522,9 @@ function buildEoullimLandscaping() {
     m.receiveShadow = true;
     eGroup.add(m);
   };
-  addParkingPad(60, 324, 198, 12);
+  addParkingPad(76.5, 324, 165, 12);
   addParkingPad(134, 408, 42, 30);
-  addParkingPad(-2, 408, 38, 30);
+  addParkingPad(12, 408, 28, 30);
 
   // 4. Playground plaza (어린이놀이터)
   const playPlaza = new THREE.Mesh(
@@ -604,7 +604,7 @@ function buildEoullimLandscaping() {
     treeSpecs.push({ x: xMin + 3.5, z, pink: false, scale: 0.85 });
     treeSpecs.push({ x: xMax - 3.5, z, pink: false, scale: 0.85 });
   }
-  for (let x = -38; x <= 156; x += 11) {
+  for (let x = -4; x <= 156; x += 11) {
     treeSpecs.push({ x, z: 365.5, pink: true, scale: 0.82 });
     treeSpecs.push({ x, z: 378.5, pink: true, scale: 0.82 });
   }

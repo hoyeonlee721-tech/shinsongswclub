@@ -1114,6 +1114,19 @@ out skel qt;
       if (pts.length < 2) continue;
 
       if (w.tags.building && pts.length >= 3) {
+        // Shift Eoullim 102동 (370234199) and 110동 (370234200) off the N-S walkway into open lawn
+        if (w.id === 370234199 || w.id === 370234200) {
+          const dxL = 21;
+          const c = Math.cos(this.parcelRotRad);
+          const s = Math.sin(this.parcelRotRad);
+          const dwx = dxL * c;
+          const dwz = -dxL * s;
+          for (const pt of pts) {
+            pt.x += dwx;
+            pt.z += dwz;
+          }
+        }
+
         // Compute centroid to skip custom-modeled parcels
         let cx = 0;
         let cz = 0;
@@ -1225,7 +1238,6 @@ out skel qt;
         const spec = classifyOsmHighway(w.tags);
         if (!spec) continue;
 
-        const halfW = spec.widthM * 0.5;
         let wayAdded = false;
 
         for (let i = 0; i < pts.length - 1; i += 1) {
@@ -1244,16 +1256,44 @@ out skel qt;
             }
           }
 
+          // Convert Kumho Eoullim internal virtual service road into a gray stone-paved path (no yellow lines/curbs)
+          const midLocal = this.worldToParcelLocal(midX, midZ);
+          const isEoullimInternal =
+            midLocal.x >= -2 &&
+            midLocal.x <= 162 &&
+            midLocal.z >= 270 &&
+            midLocal.z <= 465;
+          const segSpec = isEoullimInternal
+            ? {
+                kind: 'foot',
+                widthM: 5.4,
+                y: 0.048,
+                tileSpanM: 6,
+                drivable: false,
+                curbH: 0,
+                sidewalkW: 0,
+              }
+            : spec;
+          const halfW = segSpec.widthM * 0.5;
+
           const dx = p1.x - p0.x;
           const dz = p1.z - p0.z;
           const segLen = Math.hypot(dx, dz);
           if (segLen < 0.8) continue;
 
           const segChunk = getChunk(midX, midZ);
-          pushRoadQuad(segChunk.buckets[spec.kind], p0, p1, halfW, spec.y, spec.tileSpanM);
+          pushRoadQuad(segChunk.buckets[segSpec.kind], p0, p1, halfW, segSpec.y, segSpec.tileSpanM);
           wayAdded = true;
 
-          if (!spec.drivable) continue;
+          if (!segSpec.drivable) continue;
+
+          // Remove sidewalks & curbs along the pLocal.x ≈ -9.7 road bordering Eoullim
+          const isEoullimEdgeRoad =
+            midLocal.x >= -17 &&
+            midLocal.x <= -2 &&
+            midLocal.z >= 258 &&
+            midLocal.z <= 478;
+          if (isEoullimEdgeRoad) continue;
 
           // Circular cap at each vertex to seal sharp bends & multi-way junctions
           for (const [nid, pt] of [[nids[i], p0], [nids[i + 1], p1]]) {
