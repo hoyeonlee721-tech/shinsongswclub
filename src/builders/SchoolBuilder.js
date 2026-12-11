@@ -723,17 +723,17 @@ export function buildElementarySchool(school) {
   const brickMat3F = new THREE.MeshStandardMaterial({
     map: createBrickSchoolFacadeTexture(3, 6),
     roughness: 0.78,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
   const brickMat4F = new THREE.MeshStandardMaterial({
     map: createBrickSchoolFacadeTexture(4, 6),
     roughness: 0.78,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
   const brickMat5F = new THREE.MeshStandardMaterial({
     map: createBrickSchoolFacadeTexture(5, 6),
     roughness: 0.78,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#cfd4da', roughness: 0.88 });
   const parapetMat = new THREE.MeshStandardMaterial({ color: '#e3ddd2', roughness: 0.85 });
@@ -759,10 +759,10 @@ export function buildElementarySchool(school) {
   cluster.add(front3FCrescent.group);
   cluster.add(buildKindergartenMuralArc(0, 0, 29.14, -146, -38, 40));
 
-  // 3b. Inner 5F Boomerang/Crescent Main Wing converging cleanly to the NE tip
+  // 3b. Inner 5F Boomerang/Crescent Main Wing converging cleanly to the NE tip & West spine
   const main5FCrescent = buildCrescentWing({
-    outerPts: sampleSplineXZ([[-15.5, -13.5], [-4, -20.5], [10, -21.0], [22.85, -17.85]], frontSteps),
-    innerPts: sampleSplineXZ([[-14.0, -4.5], [0, -8.5], [13, -12.5], [22.85, -17.85]], frontSteps),
+    outerPts: sampleSplineXZ([[-20.5, -16.8], [-11.5, -20.0], [2, -21.0], [22.85, -17.85]], frontSteps),
+    innerPts: sampleSplineXZ([[-18.5, -6.5], [-6.5, -8.5], [10, -12.5], [22.85, -17.85]], frontSteps),
     heightM: 17.4,
     wallMat: brickMat5F,
     roofMat,
@@ -820,14 +820,14 @@ export function buildElementarySchool(school) {
   });
   cluster.add(bot4F.group);
 
-  // 3e. Curved Connector Spine bridging frontWing, mid4F, and bot4F along east side of gym + compact elevator core
+  // 3e. Curved Connector Spine bridging frontWing, main5F, mid4F, and bot4F seamlessly
   const spine = buildCircularArcWing({
     cx: -37,
     cz: 0,
     innerR: 22.5,
     outerR: 29.5,
-    startDeg: -36,
-    endDeg: 42,
+    startDeg: -40,
+    endDeg: 45,
     heightM: 16.2,
     wallMat: brickMat4F,
     roofMat,
