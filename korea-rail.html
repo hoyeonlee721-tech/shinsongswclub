@@ -23,7 +23,7 @@
     <div class="hud-card brand-card">
       <a href="./index.html" class="home-link">← 홈</a>
       <div>
-        <span class="badge">STEP 1 · REAL KOREA DEM</span>
+        <span class="badge">STEP 2 · ROUTE PLANNER &amp; AUTO-ALIGN</span>
         <h1>한국 고속철도 계획 시뮬레이터</h1>
       </div>
     </div>
@@ -43,20 +43,98 @@
         <strong id="sentiment-value">--%</strong>
       </div>
       <div class="stat-pill">
-        <span>지형 고도 배율</span>
+        <span>지형 고도</span>
         <input id="exag-slider" type="range" min="1" max="8" step="0.5" value="5" />
         <strong id="exag-value">5.0x</strong>
       </div>
     </div>
   </header>
 
+  <!-- 좌측 건설 · 계획 패널 -->
+  <aside id="builder-panel" class="hud-card builder-panel">
+    <div class="panel-header">
+      <h2>건설 · 노선 계획</h2>
+      <p id="tool-guide">지도에서 역/시설을 배치한 뒤 노선을 이어 보세요.</p>
+    </div>
+
+    <div class="tool-grid">
+      <button type="button" class="tool-btn active" data-tool="view">🧭 둘러보기</button>
+      <button type="button" class="tool-btn" data-tool="passenger">🚉 여객역 (1,500억)</button>
+      <button type="button" class="tool-btn" data-tool="junction">🔀 분기점(미취급)</button>
+      <button type="button" class="tool-btn" data-tool="depot">🛠️ 차량사업소</button>
+      <button type="button" class="tool-btn full-span" data-tool="route">🛤️ 노선 잇기 (배치한 역·시설 클릭)</button>
+    </div>
+
+    <div id="depot-role-box" class="sub-box hidden">
+      <label for="depot-role-select">차량사업소 역할</label>
+      <select id="depot-role-select">
+        <option value="comprehensive">정비 종합 (중정비+경정비 · 4,500억)</option>
+        <option value="stabling_light">주박+경정비 (2,200억)</option>
+        <option value="stabling_only">주박 전용 (1,000억)</option>
+      </select>
+    </div>
+
+    <div class="sub-box">
+      <label>자동 선로 배치 모드 (선형 + 스펙 자동 결정)</label>
+      <div class="auto-mode-grid">
+        <button type="button" class="auto-btn" data-automode="cost">💸 원가절감</button>
+        <button type="button" class="auto-btn active" data-automode="balanced">⚖️ 균형</button>
+        <button type="button" class="auto-btn" data-automode="premium">💎 고급</button>
+        <button type="button" class="auto-btn" data-automode="manual">🎛️ 수동</button>
+      </div>
+      <div id="manual-spec-row" class="spec-row hidden">
+        <span>기본 선로 스펙</span>
+        <div class="spec-pills">
+          <button type="button" class="spec-btn" data-spec="100">100</button>
+          <button type="button" class="spec-btn" data-spec="200">200</button>
+          <button type="button" class="spec-btn active" data-spec="300">300</button>
+          <button type="button" class="spec-btn" data-spec="400">400</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="route-draft-box" class="draft-box">
+      <div class="draft-head">
+        <strong>계획 중인 노선</strong>
+        <button id="clear-draft-btn" type="button" class="mini-btn">초기화</button>
+      </div>
+      <div id="draft-stops-text" class="draft-stops">역/시설을 2개 이상 클릭해 주세요.</div>
+
+      <div id="draft-metrics" class="draft-metrics hidden">
+        <div class="metric-chips">
+          <span class="m-ground" id="m-ground">지상 0km</span>
+          <span class="m-bridge" id="m-bridge">교량 0km</span>
+          <span class="m-tunnel" id="m-tunnel">터널 0km</span>
+        </div>
+        <div class="metric-summary">
+          <span id="m-speed">표정속도 --km/h</span>
+          <strong id="m-cost">예상 ₩0.00조</strong>
+        </div>
+        <div id="local-warning" class="warn-banner hidden"></div>
+        <div class="segment-title">구간별 선로 스펙 조절 (km/h)</div>
+        <ul id="segment-list" class="segment-list"></ul>
+
+        <div class="action-row">
+          <button id="announce-btn" type="button" class="announce-btn">📢 계획 발표</button>
+          <button id="build-btn" type="button" class="build-btn">🏗️ 착공하기</button>
+        </div>
+      </div>
+
+      <div id="proposal-feedback" class="proposal-box hidden">
+        <div class="proposal-head">
+          <strong>📢 시민 여론 &amp; 민심 예측</strong>
+          <span id="proposal-delta"></span>
+        </div>
+        <ul id="proposal-reactions" class="proposal-list"></ul>
+      </div>
+    </div>
+  </aside>
+
   <!-- 우측 사이드 패널: 역 신설 요청도 & 지역 이동 -->
   <aside id="side-panel" class="hud-card side-panel">
     <div class="panel-header">
-      <div>
-        <h2>역 신설 요청도 · 민심</h2>
-        <p id="mode-scope-note">일반 모드: 남한 지역 개방 (북한은 무한 모드에서 개방)</p>
-      </div>
+      <h2>역 신설 요청도 · 민심</h2>
+      <p id="mode-scope-note">일반 모드: 남한 지역 개방 (북한은 무한 모드에서 개방)</p>
     </div>
 
     <div class="region-presets">
@@ -73,11 +151,6 @@
       <span class="legend-note">클릭 시 이동</span>
     </div>
     <ul id="petition-list" class="petition-list"></ul>
-
-    <div class="roadmap-box">
-      <strong>1단계 완료: 실제 한반도 고도 지형 · 연속 줌</strong>
-      <span>다음 단계에서 선로 스펙(100~400), 자동 선형 배치, 터널/교량, 차량사업소, 계획 발표 모드가 이어집니다.</span>
-    </div>
   </aside>
 
   <!-- 하단 실시간 좌표·고도 바 -->
@@ -90,9 +163,12 @@
       <span id="hover-zone">대한민국</span>
     </div>
     <div class="controls-pill">
-      좌클릭 드래그: 회전 · 우클릭 드래그: 이동 · 휠: 연속 확대/축소
+      좌클릭 드래그: 회전 · 우클릭 드래그: 이동 · 휠: 연속 줌 · WASD / Q·E: 자유 이동
     </div>
   </footer>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- 로딩 오버레이 -->
   <div id="loading-overlay">
