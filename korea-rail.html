@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>한국 고속철도 계획 시뮬레이터 — 신송중학교 미래채움</title>
+  <link rel="stylesheet" href="./korea-rail.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="rail-canvas-container"></div>
+  <div id="city-labels-layer" aria-hidden="true"></div>
+
+  <!-- 상단 HUD -->
+  <header class="top-hud">
+    <div class="hud-card brand-card">
+      <a href="./index.html" class="home-link">← 홈</a>
+      <div>
+        <span class="badge">STEP 1 · REAL KOREA DEM</span>
+        <h1>한국 고속철도 계획 시뮬레이터</h1>
+      </div>
+    </div>
+
+    <div class="hud-card mode-card">
+      <button id="mode-standard-btn" type="button" class="mode-btn active">💼 일반 경영 (대한민국)</button>
+      <button id="mode-infinite-btn" type="button" class="mode-btn">♾️ 무한 모드 (한반도 전체)</button>
+    </div>
+
+    <div class="hud-card status-card">
+      <div class="stat-pill">
+        <span>재정</span>
+        <strong id="budget-value">₩50.0조</strong>
+      </div>
+      <div class="stat-pill">
+        <span>전국 민심</span>
+        <strong id="sentiment-value">--%</strong>
+      </div>
+      <div class="stat-pill">
+        <span>지형 고도 배율</span>
+        <input id="exag-slider" type="range" min="1" max="8" step="0.5" value="5" />
+        <strong id="exag-value">5.0x</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- 우측 사이드 패널: 역 신설 요청도 & 지역 이동 -->
+  <aside id="side-panel" class="hud-card side-panel">
+    <div class="panel-header">
+      <div>
+        <h2>역 신설 요청도 · 민심</h2>
+        <p id="mode-scope-note">일반 모드: 남한 지역 개방 (북한은 무한 모드에서 개방)</p>
+      </div>
+    </div>
+
+    <div class="region-presets">
+      <button type="button" class="preset-btn active" data-region="peninsula">한반도 전체</button>
+      <button type="button" class="preset-btn" data-region="capital">수도권</button>
+      <button type="button" class="preset-btn" data-region="gangwon">강원·태백</button>
+      <button type="button" class="preset-btn" data-region="yeongnam">영남·부산</button>
+      <button type="button" class="preset-btn" data-region="honam">호남·제주</button>
+      <button type="button" class="preset-btn" data-region="north">평양·개마고원</button>
+    </div>
+
+    <div class="petition-header">
+      <span>도시별 역 신설 요청 순위</span>
+      <span class="legend-note">클릭 시 이동</span>
+    </div>
+    <ul id="petition-list" class="petition-list"></ul>
+
+    <div class="roadmap-box">
+      <strong>1단계 완료: 실제 한반도 고도 지형 · 연속 줌</strong>
+      <span>다음 단계에서 선로 스펙(100~400), 자동 선형 배치, 터널/교량, 차량사업소, 계획 발표 모드가 이어집니다.</span>
+    </div>
+  </aside>
+
+  <!-- 하단 실시간 좌표·고도 바 -->
+  <footer class="bottom-hud">
+    <div class="hud-card telemetry-bar">
+      <span id="hover-coords">위도 37.50°N · 경도 127.60°E</span>
+      <span class="sep">|</span>
+      <strong id="hover-elev">고도 -- m</strong>
+      <span class="sep">|</span>
+      <span id="hover-zone">대한민국</span>
+    </div>
+    <div class="controls-pill">
+      좌클릭 드래그: 회전 · 우클릭 드래그: 이동 · 휠: 연속 확대/축소
+    </div>
+  </footer>
+
+  <!-- 로딩 오버레이 -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <p id="loading-text">실제 한반도 지형 고도 데이터(DEM)를 불러오는 중... (0/18)</p>
+  </div>
+
+  <script type="module" src="./src/korea-rail/main.js"></script>
+</body>
+</html>
