@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { KOREA_CITIES, computePublicSentiment } from './KoreaCities.js';
+import {
+  KOREA_CITIES,
+  computePublicSentiment,
+  formatPopMan,
+  getRegionalPopulationSummary,
+} from './KoreaCities.js';
 import { isNorthKorea, latLonToWorld, worldToLatLon } from './KoreaProjection.js';
 import { buildKoreaTerrain } from './KoreaTerrainBuilder.js';
 
@@ -52,6 +57,7 @@ fillLight.position.set(320, 180, -240);
 scene.add(fillLight);
 
 let infiniteMode = false;
+let showPopOverlay = true;
 let terrainApi = null;
 let flyAnim = null;
 
@@ -164,10 +170,11 @@ function updateCityPinsAndLabels() {
     const elev = Math.max(0, terrainApi.getElevationMeters(city.lat, city.lon));
     const groundY = elev * yScale;
     pin.position.set(city.x, groundY, city.z);
-    pin.scale.setScalar(pinScale);
+    const popScale = 0.72 + Math.sqrt(city.pop) * 0.24;
+    pin.scale.setScalar(pinScale * popScale);
 
     // Project label above pin head
-    proj.set(city.x, groundY + 5.2 * pinScale, city.z).project(camera);
+    proj.set(city.x, groundY + 5.2 * pinScale * popScale, city.z).project(camera);
     if (proj.z > 1 || proj.z < -1) {
       labelEl.style.display = 'none';
       continue;
@@ -208,6 +215,17 @@ function refreshHud() {
       : '일반 모드: 대한민국(남한) 개방 (북한은 무한 모드에서 개방)';
   }
 
+  const popSummaryEl = document.getElementById('region-pop-summary');
+  if (popSummaryEl) {
+    popSummaryEl.innerHTML = '';
+    for (const item of getRegionalPopulationSummary(KOREA_CITIES, infiniteMode)) {
+      const chip = document.createElement('span');
+      chip.className = 'pop-chip';
+      chip.textContent = `${item.area} ${formatPopMan(item.popM)}`;
+      popSummaryEl.appendChild(chip);
+    }
+  }
+
   if (petitionList) {
     petitionList.innerHTML = '';
     const visibleCities = KOREA_CITIES.filter(
@@ -227,7 +245,7 @@ function refreshHud() {
 
       const popEl = document.createElement('span');
       popEl.className = 'petition-pop';
-      popEl.textContent = `인구 ${city.pop.toFixed(1)}M`;
+      popEl.textContent = `${city.area} · ${formatPopMan(city.pop)}`;
 
       left.append(nameEl, popEl);
 
@@ -250,17 +268,24 @@ function refreshHud() {
 // Mode switching
 const modeStdBtn = document.getElementById('mode-standard-btn');
 const modeInfBtn = document.getElementById('mode-infinite-btn');
+const popOverlayBtn = document.getElementById('pop-overlay-btn');
 
 const setMode = (isInfinite) => {
   infiniteMode = isInfinite;
   modeStdBtn?.classList.toggle('active', !isInfinite);
   modeInfBtn?.classList.toggle('active', isInfinite);
-  terrainApi?.applyTerrainVisuals(terrainApi.getExaggeration(), infiniteMode);
+  terrainApi?.applyTerrainVisuals(terrainApi.getExaggeration(), infiniteMode, showPopOverlay);
   refreshHud();
 };
 
 modeStdBtn?.addEventListener('click', () => setMode(false));
 modeInfBtn?.addEventListener('click', () => setMode(true));
+
+popOverlayBtn?.addEventListener('click', () => {
+  showPopOverlay = !showPopOverlay;
+  popOverlayBtn.classList.toggle('active', showPopOverlay);
+  terrainApi?.applyTerrainVisuals(terrainApi.getExaggeration(), infiniteMode, showPopOverlay);
+});
 
 // Exaggeration slider
 const exagSlider = document.getElementById('exag-slider');
@@ -268,7 +293,7 @@ const exagValue = document.getElementById('exag-value');
 exagSlider?.addEventListener('input', () => {
   const val = parseFloat(exagSlider.value);
   if (exagValue) exagValue.textContent = `${val.toFixed(1)}x`;
-  terrainApi?.applyTerrainVisuals(val, infiniteMode);
+  terrainApi?.applyTerrainVisuals(val, infiniteMode, showPopOverlay);
 });
 
 // Region preset buttons

@@ -264,6 +264,22 @@ body {
   color: var(--accent);
 }
 
+.region-pop-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pop-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(249, 115, 22, 0.16);
+  border: 1px solid rgba(249, 115, 22, 0.3);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
 .petition-list {
   list-style: none;
   margin: 0;

@@ -6,6 +6,7 @@ import {
   latLonToWorld,
   worldToLatLon,
 } from './KoreaProjection.js';
+import { KOREA_CITIES } from './KoreaCities.js';
 
 const TILE_Z = 7;
 const TILE_X_MIN = 108;
@@ -175,6 +176,7 @@ export async function buildKoreaTerrain(scene, onProgress = null) {
   const vertCount = posAttr.count;
   const rawElevs = new Float32Array(vertCount);
   const northFlags = new Uint8Array(vertCount);
+  const popDensity = new Float32Array(vertCount);
   const colors = new Float32Array(vertCount * 3);
 
   for (let i = 0; i < vertCount; i += 1) {
@@ -187,6 +189,22 @@ export async function buildKoreaTerrain(scene, onProgress = null) {
     const elev = getElevationMeters(lat, lon);
     rawElevs[i] = elev;
     northFlags[i] = isNorthKorea(lat, lon) ? 1 : 0;
+
+    if (elev > 0) {
+      let score = 0;
+      for (let cIdx = 0; cIdx < KOREA_CITIES.length; cIdx += 1) {
+        const city = KOREA_CITIES[cIdx];
+        const dx = wx - city.x;
+        const dz = wz - city.z;
+        const dist2 = dx * dx + dz * dz;
+        if (dist2 > 3600) continue; // > 60km
+        const sigma2 = 340 + city.pop * 65;
+        score += Math.sqrt(city.pop) * Math.exp(-dist2 / sigma2);
+      }
+      // Steep high mountains carry far lower population density
+      const altPenalty = elev > 420 ? Math.max(0.1, 1 - (elev - 420) / 800) : 1.0;
+      popDensity[i] = Math.min(1, (score * altPenalty) / 2.2);
+    }
   }
 
   const terrainGroup = new THREE.Group();
@@ -236,10 +254,18 @@ export async function buildKoreaTerrain(scene, onProgress = null) {
 
   let currentExag = 5.0;
   let currentInfinite = false;
+  let currentPopOverlay = true;
+  const popLowCol = new THREE.Color(0xf97316);
+  const popHighCol = new THREE.Color(0xfef08a);
 
-  function applyTerrainVisuals(exaggeration = currentExag, infiniteMode = currentInfinite) {
+  function applyTerrainVisuals(
+    exaggeration = currentExag,
+    infiniteMode = currentInfinite,
+    showPopOverlay = currentPopOverlay,
+  ) {
     currentExag = exaggeration;
     currentInfinite = infiniteMode;
+    currentPopOverlay = showPopOverlay;
 
     // 1 world unit = 1 km => true 1x scale is elev / 1000
     const yScale = exaggeration / 1000;
@@ -249,6 +275,13 @@ export async function buildKoreaTerrain(scene, onProgress = null) {
       posAttr.setY(i, displayElev * yScale);
 
       const c = elevationToColor(elev, northFlags[i] === 1, infiniteMode);
+      if (showPopOverlay && elev > 0 && (infiniteMode || northFlags[i] === 0)) {
+        const d = popDensity[i];
+        if (d > 0.03) {
+          const heat = d > 0.55 ? popHighCol : popLowCol;
+          c.lerp(heat, Math.min(0.85, d * 0.85));
+        }
+      }
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
