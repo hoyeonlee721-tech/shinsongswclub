@@ -755,6 +755,17 @@ body {
   line-height: 1.4;
 }
 
+.edit-head-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.delete-btn {
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.16);
+}
+
 /* Bottom HUD */
 .bottom-hud {
   position: fixed;

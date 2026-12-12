@@ -77,13 +77,16 @@
     <div id="station-edit-box" class="sub-box station-edit-box hidden">
       <div class="draft-head">
         <strong>역/시설 편집 · 이동</strong>
-        <button id="station-edit-done-btn" type="button" class="mini-btn">완료</button>
+        <div class="edit-head-actions">
+          <button id="station-delete-btn" type="button" class="mini-btn delete-btn">🗑️ 삭제</button>
+          <button id="station-edit-done-btn" type="button" class="mini-btn">완료</button>
+        </div>
       </div>
       <form id="station-rename-form" class="rename-row">
         <input id="station-rename-input" type="text" maxlength="24" placeholder="역 이름 입력..." />
         <button type="submit" class="mini-btn save-btn">이름 저장</button>
       </form>
-      <div class="edit-hint">📍 지도에서 원하는 위치를 클릭하면 이 역이 바로 이동합니다. (ESC: 종료)</div>
+      <div class="edit-hint">📍 지도에서 원하는 위치를 클릭하면 이동합니다. (Ctrl+Z: 실행취소 · ESC: 종료)</div>
     </div>
 
     <div class="sub-box">

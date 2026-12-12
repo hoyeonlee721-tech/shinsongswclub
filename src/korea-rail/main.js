@@ -94,6 +94,83 @@ let draftAnalysis = null;
 let selectedSegIdx = -1;
 let editingStationId = null;
 let nextIdSeq = 1;
+const undoStack = [];
+
+function pushUndoSnapshot() {
+  undoStack.push({
+    budgetJo,
+    stations: stations.map((s) => ({ ...s })),
+    builtLines: builtLines.map((l) => ({
+      id: l.id,
+      stopIds: [...l.stopIds],
+      segSpecs: l.analysis?.segments?.map((s) => s.specSpeed) || null,
+    })),
+    draftStopIds: [...draftStopIds],
+    segmentSpecOverrides: { ...segmentSpecOverrides },
+    selectedSegIdx,
+    muniStates: municipalities.map((m) => ({
+      id: m.id,
+      hasStation: m.hasStation,
+      sentiment: m.sentiment,
+      petition: m.petition,
+    })),
+  });
+  if (undoStack.length > 30) {
+    undoStack.shift();
+  }
+}
+
+function performUndo() {
+  if (undoStack.length === 0 || !terrainApi) {
+    showToast('실행취소할 작업이 없습니다.', 'warn');
+    return;
+  }
+  const snap = undoStack.pop();
+  budgetJo = snap.budgetJo;
+  stations = snap.stations;
+  draftStopIds = snap.draftStopIds;
+  segmentSpecOverrides = snap.segmentSpecOverrides;
+  selectedSegIdx = snap.selectedSegIdx;
+
+  const muniMap = new Map(municipalities.map((m) => [m.id, m]));
+  for (const ms of snap.muniStates) {
+    const m = muniMap.get(ms.id);
+    if (m) {
+      m.hasStation = ms.hasStation;
+      m.sentiment = ms.sentiment;
+      m.petition = ms.petition;
+    }
+  }
+
+  const stMap = new Map(stations.map((s) => [s.id, s]));
+  builtLines = snap.builtLines.map((bl) => {
+    const stops = bl.stopIds.map((id) => stMap.get(id)).filter(Boolean);
+    return {
+      id: bl.id,
+      stopIds: bl.stopIds,
+      analysis:
+        stops.length >= 2
+          ? buildPlannedLineAnalysis({
+              stops,
+              autoMode: 'manual',
+              segmentSpecs: bl.segSpecs,
+              terrainApi,
+              infiniteMode,
+            })
+          : null,
+    };
+  });
+
+  if (editingStationId && !stMap.has(editingStationId)) {
+    closeStationEdit();
+  }
+
+  railRenderer.renderBuiltLines(builtLines, terrainApi);
+  recomputeDraftRoute();
+  rebuildBoundariesAndOverlay();
+  refreshHud();
+  showToast('실행취소되었습니다. (Ctrl+Z)');
+}
 
 const overlayCanvasObj = createMunicipalityOverlayCanvas();
 const railRenderer = new RailSceneRenderer(scene);
@@ -102,6 +179,11 @@ const railRenderer = new RailSceneRenderer(scene);
 const keysDown = new Set();
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+    e.preventDefault();
+    performUndo();
+    return;
+  }
   if (e.code === 'Escape' && editingStationId) {
     closeStationEdit();
     return;
@@ -258,12 +340,14 @@ function placeFacilityAt(pt, toolType, forcedName = null) {
     return false;
   }
 
+  pushUndoSnapshot();
   if (!infiniteMode) budgetJo = Math.max(0, budgetJo - cost);
 
   const st = {
     id: `st-${nextIdSeq++}`,
     type: toolType,
     depotRole,
+    cost,
     name: labelName,
     x: pt.x,
     z: pt.z,
@@ -409,6 +493,7 @@ function recomputeDraftRoute() {
         sel.appendChild(opt);
       }
       sel.addEventListener('change', () => {
+        pushUndoSnapshot();
         segmentSpecOverrides[seg.index] = parseInt(sel.value, 10);
         selectedSegIdx = seg.index;
         recomputeDraftRoute();
@@ -468,6 +553,58 @@ document.getElementById('station-edit-done-btn')?.addEventListener('click', () =
   closeStationEdit();
 });
 
+document.getElementById('station-delete-btn')?.addEventListener('click', () => {
+  if (!editingStationId || !terrainApi) return;
+  const st = stations.find((s) => s.id === editingStationId);
+  if (!st) return;
+
+  pushUndoSnapshot();
+
+  // Refund facility cost if not in infinite mode
+  if (!infiniteMode) {
+    const refund =
+      st.cost ??
+      (st.type === 'depot'
+        ? DEPOT_ROLES[st.depotRole || 'comprehensive'].cost
+        : FACILITY_COSTS[st.type] ?? 0.15);
+    budgetJo += refund;
+  }
+
+  stations = stations.filter((s) => s.id !== st.id);
+  draftStopIds = draftStopIds.filter((id) => id !== st.id);
+  segmentSpecOverrides = {};
+
+  const stMap = new Map(stations.map((s) => [s.id, s]));
+  const nextBuilt = [];
+  for (const line of builtLines) {
+    if (!line.stopIds.includes(st.id)) {
+      nextBuilt.push(line);
+      continue;
+    }
+    const remainingIds = line.stopIds.filter((id) => id !== st.id);
+    if (remainingIds.length >= 2) {
+      const stops = remainingIds.map((id) => stMap.get(id)).filter(Boolean);
+      nextBuilt.push({
+        id: line.id,
+        stopIds: remainingIds,
+        analysis: buildPlannedLineAnalysis({
+          stops,
+          autoMode: 'manual',
+          terrainApi,
+          infiniteMode,
+        }),
+      });
+    }
+  }
+  builtLines = nextBuilt;
+
+  closeStationEdit();
+  railRenderer.renderBuiltLines(builtLines, terrainApi);
+  recomputeDraftRoute();
+  refreshHud();
+  showToast(`"${st.name}" 삭제되었습니다.`);
+});
+
 document.getElementById('station-rename-form')?.addEventListener('submit', (e) => {
   e.preventDefault();
   if (!editingStationId) return;
@@ -475,6 +612,7 @@ document.getElementById('station-rename-form')?.addEventListener('submit', (e) =
   const input = document.getElementById('station-rename-input');
   const nextName = input?.value.trim();
   if (!st || !nextName) return;
+  pushUndoSnapshot();
   st.name = nextName;
   refreshLinesUsingStation(st.id);
   railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
@@ -482,6 +620,7 @@ document.getElementById('station-rename-form')?.addEventListener('submit', (e) =
 });
 
 document.getElementById('clear-draft-btn')?.addEventListener('click', () => {
+  if (draftStopIds.length > 0) pushUndoSnapshot();
   draftStopIds = [];
   segmentSpecOverrides = {};
   selectedSegIdx = -1;
@@ -533,6 +672,7 @@ document.getElementById('build-btn')?.addEventListener('click', () => {
     return;
   }
 
+  pushUndoSnapshot();
   if (!infiniteMode) {
     budgetJo = Math.max(0, budgetJo - cost);
   }
@@ -676,6 +816,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
         showToast('일반 모드에서는 남한 지역으로만 이동할 수 있습니다.', 'warn');
         return;
       }
+      pushUndoSnapshot();
       st.x = pt.x;
       st.z = pt.z;
       railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
@@ -708,6 +849,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
       return;
     }
     if (draftStopIds[draftStopIds.length - 1] === nearest.id) return;
+    pushUndoSnapshot();
     draftStopIds.push(nearest.id);
     recomputeDraftRoute();
     return;
