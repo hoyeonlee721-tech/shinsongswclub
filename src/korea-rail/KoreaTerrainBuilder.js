@@ -254,7 +254,7 @@ export async function buildKoreaTerrain(scene, onProgress = null) {
 
   let currentExag = 5.0;
   let currentInfinite = false;
-  let currentPopOverlay = true;
+  let currentPopOverlay = false;
   const popLowCol = new THREE.Color(0xf97316);
   const popHighCol = new THREE.Color(0xfef08a);
 
