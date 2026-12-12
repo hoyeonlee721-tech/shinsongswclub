@@ -86,7 +86,11 @@ function elevationToColor(elevM, isNorth, infiniteMode) {
   return c;
 }
 
-export async function buildKoreaTerrain(scene, onProgress = null) {
+export async function buildKoreaTerrain(
+  scene,
+  onProgress = null,
+  overlayTexture = null,
+) {
   const cols = TILE_X_MAX - TILE_X_MIN + 1;
   const rows = TILE_Y_MAX - TILE_Y_MIN + 1;
   const gridW = cols * TILE_SIZE;
@@ -228,6 +232,7 @@ export async function buildKoreaTerrain(scene, onProgress = null) {
 
   const terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
+    map: overlayTexture || null,
     roughness: 0.86,
     metalness: 0.05,
   });
@@ -305,6 +310,7 @@ export async function buildKoreaTerrain(scene, onProgress = null) {
   return {
     terrainGroup,
     terrainMesh,
+    bounds: { sw, ne, widthKm, depthKm },
     getElevationMeters,
     getElevationMetersXZ,
     applyTerrainVisuals,

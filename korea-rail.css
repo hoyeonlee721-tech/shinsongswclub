@@ -632,6 +632,94 @@ body {
   color: #86efac;
 }
 
+.sent-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f59e0b;
+  display: inline-block;
+}
+
+.sentiment-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.leg-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.muni-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.muni-empty {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.muni-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.muni-prov {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.muni-detail h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.muni-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.muni-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.muni-stat span {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.muni-stat strong {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
 /* Bottom HUD */
 .bottom-hud {
   position: fixed;

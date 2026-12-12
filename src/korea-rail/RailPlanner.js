@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { isNorthKorea, worldToLatLon } from './KoreaProjection.js';
-import { KOREA_CITIES, computePublicSentiment } from './KoreaCities.js';
+import {
+  computeOverallSentiment,
+  findMunicipalityAt,
+} from './KoreaMunicipalities.js';
 
 export const TRACK_SPECS = {
   100: { speed: 100, costPerKm: 0.008, maxGrade: 0.045, label: '100 km/h (일반·인입선)' }, // 80억/km (조 단위)
@@ -365,66 +368,79 @@ export function buildPlannedLineAnalysis({
 /**
  * Simulates public reaction & sentiment delta when publishing a route proposal before construction.
  */
-export function evaluateProposalPublicReaction(analysis, stops, cities, infiniteMode) {
-  const activeCities = infiniteMode
-    ? cities
-    : cities.filter((c) => c.region === 'south');
+export function evaluateProposalPublicReaction(
+  analysis,
+  stops,
+  municipalities,
+  infiniteMode,
+) {
+  const activeMunis = infiniteMode
+    ? municipalities
+    : municipalities.filter((m) => m.region === 'south');
 
-  const servedCityIds = new Set();
+  const servedMuniIds = new Set();
   for (const st of stops) {
     if (st.type !== 'passenger') continue;
-    for (const c of activeCities) {
-      if (Math.hypot(st.x - c.x, st.z - c.z) <= 18) {
-        servedCityIds.add(c.id);
+    const exact = findMunicipalityAt(municipalities, st.x, st.z, infiniteMode);
+    if (exact) servedMuniIds.add(exact.id);
+    // Also serve adjacent dense urban districts within 8km
+    for (const m of activeMunis) {
+      if (Math.hypot(st.x - m.centroid.x, st.z - m.centroid.z) <= 8) {
+        servedMuniIds.add(m.id);
       }
     }
   }
 
-  // Detect bypassed cities (within 18km of track without a passenger stop)
+  // Detect bypassed municipalities (track passes within 9km of centroid without a passenger stop)
   const bypassed = [];
-  for (const c of activeCities) {
-    if (servedCityIds.has(c.id) || c.hasStation) continue;
+  for (const m of activeMunis) {
+    if (servedMuniIds.has(m.id) || m.hasStation) continue;
     let minDist = Infinity;
     for (const seg of analysis.segments) {
       for (const pt of seg.points) {
-        const d = Math.hypot(pt.x - c.x, pt.z - c.z);
+        const d = Math.hypot(pt.x - m.centroid.x, pt.z - m.centroid.z);
         if (d < minDist) minDist = d;
       }
     }
-    if (minDist <= 18) {
-      bypassed.push(c);
+    if (minDist <= 8 && bypassed.length < 4) {
+      bypassed.push(m);
     }
   }
 
-  const simulatedCities = activeCities.map((c) => {
-    if (servedCityIds.has(c.id)) {
-      return { ...c, hasStation: true, petition: Math.max(8, c.petition - 55) };
+  const simulated = activeMunis.map((m) => {
+    if (servedMuniIds.has(m.id)) {
+      return {
+        ...m,
+        hasStation: true,
+        sentiment: Math.min(95, m.sentiment + 42),
+        petition: Math.max(5, m.petition - 42),
+      };
     }
-    return c;
+    return m;
   });
 
-  const beforeSent = computePublicSentiment(cities, infiniteMode);
-  let afterSent = computePublicSentiment(simulatedCities, infiniteMode);
+  const beforeSent = computeOverallSentiment(municipalities, infiniteMode);
+  let afterSent = computeOverallSentiment(simulated, infiniteMode);
 
   const reactions = [];
-  for (const cid of servedCityIds) {
-    const c = activeCities.find((x) => x.id === cid);
-    if (c) {
+  for (const mid of servedMuniIds) {
+    const m = activeMunis.find((x) => x.id === mid);
+    if (m) {
       reactions.push({
         type: 'positive',
-        text: `👍 ${c.name} 시민: "드디어 고속철도 역이 들어오네요! 적극 환영합니다."`,
+        text: `👍 ${m.fullName}: "고속철도 역 신설 계획을 환영합니다!"`,
       });
     }
   }
-  for (const bc of bypassed) {
-    afterSent = Math.max(10, afterSent - 3);
+  for (const bm of bypassed) {
+    afterSent = Math.max(10, afterSent - 1);
     reactions.push({
       type: 'negative',
-      text: `😠 ${bc.name} 시민: "철도가 우리 시를 스쳐만 가고 역이 없어요! 정차역을 추가해 주세요."`,
+      text: `😠 ${bm.fullName}: "선로가 지나가기만 하고 정차역이 없어요!"`,
     });
   }
   if (analysis.localTrainWarning) {
-    afterSent = Math.max(10, afterSent - 4);
+    afterSent = Math.max(10, afterSent - 3);
     reactions.push({
       type: 'warn',
       text: `⚠️ 이용객 불만: "역 간격(${analysis.avgStopSpacingKm.toFixed(1)}km)이 너무 좁아 전철처럼 느려요!"`,
@@ -433,7 +449,7 @@ export function evaluateProposalPublicReaction(analysis, stops, cities, infinite
   if (reactions.length === 0) {
     reactions.push({
       type: 'info',
-      text: '💬 시민 여론: 주요 도시를 연결하면 여론 반응이 더 활발해집니다.',
+      text: '💬 시민 여론: 지자체 구역 안에 여객역을 두고 노선을 연결해 보세요.',
     });
   }
 
@@ -441,7 +457,7 @@ export function evaluateProposalPublicReaction(analysis, stops, cities, infinite
     beforeSentiment: beforeSent,
     projectedSentiment: afterSent,
     delta: afterSent - beforeSent,
-    servedCityIds: Array.from(servedCityIds),
+    servedMuniIds: Array.from(servedMuniIds),
     reactions,
   };
 }

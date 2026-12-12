@@ -16,7 +16,6 @@
 </head>
 <body>
   <div id="rail-canvas-container"></div>
-  <div id="city-labels-layer" aria-hidden="true"></div>
 
   <!-- 상단 HUD -->
   <header class="top-hud">
@@ -40,7 +39,8 @@
       </div>
       <div class="stat-pill">
         <span>전국 민심</span>
-        <strong id="sentiment-value">--%</strong>
+        <span id="sentiment-color-dot" class="sent-dot"></span>
+        <strong id="sentiment-status-text">색상 확인</strong>
       </div>
       <div class="stat-pill">
         <span>지형 고도</span>
@@ -130,11 +130,18 @@
     </div>
   </aside>
 
-  <!-- 우측 사이드 패널: 역 신설 요청도 & 지역 이동 -->
+  <!-- 우측 사이드 패널: 지자체 민심 색상 · 클릭 상세 정보 -->
   <aside id="side-panel" class="hud-card side-panel">
     <div class="panel-header">
-      <h2>역 신설 요청도 · 민심</h2>
-      <p id="mode-scope-note">일반 모드: 남한 지역 개방 (북한은 무한 모드에서 개방)</p>
+      <h2>행정구역 · 민심 지도</h2>
+      <p id="mode-scope-note">일반 모드: 남한 전 시·군·구 경계 표시 (북한은 무한 모드)</p>
+    </div>
+
+    <div class="sentiment-legend">
+      <span class="leg-item"><i style="background:#ef4444"></i>불만</span>
+      <span class="leg-item"><i style="background:#f59e0b"></i>보통</span>
+      <span class="leg-item"><i style="background:#84cc16"></i>양호</span>
+      <span class="leg-item"><i style="background:#22c55e"></i>만족</span>
     </div>
 
     <div class="region-presets">
@@ -146,11 +153,30 @@
       <button type="button" class="preset-btn" data-region="north">평양·개마고원</button>
     </div>
 
-    <div class="petition-header">
-      <span>도시별 역 신설 요청 순위</span>
-      <span class="legend-note">클릭 시 이동</span>
+    <div id="selected-muni-card" class="muni-card">
+      <div class="muni-empty">
+        지도에서 원하는 <strong>시·군·구</strong>를 클릭하면 정확한 지자체 이름과 민심·역 요청 수치가 표시됩니다.
+      </div>
+      <div id="muni-detail" class="muni-detail hidden">
+        <span id="muni-province" class="muni-prov">경기도</span>
+        <h3 id="muni-name">수원시</h3>
+        <div class="muni-stats">
+          <div class="muni-stat">
+            <span>민심</span>
+            <strong id="muni-sentiment">--%</strong>
+          </div>
+          <div class="muni-stat">
+            <span>역 신설 요청</span>
+            <strong id="muni-petition">--%</strong>
+          </div>
+          <div class="muni-stat">
+            <span>여객역</span>
+            <strong id="muni-station">미보유</strong>
+          </div>
+        </div>
+        <button id="muni-build-station-btn" type="button" class="build-btn">🚉 이 지자체에 여객역 짓기</button>
+      </div>
     </div>
-    <ul id="petition-list" class="petition-list"></ul>
   </aside>
 
   <!-- 하단 실시간 좌표·고도 바 -->
