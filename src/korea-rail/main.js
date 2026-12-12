@@ -92,6 +92,7 @@ let draftStopIds = [];
 let segmentSpecOverrides = {};
 let draftAnalysis = null;
 let selectedSegIdx = -1;
+let editingStationId = null;
 let nextIdSeq = 1;
 
 const overlayCanvasObj = createMunicipalityOverlayCanvas();
@@ -101,6 +102,10 @@ const railRenderer = new RailSceneRenderer(scene);
 const keysDown = new Set();
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.code === 'Escape' && editingStationId) {
+    closeStationEdit();
+    return;
+  }
   keysDown.add(e.code);
 });
 window.addEventListener('keyup', (e) => {
@@ -270,6 +275,55 @@ function placeFacilityAt(pt, toolType, forcedName = null) {
   return true;
 }
 
+function getStationHighlightIds() {
+  return editingStationId ? [...draftStopIds, editingStationId] : draftStopIds;
+}
+
+function openStationEdit(st) {
+  editingStationId = st.id;
+  const box = document.getElementById('station-edit-box');
+  const input = document.getElementById('station-rename-input');
+  box?.classList.remove('hidden');
+  if (input) {
+    input.value = st.name;
+    input.focus();
+    input.select();
+  }
+  railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
+}
+
+function closeStationEdit() {
+  editingStationId = null;
+  document.getElementById('station-edit-box')?.classList.add('hidden');
+  if (terrainApi) {
+    railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
+  }
+}
+
+function refreshLinesUsingStation(stationId) {
+  const stMap = new Map(stations.map((s) => [s.id, s]));
+  let builtChanged = false;
+  for (const line of builtLines) {
+    if (line.stopIds.includes(stationId)) {
+      const stops = line.stopIds.map((id) => stMap.get(id)).filter(Boolean);
+      line.analysis = buildPlannedLineAnalysis({
+        stops,
+        autoMode: 'manual',
+        segmentSpecs: line.analysis?.segments?.map((s) => s.specSpeed) || null,
+        terrainApi,
+        infiniteMode,
+      });
+      builtChanged = true;
+    }
+  }
+  if (builtChanged) {
+    railRenderer.renderBuiltLines(builtLines, terrainApi);
+  }
+  if (draftStopIds.includes(stationId)) {
+    recomputeDraftRoute();
+  }
+}
+
 function getDraftStops() {
   const map = new Map(stations.map((s) => [s.id, s]));
   return draftStopIds.map((id) => map.get(id)).filter(Boolean);
@@ -278,7 +332,7 @@ function getDraftStops() {
 function recomputeDraftRoute() {
   if (!terrainApi) return;
   const stops = getDraftStops();
-  railRenderer.renderStations(stations, terrainApi, draftStopIds);
+  railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
 
   const draftStopsText = document.getElementById('draft-stops-text');
   const draftMetrics = document.getElementById('draft-metrics');
@@ -408,6 +462,23 @@ document.querySelectorAll('.spec-btn').forEach((btn) => {
     segmentSpecOverrides = {};
     recomputeDraftRoute();
   });
+});
+
+document.getElementById('station-edit-done-btn')?.addEventListener('click', () => {
+  closeStationEdit();
+});
+
+document.getElementById('station-rename-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!editingStationId) return;
+  const st = stations.find((s) => s.id === editingStationId);
+  const input = document.getElementById('station-rename-input');
+  const nextName = input?.value.trim();
+  if (!st || !nextName) return;
+  st.name = nextName;
+  refreshLinesUsingStation(st.id);
+  railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
+  showToast(`역 이름이 "${nextName}"(으)로 변경되었습니다.`);
 });
 
 document.getElementById('clear-draft-btn')?.addEventListener('click', () => {
@@ -545,6 +616,34 @@ const hoverCoordsEl = document.getElementById('hover-coords');
 const hoverElevEl = document.getElementById('hover-elev');
 const hoverZoneEl = document.getElementById('hover-zone');
 
+renderer.domElement.addEventListener('dblclick', (e) => {
+  if (!terrainApi || stations.length === 0) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNdc, camera);
+
+  const hits = raycaster.intersectObject(terrainApi.terrainMesh, false);
+  if (hits.length === 0) return;
+  const pt = hits[0].point;
+
+  const camDist = camera.position.distanceTo(controls.target);
+  const pickRadius = Math.max(4.5, Math.min(22, camDist * 0.035));
+  let nearest = null;
+  let bestD = pickRadius;
+  for (const st of stations) {
+    const d = Math.hypot(st.x - pt.x, st.z - pt.z);
+    if (d < bestD) {
+      bestD = d;
+      nearest = st;
+    }
+  }
+  if (nearest) {
+    openStationEdit(nearest);
+    showToast(`"${nearest.name}" 선택됨 — 지도 클릭으로 이동하거나 이름을 바꿀 수 있습니다.`);
+  }
+});
+
 let downPos = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (e.button === 0) downPos = { x: e.clientX, y: e.clientY };
@@ -562,6 +661,29 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const hits = raycaster.intersectObject(terrainApi.terrainMesh, false);
   if (hits.length === 0) return;
   const pt = hits[0].point;
+
+  // Move double-clicked station when editing
+  if (editingStationId) {
+    const st = stations.find((s) => s.id === editingStationId);
+    if (st) {
+      const { lat, lon } = worldToLatLon(pt.x, pt.z);
+      const elev = terrainApi.getElevationMeters(lat, lon);
+      if (elev <= -5) {
+        showToast('바다 위로는 이동할 수 없습니다.', 'warn');
+        return;
+      }
+      if (!infiniteMode && isNorthKorea(lat, lon)) {
+        showToast('일반 모드에서는 남한 지역으로만 이동할 수 있습니다.', 'warn');
+        return;
+      }
+      st.x = pt.x;
+      st.z = pt.z;
+      railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
+      refreshLinesUsingStation(st.id);
+      showToast(`"${st.name}" 위치를 이동했습니다.`);
+      return;
+    }
+  }
 
   if (activeTool === 'view') {
     const found = findMunicipalityAt(municipalities, pt.x, pt.z, infiniteMode);
