@@ -48,6 +48,13 @@
         <strong id="exag-value">5.0x</strong>
       </div>
     </div>
+
+    <div class="hud-card auth-save-card">
+      <span id="rail-user-badge" class="user-badge">게스트</span>
+      <button id="rail-save-btn" type="button" class="save-cloud-btn" disabled>💾 저장</button>
+      <button id="rail-auth-btn" type="button" class="auth-cloud-btn">Google 로그인</button>
+      <span id="rail-save-status" class="save-status">로그인 시 클라우드 저장</span>
+    </div>
   </header>
 
   <!-- 좌측 건설 · 계획 패널 -->
@@ -145,51 +152,114 @@
     </div>
   </aside>
 
-  <!-- 우측 사이드 패널: 지자체 민심 색상 · 클릭 상세 정보 -->
+  <!-- 우측 사이드 패널: 지자체 민심 지도 / 노선 정보 창 -->
   <aside id="side-panel" class="hud-card side-panel">
-    <div class="panel-header">
-      <h2>행정구역 · 민심 지도</h2>
-      <p id="mode-scope-note">일반 모드: 남한 전 시·군·구 경계 표시 (북한은 무한 모드)</p>
+    <div class="side-tabs">
+      <button id="tab-muni-btn" type="button" class="side-tab-btn active">🏛️ 지자체 · 민심</button>
+      <button id="tab-lines-btn" type="button" class="side-tab-btn">🚄 노선 정보 <span id="lines-count-badge" class="count-badge">0</span></button>
     </div>
 
-    <div class="sentiment-legend">
-      <span class="leg-item"><i style="background:#ef4444"></i>불만</span>
-      <span class="leg-item"><i style="background:#f59e0b"></i>보통</span>
-      <span class="leg-item"><i style="background:#84cc16"></i>양호</span>
-      <span class="leg-item"><i style="background:#22c55e"></i>만족</span>
-    </div>
-
-    <div class="region-presets">
-      <button type="button" class="preset-btn active" data-region="peninsula">한반도 전체</button>
-      <button type="button" class="preset-btn" data-region="capital">수도권</button>
-      <button type="button" class="preset-btn" data-region="gangwon">강원·태백</button>
-      <button type="button" class="preset-btn" data-region="yeongnam">영남·부산</button>
-      <button type="button" class="preset-btn" data-region="honam">호남·제주</button>
-      <button type="button" class="preset-btn" data-region="north">평양·개마고원</button>
-    </div>
-
-    <div id="selected-muni-card" class="muni-card">
-      <div class="muni-empty">
-        지도에서 원하는 <strong>시·군·구</strong>를 클릭하면 정확한 지자체 이름과 민심·역 요청 수치가 표시됩니다.
+    <div id="muni-tab-view">
+      <div class="panel-header">
+        <h2>행정구역 · 민심 지도</h2>
+        <p id="mode-scope-note">일반 모드: 남한 전 시·군·구 경계 표시 (북한은 무한 모드)</p>
       </div>
-      <div id="muni-detail" class="muni-detail hidden">
-        <span id="muni-province" class="muni-prov">경기도</span>
-        <h3 id="muni-name">수원시</h3>
-        <div class="muni-stats">
+
+      <div class="sentiment-legend">
+        <span class="leg-item"><i style="background:#ef4444"></i>불만</span>
+        <span class="leg-item"><i style="background:#f59e0b"></i>보통</span>
+        <span class="leg-item"><i style="background:#84cc16"></i>양호</span>
+        <span class="leg-item"><i style="background:#22c55e"></i>만족</span>
+      </div>
+
+      <div class="region-presets">
+        <button type="button" class="preset-btn active" data-region="peninsula">한반도 전체</button>
+        <button type="button" class="preset-btn" data-region="capital">수도권</button>
+        <button type="button" class="preset-btn" data-region="gangwon">강원·태백</button>
+        <button type="button" class="preset-btn" data-region="yeongnam">영남·부산</button>
+        <button type="button" class="preset-btn" data-region="honam">호남·제주</button>
+        <button type="button" class="preset-btn" data-region="north">평양·개마고원</button>
+      </div>
+
+      <div id="selected-muni-card" class="muni-card">
+        <div class="muni-empty">
+          지도에서 원하는 <strong>시·군·구</strong>를 클릭하면 정확한 지자체 이름과 민심·역 요청 수치가 표시됩니다.
+        </div>
+        <div id="muni-detail" class="muni-detail hidden">
+          <span id="muni-province" class="muni-prov">경기도</span>
+          <h3 id="muni-name">수원시</h3>
+          <div class="muni-stats">
+            <div class="muni-stat">
+              <span>민심</span>
+              <strong id="muni-sentiment">--%</strong>
+            </div>
+            <div class="muni-stat">
+              <span>역 신설 요청</span>
+              <strong id="muni-petition">--%</strong>
+            </div>
+            <div class="muni-stat">
+              <span>여객역</span>
+              <strong id="muni-station">미보유</strong>
+            </div>
+          </div>
+          <button id="muni-build-station-btn" type="button" class="build-btn">🚉 이 지자체에 여객역 짓기</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="lines-tab-view" class="lines-tab-view hidden">
+      <div class="panel-header">
+        <h2>개통 노선 정보 창</h2>
+        <p>노선을 선택하면 총 거리, 예상 이용객 및 수익을 확인할 수 있습니다.</p>
+      </div>
+
+      <div id="lines-network-summary" class="network-summary">
+        <div class="net-stat">
+          <span>총 연장</span>
+          <strong id="net-total-km">0.0 km</strong>
+        </div>
+        <div class="net-stat">
+          <span>일일 이용객</span>
+          <strong id="net-total-riders">0명</strong>
+        </div>
+        <div class="net-stat">
+          <span>일일 수익</span>
+          <strong id="net-total-rev">0.0억</strong>
+        </div>
+      </div>
+
+      <div id="built-lines-empty" class="muni-empty">
+        아직 착공된 노선이 없습니다. 왼쪽 패널에서 역을 연결해 노선을 착공해 보세요.
+      </div>
+      <ul id="built-lines-list" class="built-lines-list"></ul>
+
+      <div id="built-line-detail" class="built-line-detail hidden">
+        <form id="line-rename-form" class="rename-row">
+          <input id="line-rename-input" type="text" maxlength="28" placeholder="노선 이름..." />
+          <button type="submit" class="mini-btn save-btn">변경</button>
+        </form>
+        <div class="line-kpi-grid">
           <div class="muni-stat">
-            <span>민심</span>
-            <strong id="muni-sentiment">--%</strong>
+            <span>총 거리</span>
+            <strong id="line-detail-km">-- km</strong>
           </div>
           <div class="muni-stat">
-            <span>역 신설 요청</span>
-            <strong id="muni-petition">--%</strong>
+            <span>예상 이용객</span>
+            <strong id="line-detail-riders">--명/일</strong>
           </div>
           <div class="muni-stat">
-            <span>여객역</span>
-            <strong id="muni-station">미보유</strong>
+            <span>예상 일일 수익</span>
+            <strong id="line-detail-rev">--억/일</strong>
+          </div>
+          <div class="muni-stat">
+            <span>표정속도</span>
+            <strong id="line-detail-speed">-- km/h</strong>
           </div>
         </div>
-        <button id="muni-build-station-btn" type="button" class="build-btn">🚉 이 지자체에 여객역 짓기</button>
+        <div id="line-detail-breakdown" class="line-detail-breakdown"></div>
+        <div id="line-detail-served" class="line-detail-served"></div>
+        <ul id="line-detail-segments" class="segment-list"></ul>
+        <button id="line-demolish-btn" type="button" class="mini-btn delete-btn full-width-btn">🗑️ 이 노선 철거 (Ctrl+Z 복구 가능)</button>
       </div>
     </div>
   </aside>

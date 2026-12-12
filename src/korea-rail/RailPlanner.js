@@ -461,3 +461,63 @@ export function evaluateProposalPublicReaction(
     reactions,
   };
 }
+
+/**
+ * Estimates daily ridership and fare revenue for a planned or built line.
+ */
+export function estimateBuiltLineMetrics(
+  analysis,
+  stops,
+  municipalities,
+  infiniteMode,
+) {
+  const activeMunis = infiniteMode
+    ? municipalities
+    : municipalities.filter((m) => m.region === 'south');
+
+  const passengerStops = (stops || []).filter((s) => s.type === 'passenger');
+  const servedMap = new Map();
+
+  for (const st of passengerStops) {
+    const exact = findMunicipalityAt(municipalities, st.x, st.z, infiniteMode);
+    if (exact && !servedMap.has(exact.id)) {
+      servedMap.set(exact.id, exact);
+    }
+    for (const m of activeMunis) {
+      if (!servedMap.has(m.id) && Math.hypot(st.x - m.centroid.x, st.z - m.centroid.z) <= 10) {
+        servedMap.set(m.id, m);
+      }
+    }
+  }
+
+  let servedPopMan = 0;
+  const servedMuniNames = [];
+  for (const m of servedMap.values()) {
+    servedPopMan += Number(m.pop || 0);
+    servedMuniNames.push(m.name);
+  }
+  if (servedPopMan <= 0 && passengerStops.length > 0) {
+    servedPopMan = passengerStops.length * 15;
+  }
+
+  const speedFactor = Math.max(0.55, Math.min(1.85, (analysis?.scheduledSpeedKmh || 180) / 190));
+  const stopPairs = Math.max(1, (passengerStops.length * (passengerStops.length - 1)) / 2);
+  const networkFactor = 1 + Math.min(2.2, Math.log10(stopPairs + 1) * 0.95);
+  const distFactor = Math.max(0.55, Math.min(1.45, (analysis?.totalLengthKm || 50) / 160));
+  const localPenalty = analysis?.localTrainWarning ? 0.78 : 1.0;
+
+  const rawRiders =
+    servedPopMan * 18 * speedFactor * networkFactor * distFactor * localPenalty;
+  const dailyRiders =
+    passengerStops.length >= 2 ? Math.max(1200, Math.round(rawRiders / 100) * 100) : 0;
+
+  const avgTripKm = Math.max(20, Math.min((analysis?.totalLengthKm || 40) * 0.58, 280));
+  const dailyRevenueEok = Number(((dailyRiders * avgTripKm * 145) / 1e8).toFixed(2));
+
+  return {
+    dailyRiders,
+    dailyRevenueEok,
+    servedPopMan: Math.round(servedPopMan),
+    servedMuniNames,
+  };
+}

@@ -15,8 +15,16 @@ import {
   DEPOT_ROLES,
   FACILITY_COSTS,
   buildPlannedLineAnalysis,
+  estimateBuiltLineMetrics,
   evaluateProposalPublicReaction,
 } from './RailPlanner.js';
+import {
+  initFirebaseAuth,
+  loadRailSaveFromCloud,
+  saveRailToCloud,
+  signInWithGoogle,
+  signOutGoogle,
+} from './RailCloudSave.js';
 import { RailSceneRenderer } from './RailSceneRenderer.js';
 
 const container = document.getElementById('rail-canvas-container');
@@ -93,8 +101,167 @@ let segmentSpecOverrides = {};
 let draftAnalysis = null;
 let selectedSegIdx = -1;
 let editingStationId = null;
+let selectedLineId = null;
+let activeSideTab = 'muni';
 let nextIdSeq = 1;
 const undoStack = [];
+
+// Cloud Auth & Save state
+let currentUser = null;
+let suppressAutoSave = true;
+let autoSaveTimer = null;
+let isSavingCloud = false;
+
+function getDefaultLineName(stopIds) {
+  const stMap = new Map(stations.map((s) => [s.id, s]));
+  const stops = stopIds.map((id) => stMap.get(id)).filter(Boolean);
+  if (stops.length >= 2) {
+    const first = stops[0].name.replace(/역$/, '');
+    const last = stops[stops.length - 1].name.replace(/역$/, '');
+    return `${first}–${last}선`;
+  }
+  return `고속선 ${builtLines.length + 1}`;
+}
+
+function setSaveStatusText(text) {
+  const el = document.getElementById('rail-save-status');
+  if (el) el.textContent = text;
+}
+
+function serializeRailState() {
+  return {
+    version: 1,
+    infiniteMode,
+    budgetJo: Number(budgetJo.toFixed(4)),
+    nextIdSeq,
+    stations: stations.map((s) => ({
+      id: s.id,
+      name: s.name,
+      type: s.type,
+      depotRole: s.depotRole || null,
+      x: Number(s.x.toFixed(4)),
+      z: Number(s.z.toFixed(4)),
+      cost: s.cost ?? 0,
+    })),
+    builtLines: builtLines.map((l) => ({
+      id: l.id,
+      name: l.name || getDefaultLineName(l.stopIds),
+      stopIds: [...l.stopIds],
+      segSpecs: l.analysis?.segments?.map((seg) => seg.specSpeed) || null,
+    })),
+    muniStates: municipalities
+      .filter((m) => m.hasStation)
+      .map((m) => ({
+        id: m.id,
+        hasStation: m.hasStation,
+        sentiment: m.sentiment,
+        petition: m.petition,
+      })),
+  };
+}
+
+function applyRailState(saved) {
+  if (!saved || typeof saved !== 'object' || !terrainApi) return;
+  suppressAutoSave = true;
+  try {
+    infiniteMode = Boolean(saved.infiniteMode);
+    budgetJo = typeof saved.budgetJo === 'number' ? saved.budgetJo : 50.0;
+    nextIdSeq = Math.max(1, Number(saved.nextIdSeq) || 1);
+
+    document
+      .getElementById('mode-standard-btn')
+      ?.classList.toggle('active', !infiniteMode);
+    document
+      .getElementById('mode-infinite-btn')
+      ?.classList.toggle('active', infiniteMode);
+
+    stations = Array.isArray(saved.stations)
+      ? saved.stations.map((s) => ({ ...s }))
+      : [];
+    const stMap = new Map(stations.map((s) => [s.id, s]));
+
+    builtLines = Array.isArray(saved.builtLines)
+      ? saved.builtLines
+          .map((bl) => {
+            const stops = (bl.stopIds || []).map((id) => stMap.get(id)).filter(Boolean);
+            if (stops.length < 2) return null;
+            return {
+              id: bl.id,
+              name: bl.name || getDefaultLineName(bl.stopIds),
+              stopIds: [...bl.stopIds],
+              analysis: buildPlannedLineAnalysis({
+                stops,
+                autoMode: 'manual',
+                segmentSpecs: bl.segSpecs || null,
+                terrainApi,
+                infiniteMode,
+              }),
+            };
+          })
+          .filter(Boolean)
+      : [];
+
+    if (Array.isArray(saved.muniStates)) {
+      const msMap = new Map(saved.muniStates.map((ms) => [ms.id, ms]));
+      for (const m of municipalities) {
+        const ms = msMap.get(m.id);
+        if (ms) {
+          m.hasStation = Boolean(ms.hasStation);
+          m.sentiment = Number(ms.sentiment ?? m.sentiment);
+          m.petition = Number(ms.petition ?? m.petition);
+        }
+      }
+    }
+
+    draftStopIds = [];
+    segmentSpecOverrides = {};
+    selectedSegIdx = -1;
+    undoStack.length = 0;
+    selectedLineId = builtLines[0]?.id || null;
+
+    railRenderer.renderStations(stations, terrainApi, new Set());
+    railRenderer.renderBuiltLines(builtLines, terrainApi);
+    recomputeDraftRoute();
+    rebuildBoundariesAndOverlay();
+    refreshHud();
+  } finally {
+    suppressAutoSave = false;
+  }
+}
+
+async function performCloudSave(isManual = false) {
+  if (!currentUser || !terrainApi || isSavingCloud) return;
+  isSavingCloud = true;
+  setSaveStatusText('저장 중...');
+  try {
+    const res = await saveRailToCloud(serializeRailState());
+    if (res.ok) {
+      const t = new Date(res.updatedAt || Date.now());
+      const hh = String(t.getHours()).padStart(2, '0');
+      const mm = String(t.getMinutes()).padStart(2, '0');
+      setSaveStatusText(`저장됨 ${hh}:${mm}`);
+      if (isManual) showToast('클라우드에 저장되었습니다.');
+    } else {
+      setSaveStatusText('저장 실패');
+      if (isManual) showToast(`저장 실패: ${res.error}`, 'error');
+    }
+  } catch (err) {
+    setSaveStatusText('저장 오류');
+    if (isManual) showToast(`저장 오류: ${err?.message || err}`, 'error');
+  } finally {
+    isSavingCloud = false;
+  }
+}
+
+function scheduleCloudSave() {
+  if (suppressAutoSave || !currentUser || !terrainApi) return;
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  setSaveStatusText('변경됨 (자동 저장 대기)');
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    performCloudSave(false);
+  }, 1200);
+}
 
 function pushUndoSnapshot() {
   undoStack.push({
@@ -102,6 +269,7 @@ function pushUndoSnapshot() {
     stations: stations.map((s) => ({ ...s })),
     builtLines: builtLines.map((l) => ({
       id: l.id,
+      name: l.name,
       stopIds: [...l.stopIds],
       segSpecs: l.analysis?.segments?.map((s) => s.specSpeed) || null,
     })),
@@ -147,6 +315,7 @@ function performUndo() {
     const stops = bl.stopIds.map((id) => stMap.get(id)).filter(Boolean);
     return {
       id: bl.id,
+      name: bl.name || getDefaultLineName(bl.stopIds),
       stopIds: bl.stopIds,
       analysis:
         stops.length >= 2
@@ -277,6 +446,132 @@ function renderSelectedMunicipalityCard() {
   document.getElementById('muni-station').textContent = selectedMuni.hasStation ? '여객역 보유' : '미보유';
 }
 
+function setActiveSideTab(tab) {
+  activeSideTab = tab === 'lines' ? 'lines' : 'muni';
+  document
+    .getElementById('tab-muni-btn')
+    ?.classList.toggle('active', activeSideTab === 'muni');
+  document
+    .getElementById('tab-lines-btn')
+    ?.classList.toggle('active', activeSideTab === 'lines');
+  document
+    .getElementById('muni-tab-view')
+    ?.classList.toggle('hidden', activeSideTab !== 'muni');
+  document
+    .getElementById('lines-tab-view')
+    ?.classList.toggle('hidden', activeSideTab !== 'lines');
+}
+
+function renderBuiltLinesPanel() {
+  const countBadge = document.getElementById('lines-count-badge');
+  if (countBadge) countBadge.textContent = String(builtLines.length);
+
+  const netKmEl = document.getElementById('net-total-km');
+  const netRidersEl = document.getElementById('net-total-riders');
+  const netRevEl = document.getElementById('net-total-rev');
+  const emptyEl = document.getElementById('built-lines-empty');
+  const listEl = document.getElementById('built-lines-list');
+  const detailEl = document.getElementById('built-line-detail');
+  if (!listEl || !detailEl || !emptyEl) return;
+
+  const stMap = new Map(stations.map((s) => [s.id, s]));
+  let totalKm = 0;
+  let totalRiders = 0;
+  let totalRev = 0;
+
+  const enriched = builtLines.map((line) => {
+    const stops = line.stopIds.map((id) => stMap.get(id)).filter(Boolean);
+    const metrics = estimateBuiltLineMetrics(
+      line.analysis,
+      stops,
+      municipalities,
+      infiniteMode,
+    );
+    totalKm += line.analysis?.totalLengthKm || 0;
+    totalRiders += metrics.dailyRiders;
+    totalRev += metrics.dailyRevenueEok;
+    return { line, stops, metrics };
+  });
+
+  if (netKmEl) netKmEl.textContent = `${totalKm.toFixed(1)} km`;
+  if (netRidersEl) netRidersEl.textContent = `${totalRiders.toLocaleString()}명`;
+  if (netRevEl) netRevEl.textContent = `${totalRev.toFixed(1)}억`;
+
+  listEl.innerHTML = '';
+  if (enriched.length === 0) {
+    emptyEl.classList.remove('hidden');
+    detailEl.classList.add('hidden');
+    selectedLineId = null;
+    return;
+  }
+
+  emptyEl.classList.add('hidden');
+  if (!selectedLineId || !builtLines.some((l) => l.id === selectedLineId)) {
+    selectedLineId = builtLines[0].id;
+  }
+
+  for (const { line, metrics } of enriched) {
+    const li = document.createElement('li');
+    li.className = `built-line-item${line.id === selectedLineId ? ' active' : ''}`;
+    const lineName = line.name || getDefaultLineName(line.stopIds);
+    const km = line.analysis?.totalLengthKm?.toFixed(1) || '0.0';
+    li.innerHTML = `
+      <div class="built-line-item-top">
+        <span>🚄 ${lineName}</span>
+        <span>${km} km</span>
+      </div>
+      <div class="built-line-item-sub">
+        <span>이용객 ${metrics.dailyRiders.toLocaleString()}명/일</span>
+        <span>수익 ₩${metrics.dailyRevenueEok.toFixed(1)}억/일</span>
+      </div>
+    `;
+    li.addEventListener('click', () => {
+      selectedLineId = line.id;
+      renderBuiltLinesPanel();
+    });
+    listEl.appendChild(li);
+  }
+
+  const activeEntry = enriched.find((e) => e.line.id === selectedLineId);
+  if (!activeEntry || !activeEntry.line.analysis) {
+    detailEl.classList.add('hidden');
+    return;
+  }
+
+  detailEl.classList.remove('hidden');
+  const { line, metrics } = activeEntry;
+  const an = line.analysis;
+  const renameInput = document.getElementById('line-rename-input');
+  if (renameInput) renameInput.value = line.name || getDefaultLineName(line.stopIds);
+
+  document.getElementById('line-detail-km').textContent = `${an.totalLengthKm.toFixed(1)} km`;
+  document.getElementById('line-detail-riders').textContent = `${metrics.dailyRiders.toLocaleString()}명/일`;
+  document.getElementById('line-detail-rev').textContent = `₩${metrics.dailyRevenueEok.toFixed(1)}억/일`;
+  document.getElementById('line-detail-speed').textContent = `${Math.round(an.scheduledSpeedKmh)} km/h`;
+
+  const breakdownEl = document.getElementById('line-detail-breakdown');
+  if (breakdownEl) {
+    breakdownEl.textContent = `지상 ${an.groundKm.toFixed(1)}km · 교량 ${an.bridgeKm.toFixed(1)}km · 터널 ${an.tunnelKm.toFixed(1)}km · 건설비 ₩${an.totalCostJo.toFixed(2)}조`;
+  }
+  const servedEl = document.getElementById('line-detail-served');
+  if (servedEl) {
+    const names = metrics.servedMuniNames.slice(0, 8).join(', ');
+    const extra = metrics.servedMuniNames.length > 8 ? ` 외 ${metrics.servedMuniNames.length - 8}곳` : '';
+    servedEl.textContent = `경유 권역(${metrics.servedPopMan.toLocaleString()}만명): ${names || '역 2개 이상 필요'}${extra}`;
+  }
+
+  const segListEl = document.getElementById('line-detail-segments');
+  if (segListEl) {
+    segListEl.innerHTML = '';
+    for (const seg of an.segments) {
+      const li = document.createElement('li');
+      li.className = 'seg-item';
+      li.innerHTML = `<span>${seg.fromName} → ${seg.toName}</span><span>${seg.lengthKm.toFixed(1)}km · ${seg.specSpeed}km/h</span>`;
+      segListEl.appendChild(li);
+    }
+  }
+}
+
 function refreshHud() {
   const budgetEl = document.getElementById('budget-value');
   const sentDot = document.getElementById('sentiment-color-dot');
@@ -303,6 +598,8 @@ function refreshHud() {
   }
 
   renderSelectedMunicipalityCard();
+  renderBuiltLinesPanel();
+  scheduleCloudSave();
 }
 
 function placeFacilityAt(pt, toolType, forcedName = null) {
@@ -616,6 +913,7 @@ document.getElementById('station-rename-form')?.addEventListener('submit', (e) =
   st.name = nextName;
   refreshLinesUsingStation(st.id);
   railRenderer.renderStations(stations, terrainApi, getStationHighlightIds());
+  refreshHud();
   showToast(`역 이름이 "${nextName}"(으)로 변경되었습니다.`);
 });
 
@@ -693,11 +991,15 @@ document.getElementById('build-btn')?.addEventListener('click', () => {
     }
   }
 
+  const newLineId = `line-${nextIdSeq++}`;
   builtLines.push({
-    id: `line-${nextIdSeq++}`,
+    id: newLineId,
+    name: getDefaultLineName(draftStopIds),
     stopIds: [...draftStopIds],
     analysis: draftAnalysis,
   });
+  selectedLineId = newLineId;
+  setActiveSideTab('lines');
 
   draftStopIds = [];
   segmentSpecOverrides = {};
@@ -966,8 +1268,86 @@ function animate(now) {
     municipalities = munis;
     rebuildBoundariesAndOverlay();
     refreshHud();
+    suppressAutoSave = false;
     loadingOverlay?.classList.add('hidden');
     requestAnimationFrame(animate);
+
+    // Initialize Google Auth & Cloud Save
+    const authBtn = document.getElementById('rail-auth-btn');
+    const saveBtn = document.getElementById('rail-save-btn');
+    const userBadge = document.getElementById('rail-user-badge');
+
+    document.getElementById('tab-muni-btn')?.addEventListener('click', () => setActiveSideTab('muni'));
+    document.getElementById('tab-lines-btn')?.addEventListener('click', () => setActiveSideTab('lines'));
+
+    document.getElementById('line-rename-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!selectedLineId) return;
+      const line = builtLines.find((l) => l.id === selectedLineId);
+      const nextName = document.getElementById('line-rename-input')?.value.trim();
+      if (!line || !nextName) return;
+      pushUndoSnapshot();
+      line.name = nextName;
+      refreshHud();
+      showToast(`노선 이름이 "${nextName}"(으)로 변경되었습니다.`);
+    });
+
+    document.getElementById('line-demolish-btn')?.addEventListener('click', () => {
+      if (!selectedLineId || !terrainApi) return;
+      const idx = builtLines.findIndex((l) => l.id === selectedLineId);
+      if (idx === -1) return;
+      const target = builtLines[idx];
+      pushUndoSnapshot();
+      builtLines.splice(idx, 1);
+      selectedLineId = builtLines[0]?.id || null;
+      railRenderer.renderBuiltLines(builtLines, terrainApi);
+      refreshHud();
+      showToast(`"${target.name || '노선'}"이(가) 철거되었습니다. (Ctrl+Z 복구 가능)`);
+    });
+
+    saveBtn?.addEventListener('click', () => {
+      performCloudSave(true);
+    });
+
+    authBtn?.addEventListener('click', async () => {
+      if (currentUser) {
+        await signOutGoogle();
+        showToast('로그아웃되었습니다.');
+        return;
+      }
+      try {
+        await signInWithGoogle();
+      } catch (err) {
+        if (err?.code !== 'auth/popup-closed-by-user') {
+          showToast(`로그인 실패: ${err?.message || err}`, 'error');
+        }
+      }
+    });
+
+    initFirebaseAuth(async (user) => {
+      currentUser = user;
+      if (user) {
+        if (userBadge) userBadge.textContent = user.displayName || user.email || '로그인됨';
+        if (authBtn) authBtn.textContent = '로그아웃';
+        if (saveBtn) saveBtn.disabled = false;
+        setSaveStatusText('불러오는 중...');
+        const loaded = await loadRailSaveFromCloud();
+        if (loaded.ok && loaded.state) {
+          applyRailState(loaded.state);
+          setSaveStatusText('클라우드 불러옴');
+          showToast(`${user.displayName || '사용자'}님의 저장된 노선망을 불러왔습니다.`);
+        } else if (loaded.ok) {
+          setSaveStatusText('새 저장 슬롯');
+        } else {
+          setSaveStatusText('불러오기 실패');
+        }
+      } else {
+        if (userBadge) userBadge.textContent = '게스트';
+        if (authBtn) authBtn.textContent = 'Google 로그인';
+        if (saveBtn) saveBtn.disabled = true;
+        setSaveStatusText('로그인 시 클라우드 저장');
+      }
+    });
   } catch (err) {
     if (loadingText) {
       loadingText.textContent = `데이터를 불러오지 못했습니다: ${err?.message || err}`;

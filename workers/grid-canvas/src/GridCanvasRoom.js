@@ -78,6 +78,11 @@ export class GridCanvasRoom extends DurableObject {
           created_at INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_lines_created_at ON lines(created_at);
+        CREATE TABLE IF NOT EXISTS rail_saves (
+          uid TEXT PRIMARY KEY,
+          state_json TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
       `);
     });
   }
@@ -229,6 +234,74 @@ export class GridCanvasRoom extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/rail/save' && (request.method === 'GET' || request.method === 'POST')) {
+      const authHeader = request.headers.get('Authorization') || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      let claims;
+      try {
+        claims = await verifyFirebaseIdToken(token, this.env.FIREBASE_PROJECT_ID);
+      } catch (err) {
+        return Response.json(
+          { ok: false, error: err?.message || 'UNAUTHORIZED' },
+          { status: 401 },
+        );
+      }
+
+      if (request.method === 'GET') {
+        const rows = this.ctx.storage.sql
+          .exec('SELECT state_json, updated_at FROM rail_saves WHERE uid = ?', claims.uid)
+          .toArray();
+        if (rows.length === 0) {
+          return Response.json({
+            ok: true,
+            uid: claims.uid,
+            displayName: claims.displayName,
+            state: null,
+            updatedAt: null,
+          });
+        }
+        let parsedState = null;
+        try {
+          parsedState = JSON.parse(rows[0].state_json);
+        } catch {
+          parsedState = null;
+        }
+        return Response.json({
+          ok: true,
+          uid: claims.uid,
+          displayName: claims.displayName,
+          state: parsedState,
+          updatedAt: Number(rows[0].updated_at),
+        });
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ ok: false, error: 'INVALID_JSON' }, { status: 400 });
+      }
+      if (!body || typeof body.state !== 'object' || body.state === null) {
+        return Response.json({ ok: false, error: 'MISSING_STATE' }, { status: 400 });
+      }
+      const serialized = JSON.stringify(body.state);
+      if (serialized.length > 512_000) {
+        return Response.json({ ok: false, error: 'STATE_TOO_LARGE' }, { status: 413 });
+      }
+      const nowMs = Date.now();
+      this.ctx.storage.sql.exec(
+        'INSERT INTO rail_saves (uid, state_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at',
+        claims.uid,
+        serialized,
+        nowMs,
+      );
+      return Response.json({
+        ok: true,
+        uid: claims.uid,
+        updatedAt: nowMs,
+      });
+    }
 
     if (url.pathname === '/api/snapshot' && request.method === 'GET') {
       const lines = this.getAllLines();

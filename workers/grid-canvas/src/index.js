@@ -62,7 +62,11 @@ export default {
       );
     }
 
-    if (url.pathname === '/ws' || url.pathname === '/api/snapshot') {
+    if (
+      url.pathname === '/ws' ||
+      url.pathname === '/api/snapshot' ||
+      url.pathname === '/api/rail/save'
+    ) {
       const stub = env.GRID_ROOM.getByName('global-canvas-v1');
       const res = await stub.fetch(request);
       return withCors(res, request);
