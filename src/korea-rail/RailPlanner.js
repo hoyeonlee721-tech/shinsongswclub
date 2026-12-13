@@ -391,10 +391,25 @@ export function evaluateProposalPublicReaction(
     }
   }
 
-  // Detect bypassed municipalities (track passes within 9km of centroid without a passenger stop)
+  const nearbyMuniIds = new Set();
+  for (const st of stops) {
+    if (st.type !== 'passenger') continue;
+    for (const m of activeMunis) {
+      if (
+        !servedMuniIds.has(m.id) &&
+        !m.hasStation &&
+        Math.hypot(st.x - m.centroid.x, st.z - m.centroid.z) <= 16
+      ) {
+        nearbyMuniIds.add(m.id);
+      }
+    }
+  }
+
+  // Detect bypassed municipalities (track passes within 8km of centroid without a passenger stop)
   const bypassed = [];
+  const bypassedSet = new Set();
   for (const m of activeMunis) {
-    if (servedMuniIds.has(m.id) || m.hasStation) continue;
+    if (servedMuniIds.has(m.id) || nearbyMuniIds.has(m.id) || m.hasStation) continue;
     let minDist = Infinity;
     for (const seg of analysis.segments) {
       for (const pt of seg.points) {
@@ -404,23 +419,41 @@ export function evaluateProposalPublicReaction(
     }
     if (minDist <= 8 && bypassed.length < 4) {
       bypassed.push(m);
+      bypassedSet.add(m.id);
     }
   }
+
+  const stationBoost = analysis.localTrainWarning ? 34 : 42;
+  const nearbyBoost = analysis.localTrainWarning ? 6 : 14;
 
   const simulated = activeMunis.map((m) => {
     if (servedMuniIds.has(m.id)) {
       return {
         ...m,
         hasStation: true,
-        sentiment: Math.min(95, m.sentiment + 42),
-        petition: Math.max(5, m.petition - 42),
+        sentiment: Math.min(95, m.sentiment + stationBoost),
+        petition: Math.max(5, m.petition - stationBoost),
+      };
+    }
+    if (nearbyMuniIds.has(m.id)) {
+      return {
+        ...m,
+        sentiment: Math.min(92, m.sentiment + nearbyBoost),
+        petition: Math.max(5, m.petition - nearbyBoost),
+      };
+    }
+    if (bypassedSet.has(m.id)) {
+      return {
+        ...m,
+        sentiment: Math.max(10, m.sentiment - 4),
+        petition: Math.min(95, m.petition + 4),
       };
     }
     return m;
   });
 
   const beforeSent = computeOverallSentiment(municipalities, infiniteMode);
-  let afterSent = computeOverallSentiment(simulated, infiniteMode);
+  const afterSent = computeOverallSentiment(simulated, infiniteMode);
 
   const reactions = [];
   for (const mid of servedMuniIds) {
@@ -433,14 +466,12 @@ export function evaluateProposalPublicReaction(
     }
   }
   for (const bm of bypassed) {
-    afterSent = Math.max(10, afterSent - 1);
     reactions.push({
       type: 'negative',
       text: `😠 ${bm.fullName}: "선로가 지나가기만 하고 정차역이 없어요!"`,
     });
   }
   if (analysis.localTrainWarning) {
-    afterSent = Math.max(10, afterSent - 3);
     reactions.push({
       type: 'warn',
       text: `⚠️ 이용객 불만: "역 간격(${analysis.avgStopSpacingKm.toFixed(1)}km)이 너무 좁아 전철처럼 느려요!"`,
@@ -458,6 +489,10 @@ export function evaluateProposalPublicReaction(
     projectedSentiment: afterSent,
     delta: afterSent - beforeSent,
     servedMuniIds: Array.from(servedMuniIds),
+    nearbyMuniIds: Array.from(nearbyMuniIds),
+    bypassedMuniIds: Array.from(bypassedSet),
+    stationBoost,
+    nearbyBoost,
     reactions,
   };
 }

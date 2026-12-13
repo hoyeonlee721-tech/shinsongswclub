@@ -986,8 +986,22 @@ document.getElementById('build-btn')?.addEventListener('click', () => {
     const m = municipalities.find((x) => x.id === mid);
     if (m) {
       m.hasStation = true;
-      m.sentiment = Math.min(95, m.sentiment + 42);
-      m.petition = Math.max(5, m.petition - 42);
+      m.sentiment = Math.min(95, m.sentiment + (evalRes.stationBoost ?? 42));
+      m.petition = Math.max(5, m.petition - (evalRes.stationBoost ?? 42));
+    }
+  }
+  for (const mid of evalRes.nearbyMuniIds || []) {
+    const m = municipalities.find((x) => x.id === mid);
+    if (m) {
+      m.sentiment = Math.min(92, m.sentiment + (evalRes.nearbyBoost ?? 14));
+      m.petition = Math.max(5, m.petition - (evalRes.nearbyBoost ?? 14));
+    }
+  }
+  for (const mid of evalRes.bypassedMuniIds || []) {
+    const m = municipalities.find((x) => x.id === mid);
+    if (m) {
+      m.sentiment = Math.max(10, m.sentiment - 4);
+      m.petition = Math.min(95, m.petition + 4);
     }
   }
 
