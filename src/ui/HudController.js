@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { findRoadBlockAt } from '../builders/RoadBlockAnalyzer.js';
 import { updateBuildingLodDistances } from '../builders/BuildingBuilder.js';
 
 /**
@@ -181,14 +182,18 @@ export class HudController {
       }
     };
 
-    const selectBlock = (blk, fly = false) => {
+    const selectBlock = (blk, fly = false, clickedPLocal = null) => {
       selectedBlockCode = blk.code;
       const sampleBldgs = blk.buildings.slice(0, 4).map((b) => b.name).join(', ');
       const roadList = blk.roadNames.slice(0, 4).join(', ') || '-';
-      lastCodeText = `${blk.code} | ${blk.label} | 면적 ${blk.areaM2}m² | 건물 ${blk.buildingCount}동 | pLocal(${blk.pLocal.x}, ${blk.pLocal.z}) | 도로: ${roadList}`;
+      const coordLabel = clickedPLocal
+        ? `클릭 (${clickedPLocal.x}, ${clickedPLocal.z}) / 중심 (${blk.pLocal.x}, ${blk.pLocal.z})`
+        : `(${blk.pLocal.x}, ${blk.pLocal.z})`;
+      lastCodeText = `${blk.code} | ${blk.label} | 면적 ${blk.areaM2}m² | 건물 ${blk.buildingCount}동 | pLocal ${coordLabel} | 도로: ${roadList}`;
       body.innerHTML = `
         <div><strong>단지 코드:</strong> <code>${blk.code}</code></div>
         <div><strong>단지/블록명:</strong> ${blk.label}</div>
+        ${clickedPLocal ? `<div><strong>클릭 좌표:</strong> pLocal (${clickedPLocal.x}, ${clickedPLocal.z})</div>` : ''}
         <div><strong>중심 좌표:</strong> pLocal (${blk.pLocal.x}, ${blk.pLocal.z})</div>
         <div><strong>면적 / 둘레:</strong> ${blk.areaM2.toLocaleString()}m² / ${blk.perimeterM}m</div>
         <div><strong>포함 건물:</strong> ${blk.buildingCount}동${sampleBldgs ? ` (${sampleBldgs}${blk.buildingCount > 4 ? '…' : ''})` : ''}</div>
@@ -383,50 +388,75 @@ export class HudController {
         this.district.layers.buildings,
         this.district.layers.school,
         this.district.layers.surroundings,
+        this.district.layers.greenery,
+        this.district.layers.road,
+        this.district.layers.satellite,
         blocksVisible ? blocksGroup : null,
       ].filter(Boolean);
       const hits = raycaster.intersectObjects(targets, true);
-      if (hits.length === 0) return;
+      const blocks = this.district.osmLoader ? this.district.osmLoader.getRoadBlocks() : [];
+
+      let hitPoint = hits.length > 0 ? hits[0].point : null;
+      if (!hitPoint) {
+        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const planeHit = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(groundPlane, planeHit)) {
+          hitPoint = planeHit;
+        }
+      }
+      if (!hitPoint) return;
 
       const blockHit = hits.find((h) => h.object.userData?.devBlock);
-      const buildingHit = hits.find((h) => !h.object.userData?.devBlock);
-      if (!buildingHit && blockHit) {
-        selectBlock(blockHit.object.userData.devBlock, false);
+      const buildingHit = hits.find((h) => {
+        let cur = h.object;
+        while (cur) {
+          if (cur.userData?.devInfo) return true;
+          cur = cur.parent;
+        }
+        return false;
+      });
+
+      if (buildingHit) {
+        let devInfo = null;
+        let cur = buildingHit.object;
+        while (cur) {
+          if (cur.userData && cur.userData.devInfo) {
+            devInfo = cur.userData.devInfo;
+            break;
+          }
+          cur = cur.parent;
+        }
+        const blk = findRoadBlockAt(blocks, buildingHit.point.x, buildingHit.point.z);
+        if (devInfo) {
+          lastCodeText = `${devInfo.code}${blk ? ` [${blk.code}]` : ''} (${devInfo.name}, pLocal: ${devInfo.pLocalX}, ${devInfo.pLocalZ}, ${devInfo.heightM}m)`;
+          body.innerHTML = `
+            <div><strong>건물 코드:</strong> <code>${devInfo.code}</code></div>
+            ${blk ? `<div><strong>소속 단지:</strong> <code>${blk.code}</code> (${blk.label})</div>` : ''}
+            <div><strong>이름/유형:</strong> ${devInfo.name}</div>
+            <div><strong>좌표:</strong> pLocal (${devInfo.pLocalX}, ${devInfo.pLocalZ})</div>
+            <div><strong>높이:</strong> ${devInfo.heightM}m (${devInfo.floors}F)</div>
+          `;
+          copyBtn.disabled = false;
+          return;
+        }
+      }
+
+      const pt = blockHit ? blockHit.point : hitPoint;
+      const pLoc = this.district.osmLoader ? this.district.osmLoader.worldToParcelLocal(pt.x, pt.z) : { x: pt.x, z: pt.z };
+      const px = Math.round(pLoc.x * 10) / 10;
+      const pz = Math.round(pLoc.z * 10) / 10;
+
+      const matchedBlock = blockHit?.object.userData?.devBlock || findRoadBlockAt(blocks, pt.x, pt.z);
+      if (matchedBlock) {
+        selectBlock(matchedBlock, false, { x: px, z: pz });
         return;
       }
 
-      const primaryHit = buildingHit || hits[0];
-      let devInfo = null;
-      let fallbackName = primaryHit.object.name || 'building';
-      let cur = primaryHit.object;
-      while (cur) {
-        if (cur.userData && cur.userData.devInfo) {
-          devInfo = cur.userData.devInfo;
-          break;
-        }
-        if (!fallbackName && cur.name) fallbackName = cur.name;
-        cur = cur.parent;
-      }
-
-      if (devInfo) {
-        lastCodeText = `${devInfo.code} (${devInfo.name}, pLocal: ${devInfo.pLocalX}, ${devInfo.pLocalZ}, ${devInfo.heightM}m)`;
-        body.innerHTML = `
-          <div><strong>코드:</strong> <code>${devInfo.code}</code></div>
-          <div><strong>이름/유형:</strong> ${devInfo.name}</div>
-          <div><strong>좌표:</strong> pLocal (${devInfo.pLocalX}, ${devInfo.pLocalZ})</div>
-          <div><strong>높이:</strong> ${devInfo.heightM}m (${devInfo.floors}F)</div>
-        `;
-      } else {
-        const pt = primaryHit.point;
-        const pLoc = this.district.osmLoader ? this.district.osmLoader.worldToParcelLocal(pt.x, pt.z) : { x: pt.x, z: pt.z };
-        const px = Math.round(pLoc.x * 10) / 10;
-        const pz = Math.round(pLoc.z * 10) / 10;
-        lastCodeText = `${fallbackName} (pLocal: ${px}, ${pz})`;
-        body.innerHTML = `
-          <div><strong>코드:</strong> <code>${fallbackName}</code></div>
-          <div><strong>좌표:</strong> pLocal (${px}, ${pz})</div>
-        `;
-      }
+      lastCodeText = `부지 (구역 외부) | pLocal (${px}, ${pz})`;
+      body.innerHTML = `
+        <div><strong>구역:</strong> <code>부지 (도로 블록 외부)</code></div>
+        <div><strong>클릭 좌표:</strong> pLocal (${px}, ${pz})</div>
+      `;
       copyBtn.disabled = false;
     });
   }

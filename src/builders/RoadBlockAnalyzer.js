@@ -316,3 +316,16 @@ export function extractRoadBlocks({ ways, nodes, latLonToWorld, worldToParcelLoc
 
   return blocks;
 }
+
+/**
+ * Finds the road-surrounded block containing world coordinates (wx, wz).
+ */
+export function findRoadBlockAt(blocks, wx, wz) {
+  if (!Array.isArray(blocks) || blocks.length === 0) return null;
+  for (const blk of blocks) {
+    if (blk.polygon && pointInPolygon(wx, wz, blk.polygon)) {
+      return blk;
+    }
+  }
+  return null;
+}

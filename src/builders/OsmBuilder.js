@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { extractRoadBlocks } from './RoadBlockAnalyzer.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -838,6 +839,7 @@ export class OsmCityLoader {
     this.scene.add(this.osmGroup);
     this.loaded = false;
     this.chunks = new Map();
+    this.roadBlocks = [];
     this._lastCullCam = null;
     this._lastCullDist = null;
 
@@ -992,6 +994,13 @@ out skel qt;
     }
 
     this._clearGroup();
+
+    this.roadBlocks = extractRoadBlocks({
+      ways,
+      nodes,
+      latLonToWorld: (lat, lon) => this.latLonToWorld(lat, lon),
+      worldToParcelLocal: (wx, wz) => this.worldToParcelLocal(wx, wz),
+    });
 
     const bldgMatApt = new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.88 });
     const bldgMatOther = new THREE.MeshStandardMaterial({ color: 0xadb5bd, roughness: 0.86 });
@@ -1603,6 +1612,10 @@ out skel qt;
         chunk.detailGroup.visible = distSq <= detailDistSq;
       }
     }
+  }
+
+  getRoadBlocks() {
+    return this.roadBlocks || [];
   }
 
   _clearGroup() {
