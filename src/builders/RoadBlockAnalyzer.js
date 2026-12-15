@@ -60,6 +60,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -56 && pLocalX <= 178 && pLocalZ >= 256 && pLocalZ <= 496) {
     return '송도 금호어울림';
   }
+  if (pLocalX >= 195 && pLocalX <= 395 && pLocalZ >= 258 && pLocalZ <= 515) {
+    return '송도풍림아이원 4단지 (401~413동)';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {

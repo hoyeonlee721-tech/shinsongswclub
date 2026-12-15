@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { extractRoadBlocks } from './RoadBlockAnalyzer.js';
+import {
+  buildPoonglim4AptFromFootprint,
+  buildPoonglim4Landscaping,
+  buildPoonglim4MgmtFromFootprint,
+  buildPoonglim4SanggaFromFootprint,
+  matchPoonglim4Anchor,
+} from './Poonglim4Builder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -878,6 +885,20 @@ export class OsmCityLoader {
     };
   }
 
+  parcelLocalToWorld(px, pz) {
+    const c = Math.cos(this.parcelRotRad);
+    const s = Math.sin(this.parcelRotRad);
+    return {
+      x: px * c + pz * s,
+      z: -px * s + pz * c,
+    };
+  }
+
+  _isInPoonglim4Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= 196 && p.x <= 390 && p.z >= 264 && p.z <= 508;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1109,6 +1130,7 @@ out skel qt;
 
     let bldgCount = 0;
     let roadCount = 0;
+    const poonglim4Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1194,6 +1216,42 @@ out skel qt;
               ? 42
               : 14;
 
+        if (pLocal.x >= 195 && pLocal.x <= 395 && pLocal.z >= 258 && pLocal.z <= 515) {
+          poonglim4Footprints.push(pts);
+          if (isApt || heightM >= 22) {
+            const best = matchPoonglim4Anchor(pLocal.x, pLocal.z);
+            const exactH = best.floors * 2.95;
+            getChunk(cx, cz).group.add(
+              attachDevInfo(
+                buildPoonglim4AptFromFootprint(pts, exactH, best.dong),
+                `풍림4-${best.dong}동-OSM-${w.id}`,
+                exactH,
+                `송도풍림아이원4단지 ${best.dong}동`,
+              ),
+            );
+          } else if (pLocal.x <= 238 && pLocal.z <= 312) {
+            getChunk(cx, cz).group.add(
+              attachDevInfo(
+                buildPoonglim4SanggaFromFootprint(pts, cx, cz),
+                `풍림4상가-OSM-${w.id}`,
+                7.6,
+                '풍림아이원 4단지 상가',
+              ),
+            );
+          } else {
+            getChunk(cx, cz).group.add(
+              attachDevInfo(
+                buildPoonglim4MgmtFromFootprint(pts),
+                `풍림4관리동-OSM-${w.id}`,
+                6.8,
+                '풍림아이원 4단지 관리사무소',
+              ),
+            );
+          }
+          bldgCount += 1;
+          continue;
+        }
+
         if (pLocal.x >= -54 && pLocal.x <= 176 && pLocal.z >= 258 && pLocal.z <= 492) {
           if (isApt || heightM >= 22) {
             const eoullimAnchors = [
@@ -1259,7 +1317,8 @@ out skel qt;
             if (
               this._isInCustomZone(midX, midZ) ||
               this._isInCustomZone(p0.x, p0.z) ||
-              this._isInCustomZone(p1.x, p1.z)
+              this._isInCustomZone(p1.x, p1.z) ||
+              this._isInPoonglim4Zone(midX, midZ)
             ) {
               continue;
             }
@@ -1436,6 +1495,16 @@ out skel qt;
         }
         if (wayAdded) roadCount += 1;
       } else if (w.tags.leisure === 'park' && pts.length >= 3) {
+        let pCx = 0;
+        let pCz = 0;
+        for (const pt of pts) {
+          pCx += pt.x;
+          pCz += pt.z;
+        }
+        pCx /= pts.length;
+        pCz /= pts.length;
+        if (this._isInPoonglim4Zone(pCx, pCz)) continue;
+
         const shape = new THREE.Shape();
         pts.forEach((pt, idx) => {
           if (idx === 0) shape.moveTo(pt.x, -pt.z);
@@ -1580,6 +1649,17 @@ out skel qt;
       chunk.lights = null;
       chunk.trees = null;
     }
+
+    const blk4 = (this.roadBlocks || []).find(
+      (b) => b.pLocal.x >= 195 && b.pLocal.x <= 395 && b.pLocal.z >= 258 && b.pLocal.z <= 515,
+    );
+    const p4CenterW = this.parcelLocalToWorld(297.5, 382.1);
+    const p4Landscaping = buildPoonglim4Landscaping({
+      blockPolygon: blk4?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: poonglim4Footprints,
+    });
+    getChunk(p4CenterW.x, p4CenterW.z).group.add(p4Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };
