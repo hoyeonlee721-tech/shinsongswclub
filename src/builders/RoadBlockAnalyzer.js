@@ -54,6 +54,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= 68 && pLocalX <= 176 && pLocalZ >= 106 && pLocalZ <= 248) {
     return '인천먼우금초등학교';
   }
+  if (pLocalX >= -168 && pLocalX <= 68 && pLocalZ >= 106 && pLocalZ <= 256) {
+    return '송도풍림아이원 3단지 (301~307동) · 먼우금초';
+  }
   if (pLocalX >= 186 && pLocalX <= 448 && pLocalZ >= -80 && pLocalZ <= 248) {
     return '풍림아이원 1단지';
   }

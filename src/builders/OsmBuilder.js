@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { extractRoadBlocks } from './RoadBlockAnalyzer.js';
 import {
+  buildPoonglim3AptFromFootprint,
+  buildPoonglim3Landscaping,
+  buildPoonglim3SanggaFromFootprint,
+  matchPoonglim3Anchor,
+} from './Poonglim3Builder.js';
+import {
   buildPoonglim4AptFromFootprint,
   buildPoonglim4Landscaping,
   buildPoonglim4MgmtFromFootprint,
@@ -899,6 +905,11 @@ export class OsmCityLoader {
     return p.x >= 196 && p.x <= 390 && p.z >= 264 && p.z <= 508;
   }
 
+  _isInPoonglim3Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -166 && p.x <= 67 && p.z >= 112 && p.z <= 254;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1130,6 +1141,7 @@ out skel qt;
 
     let bldgCount = 0;
     let roadCount = 0;
+    const poonglim3Footprints = [];
     const poonglim4Footprints = [];
 
     for (const w of ways) {
@@ -1215,6 +1227,33 @@ out skel qt;
             : isApt
               ? 42
               : 14;
+
+        if (pLocal.x >= -168 && pLocal.x <= 66 && pLocal.z >= 108 && pLocal.z <= 258) {
+          poonglim3Footprints.push(pts);
+          if (isApt || heightM >= 22) {
+            const best = matchPoonglim3Anchor(pLocal.x, pLocal.z);
+            const exactH = best.floors * 2.95;
+            getChunk(cx, cz).group.add(
+              attachDevInfo(
+                buildPoonglim3AptFromFootprint(pts, exactH, best.dong),
+                `풍림3-${best.dong}동-OSM-${w.id}`,
+                exactH,
+                `송도풍림아이원3단지 ${best.dong}동`,
+              ),
+            );
+          } else {
+            getChunk(cx, cz).group.add(
+              attachDevInfo(
+                buildPoonglim3SanggaFromFootprint(pts, cx, cz),
+                `풍림3상가-OSM-${w.id}`,
+                7.8,
+                '풍림아이원 3단지 상가',
+              ),
+            );
+          }
+          bldgCount += 1;
+          continue;
+        }
 
         if (pLocal.x >= 195 && pLocal.x <= 395 && pLocal.z >= 258 && pLocal.z <= 515) {
           poonglim4Footprints.push(pts);
@@ -1318,7 +1357,8 @@ out skel qt;
               this._isInCustomZone(midX, midZ) ||
               this._isInCustomZone(p0.x, p0.z) ||
               this._isInCustomZone(p1.x, p1.z) ||
-              this._isInPoonglim4Zone(midX, midZ)
+              this._isInPoonglim4Zone(midX, midZ) ||
+              this._isInPoonglim3Zone(midX, midZ)
             ) {
               continue;
             }
@@ -1503,7 +1543,7 @@ out skel qt;
         }
         pCx /= pts.length;
         pCz /= pts.length;
-        if (this._isInPoonglim4Zone(pCx, pCz)) continue;
+        if (this._isInPoonglim4Zone(pCx, pCz) || this._isInPoonglim3Zone(pCx, pCz)) continue;
 
         const shape = new THREE.Shape();
         pts.forEach((pt, idx) => {
@@ -1649,6 +1689,13 @@ out skel qt;
       chunk.lights = null;
       chunk.trees = null;
     }
+
+    const p3CenterW = this.parcelLocalToWorld(-50, 185);
+    const p3Landscaping = buildPoonglim3Landscaping({
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: poonglim3Footprints,
+    });
+    getChunk(p3CenterW.x, p3CenterW.z).group.add(p3Landscaping);
 
     const blk4 = (this.roadBlocks || []).find(
       (b) => b.pLocal.x >= 195 && b.pLocal.x <= 395 && b.pLocal.z >= 258 && b.pLocal.z <= 515,
