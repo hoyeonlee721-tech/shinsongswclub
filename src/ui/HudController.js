@@ -136,6 +136,7 @@ export class HudController {
         const srcTag = fromCache ? '캐시' : '실시간';
         status.textContent = `로드 완료 (${srcTag}): 주변 건물 ${bldgCount}개 · 도로 ${roadCount}개`;
         if (credit) credit.classList.add('visible');
+        this._refreshDevBlocks?.();
       } catch (err) {
         status.textContent = `불러오기 실패: ${err.message}`;
       } finally {
@@ -152,17 +153,199 @@ export class HudController {
     const inspector = document.getElementById('dev-inspector');
     const body = document.getElementById('dev-info-body');
     const copyBtn = document.getElementById('dev-copy-btn');
+    const searchForm = document.getElementById('dev-code-search-form');
+    const searchInput = document.getElementById('dev-code-search-input');
+    const scanBlocksBtn = document.getElementById('dev-scan-blocks-btn');
+    const blocksPanel = document.getElementById('dev-blocks-panel');
     if (!toggle || !inspector || !body || !copyBtn) return;
 
     let devEnabled = false;
+    let blocksVisible = false;
+    let selectedBlockCode = null;
     let lastCodeText = '';
     let downPos = null;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
+    const blocksGroup = new THREE.Group();
+    blocksGroup.name = 'DevRoadBlocksOverlay';
+    blocksGroup.visible = false;
+    this.sceneManager.scene.add(blocksGroup);
+
+    const clearBlocksGroup = () => {
+      while (blocksGroup.children.length > 0) {
+        const child = blocksGroup.children[0];
+        blocksGroup.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      }
+    };
+
+    const selectBlock = (blk, fly = false) => {
+      selectedBlockCode = blk.code;
+      const sampleBldgs = blk.buildings.slice(0, 4).map((b) => b.name).join(', ');
+      const roadList = blk.roadNames.slice(0, 4).join(', ') || '-';
+      lastCodeText = `${blk.code} | ${blk.label} | 면적 ${blk.areaM2}m² | 건물 ${blk.buildingCount}동 | pLocal(${blk.pLocal.x}, ${blk.pLocal.z}) | 도로: ${roadList}`;
+      body.innerHTML = `
+        <div><strong>단지 코드:</strong> <code>${blk.code}</code></div>
+        <div><strong>단지/블록명:</strong> ${blk.label}</div>
+        <div><strong>중심 좌표:</strong> pLocal (${blk.pLocal.x}, ${blk.pLocal.z})</div>
+        <div><strong>면적 / 둘레:</strong> ${blk.areaM2.toLocaleString()}m² / ${blk.perimeterM}m</div>
+        <div><strong>포함 건물:</strong> ${blk.buildingCount}동${sampleBldgs ? ` (${sampleBldgs}${blk.buildingCount > 4 ? '…' : ''})` : ''}</div>
+        <div><strong>둘레 도로:</strong> ${roadList}</div>
+      `;
+      copyBtn.disabled = false;
+
+      if (blocksPanel) {
+        blocksPanel.querySelectorAll('.dev-block-item').forEach((el) => {
+          const matched = el.dataset.code === blk.code;
+          el.classList.toggle('selected', matched);
+          if (matched) el.scrollIntoView({ block: 'nearest' });
+        });
+      }
+      blocksGroup.children.forEach((child) => {
+        const b = child.userData?.devBlock;
+        if (!b || !child.material) return;
+        const isSel = b.code === selectedBlockCode;
+        if (child.isMesh) {
+          child.material.opacity = isSel ? 0.38 : 0.16;
+        } else if (child.isLineLoop) {
+          child.material.color.setHex(isSel ? 0xfbbf24 : child.userData.baseHex);
+        }
+      });
+
+      if (fly) {
+        const span = Math.max(70, Math.min(220, Math.sqrt(blk.areaM2) * 1.15));
+        this.sceneManager.flyTo(
+          new THREE.Vector3(blk.centroid.x + span * 0.55, span * 0.95, blk.centroid.z + span * 0.75),
+          new THREE.Vector3(blk.centroid.x, 0, blk.centroid.z),
+          0.85,
+        );
+      }
+    };
+
+    const renderRoadBlocks = () => {
+      clearBlocksGroup();
+      const blocks = this.district.osmLoader ? this.district.osmLoader.getRoadBlocks() : [];
+      if (!blocksPanel) return;
+
+      if (blocks.length === 0) {
+        blocksPanel.innerHTML = '<div class="dev-blocks-summary">감지된 도로 둘러싸인 단지가 없습니다. (OSM 로드 대기 또는 데이터 없음)</div>';
+        return;
+      }
+
+      lastCodeText = JSON.stringify(
+        blocks.map((b) => ({
+          code: b.code,
+          label: b.label,
+          areaM2: b.areaM2,
+          perimeterM: b.perimeterM,
+          buildingCount: b.buildingCount,
+          pLocal: b.pLocal,
+          roads: b.roadNames,
+        })),
+        null,
+        2,
+      );
+      copyBtn.disabled = false;
+
+      blocksPanel.innerHTML = `<div class="dev-blocks-summary">도로로 둘러싸인 단지: 총 ${blocks.length}개 (클릭 시 이동)</div>`;
+
+      blocks.forEach((blk, idx) => {
+        const hue = (idx * 0.61803398875) % 1;
+        const col = new THREE.Color().setHSL(hue, 0.78, 0.56);
+        const baseHex = col.getHex();
+        const isSel = blk.code === selectedBlockCode;
+
+        const shape = new THREE.Shape();
+        blk.polygon.forEach((pt, i) => {
+          if (i === 0) shape.moveTo(pt.x, -pt.z);
+          else shape.lineTo(pt.x, -pt.z);
+        });
+        shape.closePath();
+
+        const padGeo = new THREE.ShapeGeometry(shape);
+        const padMat = new THREE.MeshBasicMaterial({
+          color: baseHex,
+          transparent: true,
+          opacity: isSel ? 0.38 : 0.16,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const padMesh = new THREE.Mesh(padGeo, padMat);
+        padMesh.rotation.x = -Math.PI / 2;
+        padMesh.position.y = 0.55;
+        padMesh.userData.devBlock = blk;
+        padMesh.userData.baseHex = baseHex;
+        blocksGroup.add(padMesh);
+
+        const linePts = blk.polygon.map((pt) => new THREE.Vector3(pt.x, 0.72, pt.z));
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+        const lineMat = new THREE.LineBasicMaterial({ color: isSel ? 0xfbbf24 : baseHex });
+        const lineLoop = new THREE.LineLoop(lineGeo, lineMat);
+        lineLoop.userData.devBlock = blk;
+        lineLoop.userData.baseHex = baseHex;
+        blocksGroup.add(lineLoop);
+
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `dev-block-item${isSel ? ' selected' : ''}`;
+        item.dataset.code = blk.code;
+        item.innerHTML = `
+          <span class="dev-block-item-title">[${blk.code}] ${blk.label}</span>
+          <span class="dev-block-item-meta">${blk.areaM2.toLocaleString()}m² · 건물 ${blk.buildingCount}동 · pLocal(${blk.pLocal.x}, ${blk.pLocal.z})</span>
+        `;
+        item.addEventListener('click', () => selectBlock(blk, true));
+        blocksPanel.appendChild(item);
+      });
+    };
+
+    this._refreshDevBlocks = () => {
+      if (blocksVisible) renderRoadBlocks();
+    };
+
+    if (scanBlocksBtn && blocksPanel) {
+      scanBlocksBtn.addEventListener('click', () => {
+        blocksVisible = !blocksVisible;
+        scanBlocksBtn.classList.toggle('active', blocksVisible);
+        blocksPanel.classList.toggle('visible', blocksVisible);
+        blocksGroup.visible = devEnabled && blocksVisible;
+        if (blocksVisible) {
+          renderRoadBlocks();
+        }
+      });
+    }
+
+    if (searchForm && searchInput) {
+      searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = searchInput.value.trim().toUpperCase();
+        searchInput.value = q;
+        if (!/^[A-Z]{3}[0-9]{3}$/.test(q)) {
+          body.innerHTML = '<div class="dev-info-muted">알파벳 3자리 + 숫자 3자리 형식으로 입력해 주세요. (예: <code>AAA001</code>)</div>';
+          return;
+        }
+        const blocks = this.district.osmLoader ? this.district.osmLoader.getRoadBlocks() : [];
+        if (!blocksVisible && scanBlocksBtn && blocksPanel) {
+          blocksVisible = true;
+          scanBlocksBtn.classList.add('active');
+          blocksPanel.classList.add('visible');
+          blocksGroup.visible = devEnabled;
+          renderRoadBlocks();
+        }
+        const found = blocks.find((b) => b.code === q);
+        if (!found) {
+          body.innerHTML = `<div class="dev-info-muted">코드 <code>${q}</code>에 해당하는 단지가 없습니다. (총 ${blocks.length}개)</div>`;
+          return;
+        }
+        selectBlock(found, true);
+      });
+    }
+
     toggle.addEventListener('change', () => {
       devEnabled = toggle.checked;
       inspector.classList.toggle('visible', devEnabled);
+      blocksGroup.visible = devEnabled && blocksVisible;
     });
 
     copyBtn.addEventListener('click', async () => {
@@ -195,13 +378,27 @@ export class HudController {
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, this.sceneManager.camera);
 
-      const targets = [this.district.layers.osm, this.district.layers.buildings, this.district.layers.school, this.district.layers.surroundings].filter(Boolean);
+      const targets = [
+        this.district.layers.osm,
+        this.district.layers.buildings,
+        this.district.layers.school,
+        this.district.layers.surroundings,
+        blocksVisible ? blocksGroup : null,
+      ].filter(Boolean);
       const hits = raycaster.intersectObjects(targets, true);
       if (hits.length === 0) return;
 
+      const blockHit = hits.find((h) => h.object.userData?.devBlock);
+      const buildingHit = hits.find((h) => !h.object.userData?.devBlock);
+      if (!buildingHit && blockHit) {
+        selectBlock(blockHit.object.userData.devBlock, false);
+        return;
+      }
+
+      const primaryHit = buildingHit || hits[0];
       let devInfo = null;
-      let fallbackName = hits[0].object.name || 'building';
-      let cur = hits[0].object;
+      let fallbackName = primaryHit.object.name || 'building';
+      let cur = primaryHit.object;
       while (cur) {
         if (cur.userData && cur.userData.devInfo) {
           devInfo = cur.userData.devInfo;
@@ -220,7 +417,7 @@ export class HudController {
           <div><strong>높이:</strong> ${devInfo.heightM}m (${devInfo.floors}F)</div>
         `;
       } else {
-        const pt = hits[0].point;
+        const pt = primaryHit.point;
         const pLoc = this.district.osmLoader ? this.district.osmLoader.worldToParcelLocal(pt.x, pt.z) : { x: pt.x, z: pt.z };
         const px = Math.round(pLoc.x * 10) / 10;
         const pz = Math.round(pLoc.z * 10) / 10;
