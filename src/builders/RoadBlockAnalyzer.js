@@ -66,6 +66,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= 195 && pLocalX <= 395 && pLocalZ >= 258 && pLocalZ <= 515) {
     return '송도풍림아이원 4단지 (401~413동)';
   }
+  if (pLocalX >= -220 && pLocalX <= -45 && pLocalZ >= 258 && pLocalZ <= 535) {
+    return '송도풍림아이원 6단지 (601~610동)';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
