@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { verifyFirebaseIdToken } from './firebaseAuth.js';
+import { handleMailRequest } from './WorldMailHandler.js';
 
 const INITIAL_INK = 200;
 const MAX_INK = 1000;
@@ -83,6 +84,35 @@ export class GridCanvasRoom extends DurableObject {
           state_json TEXT NOT NULL,
           updated_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS mail_projects (
+          id TEXT PRIMARY KEY,
+          uid TEXT NOT NULL,
+          title TEXT NOT NULL,
+          topic TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'active',
+          score INTEGER,
+          summary TEXT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS mail_letters (
+          id TEXT PRIMARY KEY,
+          uid TEXT NOT NULL,
+          project_id TEXT,
+          direction TEXT NOT NULL,
+          country_id TEXT NOT NULL,
+          researcher_name TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          body TEXT NOT NULL,
+          status TEXT NOT NULL,
+          sent_at INTEGER NOT NULL,
+          arrives_at INTEGER NOT NULL,
+          delivered_at INTEGER,
+          is_wrong INTEGER NOT NULL DEFAULT 0,
+          failure_reason TEXT,
+          reply_to_id TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_mail_letters_uid ON mail_letters(uid, sent_at);
       `);
     });
   }
@@ -234,6 +264,10 @@ export class GridCanvasRoom extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith('/api/mail/')) {
+      return handleMailRequest(request, this.ctx.storage.sql, this.env);
+    }
 
     if (url.pathname === '/api/rail/save' && (request.method === 'GET' || request.method === 'POST')) {
       const authHeader = request.headers.get('Authorization') || '';

@@ -19,7 +19,7 @@ function buildCorsHeaders(request) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Mail-Client-Id',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -65,7 +65,8 @@ export default {
     if (
       url.pathname === '/ws' ||
       url.pathname === '/api/snapshot' ||
-      url.pathname === '/api/rail/save'
+      url.pathname === '/api/rail/save' ||
+      url.pathname.startsWith('/api/mail/')
     ) {
       const stub = env.GRID_ROOM.getByName('global-canvas-v1');
       const res = await stub.fetch(request);
