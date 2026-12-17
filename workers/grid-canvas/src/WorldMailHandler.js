@@ -143,42 +143,75 @@ async function resolveMailActor(request, projectId) {
   throw new Error('AUTH_OR_CLIENT_ID_REQUIRED');
 }
 
+const DEFAULT_AI_MODELS = [
+  'gemma-4-31b-it',
+  'gemma-4-26b-a4b-it',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+];
+
 async function callGeminiText(apiKey, systemPrompt, userPrompt) {
   if (!apiKey) {
     throw new Error('GEMINI_NOT_CONFIGURED');
   }
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemPrompt }],
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: userPrompt }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.85,
-        maxOutputTokens: 700,
-      },
-    }),
-  });
 
-  if (!res.ok) {
+  let lastError = null;
+  for (const model of DEFAULT_AI_MODELS) {
+    const isGemma = model.startsWith('gemma-');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const payload = isGemma
+      ? {
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: `[역할 및 지시사항]\n${systemPrompt}\n\n[요청]\n${userPrompt}` }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.85,
+            maxOutputTokens: 700,
+          },
+        }
+      : {
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.85,
+            maxOutputTokens: 700,
+          },
+        };
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (text.trim()) {
+        return text.trim();
+      }
+      lastError = new Error(`EMPTY_RESPONSE:${model}`);
+      continue;
+    }
+
     const errText = await res.text().catch(() => '');
-    throw new Error(`GEMINI_HTTP_${res.status}:${errText.slice(0, 180)}`);
+    lastError = new Error(`GEMINI_HTTP_${res.status}(${model}):${errText.slice(0, 140)}`);
   }
 
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  return text.trim();
+  throw lastError || new Error('GEMINI_ALL_MODELS_FAILED');
 }
 
 function reconcileUserLetters(sql, uid, nowMs) {
