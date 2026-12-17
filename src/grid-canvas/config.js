@@ -7,7 +7,7 @@ export const CHARGE_AMOUNT_METERS = 10;
 
 // Firebase 웹 앱 설정이 연결되면 아래 값을 채워 Google 로그인을 활성화하세요.
 export const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyAaguS619bvGZ6aVjrIeFe_gH3DDrdTinQ',
+  apiKey: 'AIzaSyBlgjTJsge7IA7a22O69nraanOqi1Nju1g',
   authDomain: 'shinsong-sw.firebaseapp.com',
   projectId: 'shinsong-sw',
   storageBucket: 'shinsong-sw.firebasestorage.app',
