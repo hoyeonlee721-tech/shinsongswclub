@@ -23,6 +23,10 @@ import {
   buildAAA008BuildingFromFootprint,
   buildCommercialDistrictLandscaping,
 } from './CommercialBlocksBuilder.js';
+import {
+  buildShinsongSchoolBuildingFromFootprint,
+  buildShinsongSchoolsLandscaping,
+} from './ShinsongSchoolsBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -932,6 +936,11 @@ export class OsmCityLoader {
     return in006 || in008;
   }
 
+  _isInShinsongSchoolsZone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -144 && p.x <= 129 && p.z >= 542 && p.z <= 650;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1254,6 +1263,20 @@ out skel qt;
               ? 42
               : 14;
 
+        if (pLocal.x >= -140 && pLocal.x <= 129 && pLocal.z >= 542 && pLocal.z <= 650) {
+          const builtSchool = buildShinsongSchoolBuildingFromFootprint(pts, cx, cz, w.id, pLocal);
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              builtSchool.group,
+              `학교036-OSM-${w.id}`,
+              builtSchool.heightM,
+              builtSchool.name,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+
         if (pLocal.x >= -240 && pLocal.x <= -178 && pLocal.z >= -100 && pLocal.z <= 100) {
           const h6 = !Number.isNaN(rawH)
             ? rawH
@@ -1434,7 +1457,8 @@ out skel qt;
               this._isInPoonglim4Zone(midX, midZ) ||
               this._isInPoonglim3Zone(midX, midZ) ||
               this._isInPoonglim6Zone(midX, midZ) ||
-              this._isInAAA006Or008Zone(midX, midZ)
+              this._isInAAA006Or008Zone(midX, midZ) ||
+              this._isInShinsongSchoolsZone(midX, midZ)
             ) {
               continue;
             }
@@ -1776,6 +1800,13 @@ out skel qt;
     const blk6 = (this.roadBlocks || []).find(
       (b) => b.pLocal.x >= -220 && b.pLocal.x <= -45 && b.pLocal.z >= 258 && b.pLocal.z <= 535,
     );
+    const schoolsCenterW = this.parcelLocalToWorld(-12, 600);
+    getChunk(schoolsCenterW.x, schoolsCenterW.z).group.add(
+      buildShinsongSchoolsLandscaping({
+        parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      }),
+    );
+
     const blk006 = (this.roadBlocks || []).find(
       (b) => b.pLocal.x >= -240 && b.pLocal.x <= -178 && b.pLocal.z >= -100 && b.pLocal.z <= 100,
     );

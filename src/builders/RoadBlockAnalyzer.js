@@ -75,6 +75,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -236 && pLocalX <= -176 && pLocalZ >= 122 && pLocalZ <= 258) {
     return '송도동우체국 · 송도1동행정복지센터 · 교회단지';
   }
+  if (pLocalX >= -145 && pLocalX <= 135 && pLocalZ >= 540 && pLocalZ <= 690) {
+    return '신송중학교 · 인천신송초등학교 · 신송공원';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
