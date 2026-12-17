@@ -420,7 +420,8 @@ function buildTexturedWing(pts, wallH, frontMat, sideMat, roofColor, roofKind = 
       );
       arch.rotation.z = Math.PI / 2;
       if (!alongX) arch.rotation.y = Math.PI / 2;
-      arch.scale.set(1, 0.28, 1);
+      // Local +X maps to world +Y after rotation.z = PI/2, so scale.x flattens arch height
+      arch.scale.set(0.24, 1, 1);
       arch.position.set(cx, wallH, cz);
       arch.castShadow = true;
       g.add(arch);
