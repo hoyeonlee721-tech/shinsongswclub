@@ -18,6 +18,11 @@ import {
   buildPoonglim6Landscaping,
   matchPoonglim6Anchor,
 } from './Poonglim6Builder.js';
+import {
+  buildAAA006BuildingFromFootprint,
+  buildAAA008BuildingFromFootprint,
+  buildCommercialDistrictLandscaping,
+} from './CommercialBlocksBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -920,6 +925,13 @@ export class OsmCityLoader {
     return p.x >= -216 && p.x <= -45 && p.z >= 262 && p.z <= 530;
   }
 
+  _isInAAA006Or008Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    const in006 = p.x >= -238 && p.x <= -180 && p.z >= -98 && p.z <= 96;
+    const in008 = p.x >= -234 && p.x <= -178 && p.z >= 124 && p.z <= 256;
+    return in006 || in008;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1168,6 +1180,9 @@ out skel qt;
       if (pts.length < 2) continue;
 
       if (w.tags.building && pts.length >= 3) {
+        // Deduplicate overlapping OSM footprints in AAA006 NW corner
+        if (w.id === 448335838 || w.id === 448335839) continue;
+
         // Shift Eoullim 102동 (370234199) and 110동 (370234200) off the N-S walkway into open lawn
         if (w.id === 370234199 || w.id === 370234200) {
           const dxL = 21;
@@ -1238,6 +1253,38 @@ out skel qt;
             : isApt
               ? 42
               : 14;
+
+        if (pLocal.x >= -240 && pLocal.x <= -178 && pLocal.z >= -100 && pLocal.z <= 100) {
+          const h6 = !Number.isNaN(rawH)
+            ? rawH
+            : !Number.isNaN(levels)
+              ? levels * 3.1
+              : 15.5;
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              buildAAA006BuildingFromFootprint(pts, h6, pLocal, w.tags.name || ''),
+              `상가006-OSM-${w.id}`,
+              h6,
+              w.tags.name || '상가 빌딩 (AAA006)',
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+
+        if (pLocal.x >= -236 && pLocal.x <= -176 && pLocal.z >= 122 && pLocal.z <= 258) {
+          const built8 = buildAAA008BuildingFromFootprint(pts, cx, cz, w.id, pLocal);
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built8.group,
+              `공공008-OSM-${w.id}`,
+              built8.heightM,
+              w.tags.name || '공공·종교시설 (AAA008)',
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
 
         if (pLocal.x >= -168 && pLocal.x <= 66 && pLocal.z >= 108 && pLocal.z <= 258) {
           poonglim3Footprints.push(pts);
@@ -1386,7 +1433,8 @@ out skel qt;
               this._isInCustomZone(p1.x, p1.z) ||
               this._isInPoonglim4Zone(midX, midZ) ||
               this._isInPoonglim3Zone(midX, midZ) ||
-              this._isInPoonglim6Zone(midX, midZ)
+              this._isInPoonglim6Zone(midX, midZ) ||
+              this._isInAAA006Or008Zone(midX, midZ)
             ) {
               continue;
             }
@@ -1727,6 +1775,20 @@ out skel qt;
 
     const blk6 = (this.roadBlocks || []).find(
       (b) => b.pLocal.x >= -220 && b.pLocal.x <= -45 && b.pLocal.z >= 258 && b.pLocal.z <= 535,
+    );
+    const blk006 = (this.roadBlocks || []).find(
+      (b) => b.pLocal.x >= -240 && b.pLocal.x <= -178 && b.pLocal.z >= -100 && b.pLocal.z <= 100,
+    );
+    const blk008 = (this.roadBlocks || []).find(
+      (b) => b.pLocal.x >= -236 && b.pLocal.x <= -176 && b.pLocal.z >= 122 && b.pLocal.z <= 258,
+    );
+    const commCenterW = this.parcelLocalToWorld(-212, 95);
+    getChunk(commCenterW.x, commCenterW.z).group.add(
+      buildCommercialDistrictLandscaping({
+        aaa006Polygon: blk006?.polygon || null,
+        aaa008Polygon: blk008?.polygon || null,
+        parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      }),
     );
     const p6CenterW = this.parcelLocalToWorld(-125.7, 402.1);
     const p6Landscaping = buildPoonglim6Landscaping({

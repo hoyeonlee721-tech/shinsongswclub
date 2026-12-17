@@ -69,6 +69,12 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -220 && pLocalX <= -45 && pLocalZ >= 258 && pLocalZ <= 535) {
     return '송도풍림아이원 6단지 (601~610동)';
   }
+  if (pLocalX >= -240 && pLocalX <= -178 && pLocalZ >= -100 && pLocalZ <= 100) {
+    return '센트럴프라자 · 세진프라자 상가단지';
+  }
+  if (pLocalX >= -236 && pLocalX <= -176 && pLocalZ >= 122 && pLocalZ <= 258) {
+    return '송도동우체국 · 송도1동행정복지센터 · 교회단지';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
