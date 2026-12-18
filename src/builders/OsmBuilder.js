@@ -27,6 +27,11 @@ import {
   buildShinsongSchoolBuildingFromFootprint,
   buildShinsongSchoolsLandscaping,
 } from './ShinsongSchoolsBuilder.js';
+import {
+  buildHillstateAptFromFootprint,
+  buildHillstateLandscaping,
+  matchHillstateAnchor,
+} from './HillstateBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -1175,6 +1180,7 @@ out skel qt;
     const poonglim3Footprints = [];
     const poonglim4Footprints = [];
     const poonglim6Footprints = [];
+    const hillstateFootprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1262,6 +1268,22 @@ out skel qt;
             : isApt
               ? 42
               : 14;
+
+        if (pLocal.x >= -190 && pLocal.x <= 210 && pLocal.z >= -418 && pLocal.z <= -305) {
+          hillstateFootprints.push(pts);
+          const best = matchHillstateAnchor(pLocal.x, pLocal.z);
+          const exactH = best.floors * 2.95;
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              buildHillstateAptFromFootprint(pts, exactH, best.dong, best.complex, best.floors),
+              `힐스테이트-${best.dong}동-OSM-${w.id}`,
+              exactH,
+              `송도힐스테이트 ${best.complex}단지 ${best.dong}동`,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
 
         if (pLocal.x >= -140 && pLocal.x <= 129 && pLocal.z >= 542 && pLocal.z <= 650) {
           const builtSchool = buildShinsongSchoolBuildingFromFootprint(pts, cx, cz, w.id, pLocal);
@@ -1839,6 +1861,19 @@ out skel qt;
       buildingFootprints: poonglim4Footprints,
     });
     getChunk(p4CenterW.x, p4CenterW.z).group.add(p4Landscaping);
+
+    const blk13 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA013' ||
+        (b.pLocal.x >= -60 && b.pLocal.x <= 40 && b.pLocal.z >= -395 && b.pLocal.z <= -325),
+    );
+    const hsCenterW = this.parcelLocalToWorld(32, -365);
+    const hsLandscaping = buildHillstateLandscaping({
+      blockPolygon: blk13?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: hillstateFootprints,
+    });
+    getChunk(hsCenterW.x, hsCenterW.z).group.add(hsLandscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };

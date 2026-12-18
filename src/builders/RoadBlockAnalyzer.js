@@ -78,6 +78,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -145 && pLocalX <= 135 && pLocalZ >= 540 && pLocalZ <= 690) {
     return '신송중학교 · 인천신송초등학교 · 신송공원';
   }
+  if (pLocalX >= -190 && pLocalX <= 210 && pLocalZ >= -418 && pLocalZ <= -305) {
+    return '송도힐스테이트 3·4·5단지 (301~502동)';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
