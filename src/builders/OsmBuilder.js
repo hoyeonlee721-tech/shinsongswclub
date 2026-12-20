@@ -32,6 +32,12 @@ import {
   buildHillstateLandscaping,
   matchHillstateAnchor,
 } from './HillstateBuilder.js';
+import {
+  buildFirstWorldBuildingFromFootprint,
+  buildFirstWorldDong1,
+  buildFirstWorldLandscaping,
+  matchFirstWorldAnchor,
+} from './FirstWorldBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -946,6 +952,11 @@ export class OsmCityLoader {
     return p.x >= -144 && p.x <= 129 && p.z >= 542 && p.z <= 650;
   }
 
+  _isInFirstWorldZone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -565 && p.x <= -260 && p.z >= -276 && p.z <= 106;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1181,6 +1192,8 @@ out skel qt;
     const poonglim4Footprints = [];
     const poonglim6Footprints = [];
     const hillstateFootprints = [];
+    const firstWorldFootprints = [];
+    let hasFirstWorldDong1 = false;
 
     for (const w of ways) {
       const pts = [];
@@ -1233,7 +1246,7 @@ out skel qt;
         const levels = parseFloat(w.tags['building:levels']);
         const isApt = w.tags.building === 'apartments' || w.tags.building === 'residential';
         const pLocal = this.worldToParcelLocal(cx, cz);
-        const attachDevInfo = (obj, code, usedH, extraName = '') => {
+        const attachDevInfo = (obj, code, usedH, extraName = '', exactFloors = null) => {
           obj.userData.devInfo = {
             code,
             name: extraName || w.tags.name || w.tags['addr:housenumber'] || w.tags.building || 'building',
@@ -1241,7 +1254,7 @@ out skel qt;
             pLocalX: Math.round(pLocal.x * 10) / 10,
             pLocalZ: Math.round(pLocal.z * 10) / 10,
             heightM: Math.round(usedH * 10) / 10,
-            floors: Math.max(1, Math.round(usedH / 2.95)),
+            floors: exactFloors || Math.max(1, Math.round(usedH / 2.95)),
           };
           return obj;
         };
@@ -1268,6 +1281,24 @@ out skel qt;
             : isApt
               ? 42
               : 14;
+
+        if (pLocal.x >= -575 && pLocal.x <= -252 && pLocal.z >= -285 && pLocal.z <= 118) {
+          firstWorldFootprints.push(pts);
+          const best = matchFirstWorldAnchor(pLocal.x, pLocal.z, w.id);
+          if (best.dong === '1') hasFirstWorldDong1 = true;
+          const labelSuffix = best.dong.endsWith('상가') ? best.dong : `${best.dong}동`;
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              buildFirstWorldBuildingFromFootprint(pts, best),
+              `퍼스트월드-${labelSuffix}-OSM-${w.id}`,
+              best.heightM,
+              `송도 더샵 퍼스트월드 ${labelSuffix}`,
+              best.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
 
         if (pLocal.x >= -190 && pLocal.x <= 210 && pLocal.z >= -418 && pLocal.z <= -305) {
           hillstateFootprints.push(pts);
@@ -1480,7 +1511,8 @@ out skel qt;
               this._isInPoonglim3Zone(midX, midZ) ||
               this._isInPoonglim6Zone(midX, midZ) ||
               this._isInAAA006Or008Zone(midX, midZ) ||
-              this._isInShinsongSchoolsZone(midX, midZ)
+              this._isInShinsongSchoolsZone(midX, midZ) ||
+              this._isInFirstWorldZone(midX, midZ)
             ) {
               continue;
             }
@@ -1874,6 +1906,38 @@ out skel qt;
       buildingFootprints: hillstateFootprints,
     });
     getChunk(hsCenterW.x, hsCenterW.z).group.add(hsLandscaping);
+
+    if (!hasFirstWorldDong1) {
+      const dong1 = buildFirstWorldDong1({
+        latLonToWorld: (lat, lon) => this.latLonToWorld(lat, lon),
+      });
+      firstWorldFootprints.push(dong1.footprint);
+      const d1Local = this.worldToParcelLocal(dong1.cx, dong1.cz);
+      dong1.group.userData.devInfo = {
+        code: '퍼스트월드-1동-REL-5488678',
+        name: '송도 더샵 퍼스트월드 1동',
+        osmId: 'relation/5488678 (way/314588044)',
+        pLocalX: Math.round(d1Local.x * 10) / 10,
+        pLocalZ: Math.round(d1Local.z * 10) / 10,
+        heightM: dong1.anchor.heightM,
+        floors: dong1.anchor.floors,
+      };
+      getChunk(dong1.cx, dong1.cz).group.add(dong1.group);
+      bldgCount += 1;
+    }
+
+    const blk15 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA015' ||
+        (b.pLocal.x >= -465 && b.pLocal.x <= -365 && b.pLocal.z >= -145 && b.pLocal.z <= -35),
+    );
+    const fwCenterW = this.parcelLocalToWorld(-414, -85);
+    const fwLandscaping = buildFirstWorldLandscaping({
+      blockPolygon: blk15?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: firstWorldFootprints,
+    });
+    getChunk(fwCenterW.x, fwCenterW.z).group.add(fwLandscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };

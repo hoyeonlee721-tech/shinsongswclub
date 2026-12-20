@@ -81,6 +81,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -190 && pLocalX <= 210 && pLocalZ >= -418 && pLocalZ <= -305) {
     return '송도힐스테이트 3·4·5단지 (301~502동)';
   }
+  if (pLocalX >= -590 && pLocalX <= -245 && pLocalZ >= -295 && pLocalZ <= 130) {
+    return '송도 더샵 퍼스트월드 (1~6동 · A~H동)';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
