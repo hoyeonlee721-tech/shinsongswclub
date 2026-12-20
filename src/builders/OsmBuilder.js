@@ -32,12 +32,6 @@ import {
   buildHillstateLandscaping,
   matchHillstateAnchor,
 } from './HillstateBuilder.js';
-import {
-  buildFirstWorldBuildingFromFootprint,
-  buildFirstWorldDong1,
-  buildFirstWorldLandscaping,
-  matchFirstWorldAnchor,
-} from './FirstWorldBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -1192,8 +1186,6 @@ out skel qt;
     const poonglim4Footprints = [];
     const poonglim6Footprints = [];
     const hillstateFootprints = [];
-    const firstWorldFootprints = [];
-    let hasFirstWorldDong1 = false;
 
     for (const w of ways) {
       const pts = [];
@@ -1282,21 +1274,8 @@ out skel qt;
               ? 42
               : 14;
 
+        // AAA015 (송도 더샵 퍼스트월드) is built standalone in DistrictLoader via FirstWorldBuilder.js
         if (pLocal.x >= -575 && pLocal.x <= -252 && pLocal.z >= -285 && pLocal.z <= 118) {
-          firstWorldFootprints.push(pts);
-          const best = matchFirstWorldAnchor(pLocal.x, pLocal.z, w.id);
-          if (best.dong === '1') hasFirstWorldDong1 = true;
-          const labelSuffix = best.dong.endsWith('상가') ? best.dong : `${best.dong}동`;
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              buildFirstWorldBuildingFromFootprint(pts, best),
-              `퍼스트월드-${labelSuffix}-OSM-${w.id}`,
-              best.heightM,
-              `송도 더샵 퍼스트월드 ${labelSuffix}`,
-              best.floors,
-            ),
-          );
-          bldgCount += 1;
           continue;
         }
 
@@ -1906,38 +1885,6 @@ out skel qt;
       buildingFootprints: hillstateFootprints,
     });
     getChunk(hsCenterW.x, hsCenterW.z).group.add(hsLandscaping);
-
-    if (!hasFirstWorldDong1) {
-      const dong1 = buildFirstWorldDong1({
-        latLonToWorld: (lat, lon) => this.latLonToWorld(lat, lon),
-      });
-      firstWorldFootprints.push(dong1.footprint);
-      const d1Local = this.worldToParcelLocal(dong1.cx, dong1.cz);
-      dong1.group.userData.devInfo = {
-        code: '퍼스트월드-1동-REL-5488678',
-        name: '송도 더샵 퍼스트월드 1동',
-        osmId: 'relation/5488678 (way/314588044)',
-        pLocalX: Math.round(d1Local.x * 10) / 10,
-        pLocalZ: Math.round(d1Local.z * 10) / 10,
-        heightM: dong1.anchor.heightM,
-        floors: dong1.anchor.floors,
-      };
-      getChunk(dong1.cx, dong1.cz).group.add(dong1.group);
-      bldgCount += 1;
-    }
-
-    const blk15 = (this.roadBlocks || []).find(
-      (b) =>
-        b.code === 'AAA015' ||
-        (b.pLocal.x >= -465 && b.pLocal.x <= -365 && b.pLocal.z >= -145 && b.pLocal.z <= -35),
-    );
-    const fwCenterW = this.parcelLocalToWorld(-414, -85);
-    const fwLandscaping = buildFirstWorldLandscaping({
-      blockPolygon: blk15?.polygon || null,
-      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
-      buildingFootprints: firstWorldFootprints,
-    });
-    getChunk(fwCenterW.x, fwCenterW.z).group.add(fwLandscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };

@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 
 const fwTowerTexCache = new Map();
-const fwWingTexCache = new Map();
-let fwSanggaGTexCache = null;
-let fwSanggaHTexCache = null;
+const fwGridTexCache = new Map();
+let fwSandstoneTexCache = null;
+let fwTealRetailTexCache = null;
 let fwHelipadTexCache = null;
-let fwPlayTexCache = null;
-let fwCourtTexCache = null;
 let fwPaverTexCache = null;
+let fwPlayTexCache = null;
 let fwParkingTexCache = null;
 
 function seededRand(seed) {
@@ -19,137 +18,62 @@ function seededRand(seed) {
   };
 }
 
-/**
- * Exact OSM outer ring coordinates of 1동 (relation/5488678 -> way/314588044).
- * Overpass way["building"] skips 1동 because its tags reside on the multipolygon relation.
- */
-const DONG1_LAT_LON = [
-  [37.3911579, 126.6460556],
-  [37.3909054, 126.6464006],
-  [37.3908279, 126.6465078],
-  [37.3909387, 126.6466366],
-  [37.3910200, 126.6465334],
-  [37.3911322, 126.6466635],
-  [37.3913847, 126.6463186],
-];
-
-/**
- * Songdo The Sharp First World (송도 더샵 퍼스트월드, AAA015) building inventory
- * verified via Overpass OSM, Namuwiki, and Kakao Map (2026-08 Roadview / Skyview).
- */
-export const FIRST_WORLD_ANCHORS = [
-  { dong: '1', kind: 'tower', floors: 64, heightM: 237, helipad: true, wayId: 314588044, x: -514.0, z: -204.0 },
-  { dong: '2', kind: 'slab', floors: 26, heightM: 88, helipad: false, wayId: 314588046, x: -437.2, z: -171.3 },
-  { dong: '3', kind: 'tower', floors: 64, heightM: 237, helipad: true, wayId: 314588047, x: -346.4, z: -139.7 },
-  { dong: '4', kind: 'tower', floors: 64, heightM: 237, helipad: true, wayId: 314588048, x: -475.7, z: -17.0 },
-  { dong: '5', kind: 'slab', floors: 26, heightM: 88, helipad: false, wayId: 314588052, x: -355.3, z: -0.1 },
-  { dong: '6', kind: 'tower', floors: 64, heightM: 237, helipad: true, wayId: 314588053, x: -303.5, z: 53.9 },
-  { dong: 'A', kind: 'podium-wing', floors: 7, heightM: 24, helipad: false, wayId: 314588045, x: -452.5, z: -249.8 },
-  { dong: 'B', kind: 'podium-wing', floors: 7, heightM: 24, helipad: false, wayId: 376797432, x: -349.8, z: -249.5 },
-  { dong: 'C', kind: 'officetel', floors: 22, heightM: 68, helipad: false, wayId: 314588043, x: -299.0, z: -209.1 },
-  { dong: 'D', kind: 'podium-wing', floors: 7, heightM: 26, helipad: false, wayId: 314588054, x: -361.9, z: 84.7 },
-  { dong: 'E', kind: 'podium-wing', floors: 8, heightM: 30, helipad: false, wayId: 376922765, x: -461.7, z: 84.0 },
-  { dong: 'F', kind: 'officetel', floors: 22, heightM: 74, helipad: false, wayId: 314588049, x: -517.0, z: 48.4 },
-  { dong: 'G상가', kind: 'sangga-g', floors: 5, heightM: 20, helipad: false, wayId: 314588050, x: -500.7, z: -91.8 },
-  { dong: 'H상가', kind: 'sangga-h', floors: 5, heightM: 22, helipad: false, wayId: 314588051, x: -308.6, z: -74.5 },
-  { dong: 'I', kind: 'slab', floors: 26, heightM: 88, helipad: false, wayId: 314589313, x: -420.3, z: -125.5 },
-];
-
-export function matchFirstWorldAnchor(pLocalX, pLocalZ, wayId = null) {
-  if (wayId) {
-    const exact = FIRST_WORLD_ANCHORS.find((a) => a.wayId === wayId);
-    if (exact) return exact;
-  }
-  let best = FIRST_WORLD_ANCHORS[0];
-  let bestDist = Infinity;
-  for (const a of FIRST_WORLD_ANCHORS) {
-    const d = Math.hypot(pLocalX - a.x, pLocalZ - a.z);
-    if (d < bestDist) {
-      bestDist = d;
-      best = a;
-    }
-  }
-  return best;
+function attachDevInfo(obj, code, heightM, name, floors) {
+  obj.userData.devInfo = {
+    code,
+    name,
+    heightM: Number(heightM.toFixed(1)),
+    floors,
+  };
+  return obj;
 }
 
 /**
- * 2026-08 Kakao Roadview verified high-rise tower & slab facade:
- * - Warm cream / off-white grid cladding (#ebe5d9) or cool metallic-gray accent wing (#8c97a4)
- * - Reflective blue-green / teal curtain-wall glazing (#355f6f) with horizontal mullions
- * - Mechanical refuge louver bands & 1F-2F marble/dark-glass hotel-style podium
+ * 2026-08 Roadview verified 64F super-tall tower facade (1, 3, 4, 6동):
+ * - Blue-gray / greenish-blue reflective curtain-wall glazing (#365b6b)
+ * - Crisp silver-gray / light-cream vertical structural fins & corner piers
+ * - Thin horizontal mullions & mechanical refuge louver bands
  */
-function createFirstWorldTowerTexture(floors = 64, metallicWing = false) {
-  const key = `${floors}-${metallicWing ? 'metal' : 'cream'}`;
+function createSuperTowerTexture(floors = 64, warmPiers = false) {
+  const key = `${floors}-${warmPiers ? 'warm' : 'silver'}`;
   if (fwTowerTexCache.has(key)) return fwTowerTexCache.get(key);
 
   const wPx = 512;
-  const hPx = floors >= 40 ? 2048 : 1024;
+  const hPx = 2048;
   const canvas = document.createElement('canvas');
   canvas.width = wPx;
   canvas.height = hPx;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = metallicWing ? '#8e99a6' : '#ebe5d9';
+  // Blue-gray / greenish-blue reflective curtain wall
+  ctx.fillStyle = '#365b6b';
   ctx.fillRect(0, 0, wPx, hPx);
 
-  const fCount = Math.max(18, floors);
-  const floorH = hPx / fCount;
-  const podiumTop = hPx - floorH * 2.4;
+  const floorH = hPx / floors;
+  const pierColor = warmPiers ? '#e5dfd3' : '#d4dae2';
 
-  // Vertical structural frame columns (KPF traditional Korean wall grid motif)
-  const bayCols = 4;
-  const bayW = wPx / bayCols;
-  for (let b = 0; b < bayCols; b += 1) {
-    const bx = b * bayW;
-    ctx.fillStyle = metallicWing ? '#717d8a' : '#d8d0c2';
-    ctx.fillRect(bx, 0, 8, podiumTop);
-    ctx.fillRect(bx + bayW - 8, 0, 8, podiumTop);
+  // Crisp vertical structural piers & mullions
+  ctx.fillStyle = pierColor;
+  ctx.fillRect(0, 0, 42, hPx);
+  ctx.fillRect(wPx - 42, 0, 42, hPx);
+  ctx.fillRect(wPx * 0.46, 0, 36, hPx);
+
+  for (let x = 68; x < wPx - 50; x += 48) {
+    ctx.fillStyle = 'rgba(218, 226, 235, 0.72)';
+    ctx.fillRect(x, 0, 6, hPx);
   }
 
-  // 1F-2F hotel-style marble & dark-glass lobby podium
-  ctx.fillStyle = '#c8bca9';
-  ctx.fillRect(0, podiumTop, wPx, hPx - podiumTop);
-  ctx.fillStyle = '#24323f';
-  ctx.fillRect(14, podiumTop + 8, wPx - 28, hPx - podiumTop - 16);
-  ctx.fillStyle = 'rgba(253, 230, 138, 0.22)';
-  for (let b = 0; b < bayCols; b += 1) {
-    ctx.fillRect(b * bayW + 16, podiumTop + 14, bayW - 32, hPx - podiumTop - 28);
-  }
-
-  for (let f = 0; f < fCount; f += 1) {
+  for (let f = 0; f < floors; f += 1) {
     const y = f * floorH;
-    if (y >= podiumTop - 2) continue;
-
-    const isMech = fCount >= 40 && (f === 21 || f === 42);
-    // Horizontal grid spandrel
-    ctx.fillStyle = metallicWing ? '#66717d' : '#dcd3c4';
-    ctx.fillRect(0, y, wPx, Math.max(2, floorH * 0.18));
-
-    for (let b = 0; b < bayCols; b += 1) {
-      const gx = b * bayW + 9;
-      const gw = bayW - 18;
-      const gy = y + floorH * 0.18;
-      const gh = floorH * 0.74;
-
-      if (isMech) {
-        // Mechanical / refuge louver floor
-        ctx.fillStyle = '#525d69';
-        ctx.fillRect(gx, gy, gw, gh);
-        ctx.fillStyle = '#73808e';
-        for (let lx = gx + 6; lx < gx + gw - 4; lx += 10) {
-          ctx.fillRect(lx, gy + 2, 4, gh - 4);
-        }
-      } else {
-        // Blue-green reflective curtain-wall glass
-        ctx.fillStyle = metallicWing ? '#325868' : '#3a6676';
-        ctx.fillRect(gx, gy, gw, gh);
-        ctx.fillStyle = 'rgba(155, 212, 228, 0.26)';
-        ctx.fillRect(gx + 3, gy + 2, gw * 0.44, gh * 0.6);
-        // Thin dark vertical mullions
-        ctx.fillStyle = '#253845';
-        ctx.fillRect(gx + gw * 0.33, gy, 2, gh);
-        ctx.fillRect(gx + gw * 0.67, gy, 2, gh);
-      }
+    const isRefuge = f === 20 || f === 42;
+    if (isRefuge) {
+      ctx.fillStyle = '#526273';
+      ctx.fillRect(42, y, wPx - 84, floorH);
+    } else {
+      ctx.fillStyle = 'rgba(135, 194, 214, 0.25)';
+      ctx.fillRect(48, y + floorH * 0.16, wPx - 96, floorH * 0.48);
+      ctx.fillStyle = 'rgba(222, 228, 235, 0.65)';
+      ctx.fillRect(0, y + floorH * 0.78, wPx, Math.max(2, floorH * 0.2));
     }
   }
 
@@ -157,107 +81,40 @@ function createFirstWorldTowerTexture(floors = 64, metallicWing = false) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
   fwTowerTexCache.set(key, tex);
   return tex;
 }
 
 /**
- * 2026-08 Kakao Roadview verified perimeter wing facade (A~F동):
- * - 1F-2F: dark-framed retail & lobby curtain wall glass
- * - 3F-4F (or up to 7F): warm golden-ochre horizontally ribbed stone/terracotta cladding (#c9a362)
- *   with narrow vertical blue-green glass slits
- * - 5F+: (on 22F C동/F동) blue-green curtain-wall band + warm cream grid upper shaft
+ * 2026-08 Roadview verified precast cream grid facade (2동, 5동, 오피스텔, F동 mid-wing):
+ * - Deep warm cream / off-white precast grid (#e8e0cf) creating shadow boxes
+ * - Sky-blue / blue-gray reflective glass (#416f8c)
  */
-function createFirstWorldPodiumWingTexture(floors = 7, dongLabel = 'A') {
-  const key = `${floors}-${dongLabel}`;
-  if (fwWingTexCache.has(key)) return fwWingTexCache.get(key);
+function createCreamGridTexture(floors = 26) {
+  if (fwGridTexCache.has(floors)) return fwGridTexCache.get(floors);
 
-  const wPx = 1024;
-  const hPx = floors > 12 ? 1024 : 512;
+  const wPx = 512;
+  const hPx = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = wPx;
   canvas.height = hPx;
   const ctx = canvas.getContext('2d');
 
-  const fCount = Math.max(6, floors);
-  const floorH = hPx / fCount;
-  const p2Top = hPx - floorH * 2;
-  const p4Top = hPx - floorH * 4.5;
-
-  // Upper base: cream grid for tall officetels (C/F), ochre panel for 7-8F wings (A/B/D/E)
-  ctx.fillStyle = fCount > 12 ? '#ebe5d9' : '#c9a362';
+  ctx.fillStyle = '#e8e0cf';
   ctx.fillRect(0, 0, wPx, hPx);
 
-  // Warm golden-ochre horizontally ribbed 3F-4F band
-  const ochreTop = fCount > 12 ? p4Top : 0;
-  ctx.fillStyle = '#c9a362';
-  ctx.fillRect(0, ochreTop, wPx, p2Top - ochreTop);
-  ctx.fillStyle = 'rgba(130, 88, 38, 0.28)';
-  for (let y = ochreTop; y < p2Top; y += 8) {
-    ctx.fillRect(0, y, wPx, 2);
-  }
-
-  // 1F-2F Dark-framed retail glass & stone columns
-  ctx.fillStyle = '#c4b8a6';
-  ctx.fillRect(0, p2Top, wPx, hPx - p2Top);
-  ctx.fillStyle = '#253846';
-  ctx.fillRect(0, p2Top + 6, wPx, hPx - p2Top - 10);
-
+  const floorH = hPx / floors;
   const cols = 6;
   const colW = wPx / cols;
-  for (let c = 0; c < cols; c += 1) {
-    const cx = c * colW;
-    ctx.fillStyle = '#c4b8a6';
-    ctx.fillRect(cx, p2Top, 16, hPx - p2Top);
-    ctx.fillStyle = 'rgba(165, 216, 232, 0.24)';
-    ctx.fillRect(cx + 22, p2Top + 14, colW - 36, (hPx - p2Top) * 0.44);
-    ctx.fillStyle = 'rgba(253, 224, 138, 0.22)';
-    ctx.fillRect(cx + 22, p2Top + (hPx - p2Top) * 0.56, colW - 36, (hPx - p2Top) * 0.36);
 
-    // Subtle ground-floor tenant signboard
-    if (c === 1 || c === 4) {
-      ctx.fillStyle = dongLabel === 'F' || dongLabel === 'C' ? '#15803d' : '#1e293b';
-      ctx.fillRect(cx + 24, hPx - floorH * 0.92, colW - 44, 18);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 11px "Malgun Gothic", sans-serif';
-      ctx.textAlign = 'center';
-      const signText =
-        dongLabel === 'F'
-          ? 'CU 송도포스코2호점'
-          : dongLabel === 'C'
-            ? 'GS25 퍼스트월드점'
-            : 'FIRST WORLD ARCADE';
-      ctx.fillText(signText, cx + colW * 0.5, hPx - floorH * 0.92 + 13);
-    }
-  }
-
-  // Narrow vertical blue-green glass slits through the ochre 3F-4F cladding
-  for (let c = 0; c < cols; c += 1) {
-    const sx = c * colW + colW * 0.62;
-    ctx.fillStyle = '#335d6e';
-    ctx.fillRect(sx, ochreTop + 6, colW * 0.2, p2Top - ochreTop - 12);
-    ctx.fillStyle = 'rgba(165, 216, 232, 0.26)';
-    ctx.fillRect(sx + 3, ochreTop + 8, colW * 0.08, p2Top - ochreTop - 16);
-  }
-
-  // Upper 5F+ curtain wall for 22F officetel wings (C동, F동)
-  if (fCount > 12) {
-    for (let f = 0; f < fCount; f += 1) {
-      const y = f * floorH;
-      if (y >= ochreTop - 2) continue;
-      const isBand5F = y >= ochreTop - floorH * 1.4;
-      ctx.fillStyle = isBand5F ? '#315b6b' : '#dcd4c6';
-      ctx.fillRect(0, y, wPx, floorH * 0.2);
-
-      for (let c = 0; c < cols; c += 1) {
-        const gx = c * colW + (isBand5F ? 2 : 10);
-        const gw = colW - (isBand5F ? 4 : 20);
-        ctx.fillStyle = '#386475';
-        ctx.fillRect(gx, y + floorH * 0.2, gw, floorH * 0.72);
-        ctx.fillStyle = 'rgba(165, 216, 232, 0.24)';
-        ctx.fillRect(gx + 3, y + floorH * 0.22, gw * 0.44, floorH * 0.56);
-      }
+  for (let f = 0; f < floors; f += 1) {
+    const y = f * floorH;
+    for (let c = 0; c < cols; c += 1) {
+      const x = c * colW;
+      ctx.fillStyle = '#3f6a85';
+      ctx.fillRect(x + 7, y + floorH * 0.16, colW - 14, floorH * 0.68);
+      ctx.fillStyle = 'rgba(165, 210, 235, 0.28)';
+      ctx.fillRect(x + 10, y + floorH * 0.2, (colW - 20) * 0.55, floorH * 0.42);
     }
   }
 
@@ -265,152 +122,155 @@ function createFirstWorldPodiumWingTexture(floors = 7, dongLabel = 'A') {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  fwWingTexCache.set(key, tex);
+  fwGridTexCache.set(floors, tex);
   return tex;
 }
 
 /**
- * G동상가 (FWC 스포츠센터 · 은혜의교회):
- * Light cream stone piers + wide cool-gray horizontal louver / glass bays across 1F-5F.
+ * 2026-08 Roadview verified golden-ochre horizontal sandstone podium (A, B, D, E, F, tower bases):
  */
-function createFirstWorldSanggaGTexture() {
-  if (fwSanggaGTexCache) return fwSanggaGTexCache;
-  const wPx = 1024;
-  const hPx = 384;
+function createSandstonePodiumTexture() {
+  if (fwSandstoneTexCache) return fwSandstoneTexCache;
+
+  const wPx = 512;
+  const hPx = 256;
   const canvas = document.createElement('canvas');
   canvas.width = wPx;
   canvas.height = hPx;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#e5dfd3';
+  ctx.fillStyle = '#b9935a';
   ctx.fillRect(0, 0, wPx, hPx);
 
-  const bays = 4;
-  const bayW = wPx / bays;
-  for (let b = 0; b < bays; b += 1) {
-    const bx = b * bayW + 18;
-    const bw = bayW - 36;
-    ctx.fillStyle = '#4a5c6a';
-    ctx.fillRect(bx, 22, bw, hPx - 34);
-    // Horizontal cool-gray aluminum louvers
-    ctx.fillStyle = '#9aa5b1';
-    for (let ly = 26; ly < hPx - 18; ly += 12) {
-      ctx.fillRect(bx + 2, ly, bw - 4, 4);
-    }
-    // 1F storefront signage
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(bx + 12, hPx - 84, bw - 24, 24);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
-    ctx.textAlign = 'center';
-    const label = b < 2 ? 'FWC 스포츠센터' : b === 2 ? '은혜의교회' : '송도바베큐광장 · CAFE';
-    ctx.fillText(label, bx + bw * 0.5, hPx - 67);
+  // Horizontal stratified sandstone courses
+  for (let y = 0; y < hPx; y += 14) {
+    ctx.fillStyle = y % 28 === 0 ? 'rgba(130, 94, 46, 0.28)' : 'rgba(235, 212, 168, 0.18)';
+    ctx.fillRect(0, y, wPx, 3);
+  }
+
+  // Vertical glass window slits (2F-4F) + 1F dark-bronze retail bays
+  for (let x = 22; x < wPx - 20; x += 64) {
+    ctx.fillStyle = '#2d4554';
+    ctx.fillRect(x, 22, 34, 134);
+    ctx.fillStyle = 'rgba(175, 218, 235, 0.25)';
+    ctx.fillRect(x + 4, 28, 12, 90);
+    // 1F dark-bronze storefront
+    ctx.fillStyle = '#262b33';
+    ctx.fillRect(x - 6, 174, 48, 78);
+    ctx.fillStyle = 'rgba(253, 224, 138, 0.22)';
+    ctx.fillRect(x, 184, 36, 56);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  fwSanggaGTexCache = tex;
+  fwSandstoneTexCache = tex;
   return tex;
 }
 
 /**
- * H동상가 (해돋이로 스트리트몰):
- * Light cool-gray stone panels + deep blue glass + real tenant signs (파리바게뜨·한샘마트·송도신세계약국·CU).
+ * 2026-08 Roadview verified NE Retail Strip (H동 along 해돋이로):
+ * - 4F reflective greenish-blue/teal glass curtain wall + thick warm-cream top cornice
+ * - 1F NH농협은행 / 송도우리치과 / 파리바게뜨 signage
  */
-function createFirstWorldSanggaHTexture() {
-  if (fwSanggaHTexCache) return fwSanggaHTexCache;
+function createTealRetailStripTexture() {
+  if (fwTealRetailTexCache) return fwTealRetailTexCache;
+
   const wPx = 1024;
-  const hPx = 384;
+  const hPx = 256;
   const canvas = document.createElement('canvas');
   canvas.width = wPx;
   canvas.height = hPx;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#d3d8de';
-  ctx.fillRect(0, 0, wPx, hPx);
+  // Thick warm-cream/beige top cornice
+  ctx.fillStyle = '#e5decb';
+  ctx.fillRect(0, 0, wPx, 38);
+  ctx.fillStyle = '#c9bfa8';
+  ctx.fillRect(0, 34, wPx, 5);
 
-  const floors = 5;
-  const floorH = hPx / floors;
+  // Reflective greenish-blue glass curtain wall
+  ctx.fillStyle = '#2f6270';
+  ctx.fillRect(0, 39, wPx, 152);
+  ctx.fillStyle = 'rgba(162, 222, 232, 0.22)';
+  ctx.fillRect(0, 48, wPx, 58);
+
+  // Slender silver-gray mullions
+  ctx.fillStyle = '#cbd5e1';
+  for (let x = 0; x < wPx; x += 44) {
+    ctx.fillRect(x, 39, 4, 152);
+  }
+  for (const y of [88, 138]) {
+    ctx.fillRect(0, y, wPx, 4);
+  }
+
+  // 1F Storefronts (NH농협은행, 송도우리치과, 파리바게뜨)
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 191, wPx, 65);
   const shops = [
-    ['파리바게뜨', '#1d4ed8', '#ffffff'],
-    ['한샘마트', '#dc2626', '#fef08a'],
-    ['송도신세계약국', '#15803d', '#ffffff'],
-    ['CU 송도포스코1호점', '#6d28d9', '#bef264'],
+    { x: 18, w: 300, bg: '#15803d', txt: 'NH 농협은행' },
+    { x: 344, w: 320, bg: '#1d4ed8', txt: '송도우리치과 · 필라테스' },
+    { x: 690, w: 310, bg: '#0f766e', txt: '파리바게뜨 · 신세계약국' },
   ];
-
-  for (let f = 0; f < floors; f += 1) {
-    const y = f * floorH;
-    ctx.fillStyle = '#aeb6bf';
-    ctx.fillRect(0, y, wPx, floorH * 0.22);
-    for (let b = 0; b < 4; b += 1) {
-      const bx = b * (wPx / 4) + 12;
-      const bw = wPx / 4 - 24;
-      ctx.fillStyle = '#2d4b63';
-      ctx.fillRect(bx, y + floorH * 0.24, bw, floorH * 0.7);
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
-      ctx.fillRect(bx + 4, y + floorH * 0.26, bw * 0.42, floorH * 0.54);
-      if (f === floors - 1) {
-        const [txt, bg, fg] = shops[b];
-        ctx.fillStyle = bg;
-        ctx.fillRect(bx + 8, y + 4, bw - 16, 22);
-        ctx.fillStyle = fg;
-        ctx.font = 'bold 13px "Malgun Gothic", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(txt, bx + bw * 0.5, y + 20);
-      }
-    }
+  for (const s of shops) {
+    ctx.fillStyle = s.bg;
+    ctx.fillRect(s.x, 194, s.w, 26);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 15px "Malgun Gothic", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(s.txt, s.x + s.w * 0.5, 212);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(s.x + 8, 222, s.w - 16, 30);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  fwSanggaHTexCache = tex;
+  fwTealRetailTexCache = tex;
   return tex;
 }
 
-function createHelipadTexture() {
+/**
+ * Skyview-verified bright green (H) helipad on 1, 3, 4, 6동 roofs:
+ */
+function createGreenHelipadTexture() {
   if (fwHelipadTexCache) return fwHelipadTexCache;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#2f6845';
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#2f855a';
   ctx.fillRect(0, 0, 256, 256);
   ctx.strokeStyle = '#f8fafc';
   ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, 228, 228);
   ctx.beginPath();
-  ctx.arc(128, 128, 98, 0, Math.PI * 2);
+  ctx.arc(128, 128, 76, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = '#facc15';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(128, 128, 82, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 110px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('H', 128, 132);
 
-  const tex = new THREE.CanvasTexture(c);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(88, 66, 20, 124);
+  ctx.fillRect(148, 66, 20, 124);
+  ctx.fillRect(108, 118, 40, 20);
+
+  const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   fwHelipadTexCache = tex;
   return tex;
 }
 
-function createFirstWorldPaverTexture() {
+function createPaverTexture() {
   if (fwPaverTexCache) return fwPaverTexCache;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#b9ad9b';
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#a89a87';
   ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = 'rgba(71, 63, 53, 0.22)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i <= 256; i += 32) {
+  ctx.strokeStyle = 'rgba(72, 64, 54, 0.25)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 256; i += 16) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i, 256);
@@ -420,606 +280,520 @@ function createFirstWorldPaverTexture() {
     ctx.lineTo(256, i);
     ctx.stroke();
   }
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(6, 12);
+  tex.repeat.set(14, 14);
   fwPaverTexCache = tex;
   return tex;
 }
 
-function createFirstWorldPlaygroundTexture() {
+function createPlaygroundTexture() {
   if (fwPlayTexCache) return fwPlayTexCache;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#387654';
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#c89d7c';
   ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = '#d97706';
+  ctx.fillStyle = '#38bdf8';
   ctx.beginPath();
-  ctx.arc(128, 128, 72, 0, Math.PI * 2);
+  ctx.arc(128, 128, 86, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#f3e8d2';
+  ctx.fillStyle = '#facc15';
   ctx.beginPath();
   ctx.arc(128, 128, 36, 0, Math.PI * 2);
   ctx.fill();
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   fwPlayTexCache = tex;
   return tex;
 }
 
-function createFirstWorldCourtTexture() {
-  if (fwCourtTexCache) return fwCourtTexCache;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#2e6f5e';
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(20, 24, 216, 208);
-  ctx.beginPath();
-  ctx.moveTo(20, 128);
-  ctx.lineTo(236, 128);
-  ctx.moveTo(128, 24);
-  ctx.lineTo(128, 232);
-  ctx.stroke();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  fwCourtTexCache = tex;
-  return tex;
-}
-
-function createFirstWorldParkingTexture() {
+function createParkingTexture() {
   if (fwParkingTexCache) return fwParkingTexCache;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#474e57';
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#474e59';
   ctx.fillRect(0, 0, 256, 256);
   ctx.strokeStyle = 'rgba(241, 245, 249, 0.78)';
   ctx.lineWidth = 3;
-  for (let x = 22; x <= 234; x += 26) {
+  for (let x = 20; x <= 236; x += 28) {
     ctx.beginPath();
     ctx.moveTo(x, 12);
-    ctx.lineTo(x, 90);
-    ctx.moveTo(x, 166);
+    ctx.lineTo(x, 96);
+    ctx.moveTo(x, 160);
     ctx.lineTo(x, 244);
     ctx.stroke();
   }
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   fwParkingTexCache = tex;
   return tex;
 }
 
-function buildTexturedWalls(pts, wallH, mat, repeatSpanM = 20) {
-  const pos = [];
-  const uvs = [];
-  const idx = [];
-  let v = 0;
-
-  for (let i = 0; i < pts.length; i += 1) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    if (len < 0.25) continue;
-    const repU = Math.max(1, Math.round(len / repeatSpanM));
-    pos.push(a.x, 0, a.z, b.x, 0, b.z, b.x, wallH, b.z, a.x, wallH, a.z);
-    uvs.push(0, 0, repU, 0, repU, 1, 0, 1);
-    idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    v += 4;
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-function buildFlatRoof(pts, roofY, colorHex) {
-  const shape = new THREE.Shape();
-  pts.forEach((p, idx) => {
-    if (idx === 0) shape.moveTo(p.x, -p.z);
-    else shape.lineTo(p.x, -p.z);
-  });
-  shape.closePath();
-
-  const roofMesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(shape),
-    new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.86 }),
-  );
-  roofMesh.rotation.x = -Math.PI / 2;
-  roofMesh.position.y = roofY;
-  roofMesh.receiveShadow = true;
-  return roofMesh;
+function makeBoxMesh(w, h, d, mat, yOffset = h * 0.5) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.y = yOffset;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
 }
 
 /**
- * Builds one Songdo The Sharp First World building from its OSM polygon footprint.
- * - 64F towers (1,3,4,6동): cream + metallic-gray curtain-wall wings, open-center crown (219→237m) + helipad
- * - 26F slabs (2,5,I동) & 22F officetels (C,F동): cream curtain-wall / ochre podium + flat mechanical roof
- * - 5-8F commercial/podium wings (A,B,D,E,G,H동): warm ochre / stone retail podium + green rooftop garden
+ * Builds a 64F Super-Tall Tower (1, 3, 4, 6동) with:
+ * - 4F golden-ochre sandstone podium base
+ * - Stepped silver/cream vertical-fin curtain-wall shaft
+ * - Asymmetrical stepped white/silver rooftop crown & bright green (H) helipad
+ * - Top corner bronze soffit notch on 6동
  */
-export function buildFirstWorldBuildingFromFootprint(pts, anchor) {
-  const { dong, kind, floors, heightM, helipad } = anchor;
+function buildSuperTower({ dong, x, z, yawDeg, floors = 64, warmPiers = false, hasNotch = false }) {
   const g = new THREE.Group();
-  g.name = `OsmFirstWorld-${dong}`;
+  g.name = `FirstWorld-${dong}동`;
+  g.position.set(x, 0, z);
+  g.rotation.y = (yawDeg * Math.PI) / 180;
 
-  let cx = 0;
-  let cz = 0;
-  for (const p of pts) {
-    cx += p.x;
-    cz += p.z;
-  }
-  cx /= pts.length;
-  cz /= pts.length;
+  const podiumH = 14;
+  const shaftH = 219;
+  const crownH = 18;
+  const totalH = shaftH + crownH; // 237m
 
-  // Estimate primary axis angle from longest edge
-  let bestLen = 0;
-  let mainAngle = 0;
-  for (let i = 0; i < pts.length; i += 1) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    const l = Math.hypot(b.x - a.x, b.z - a.z);
-    if (l > bestLen) {
-      bestLen = l;
-      mainAngle = -Math.atan2(b.z - a.z, b.x - a.x);
-    }
-  }
+  const sandMat = new THREE.MeshStandardMaterial({ map: createSandstonePodiumTexture(), roughness: 0.72 });
+  const shaftMat = new THREE.MeshStandardMaterial({
+    map: createSuperTowerTexture(floors, warmPiers),
+    roughness: 0.36,
+    metalness: 0.25,
+  });
+  const crownMat = new THREE.MeshStandardMaterial({ color: '#e6eaef', roughness: 0.55, metalness: 0.15 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#cfd4da', roughness: 0.85 });
 
-  if (kind === 'tower') {
-    const shaftH = heightM - 18; // 219m shaft + 18m iconic open-center crown = 237m
-    const creamPos = [];
-    const creamUvs = [];
-    const creamIdx = [];
-    let creamV = 0;
+  // 4F Golden-Ochre Sandstone Base Podium
+  g.add(makeBoxMesh(50, podiumH, 28, sandMat));
 
-    const metalPos = [];
-    const metalUvs = [];
-    const metalIdx = [];
-    let metalV = 0;
+  // Main 64F Stepped Curtain-Wall Shaft (main core + shoulder wing setbacks)
+  const mainShaft = makeBoxMesh(44, shaftH - podiumH, 22, shaftMat, podiumH + (shaftH - podiumH) * 0.5);
+  const shoulderW = makeBoxMesh(12, shaftH - podiumH - 18, 17, shaftMat, podiumH + (shaftH - podiumH - 18) * 0.5);
+  shoulderW.position.x = -21;
+  const shoulderE = makeBoxMesh(12, shaftH - podiumH - 10, 17, shaftMat, podiumH + (shaftH - podiumH - 10) * 0.5);
+  shoulderE.position.x = 21;
+  g.add(mainShaft, shoulderW, shoulderE);
 
-    for (let i = 0; i < pts.length; i += 1) {
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      if (len < 0.25) continue;
-      const repU = Math.max(1, Math.round(len / 14));
-      // Alternate shorter side wing facets with metallic gray cladding (matching Roadview)
-      const isMetallic = len < 22 && i % 2 === 1;
-      if (isMetallic) {
-        metalPos.push(a.x, 0, a.z, b.x, 0, b.z, b.x, shaftH, b.z, a.x, shaftH, a.z);
-        metalUvs.push(0, 0, repU, 0, repU, 1, 0, 1);
-        metalIdx.push(metalV, metalV + 1, metalV + 2, metalV, metalV + 2, metalV + 3);
-        metalV += 4;
-      } else {
-        creamPos.push(a.x, 0, a.z, b.x, 0, b.z, b.x, shaftH, b.z, a.x, shaftH, a.z);
-        creamUvs.push(0, 0, repU, 0, repU, 1, 0, 1);
-        creamIdx.push(creamV, creamV + 1, creamV + 2, creamV, creamV + 2, creamV + 3);
-        creamV += 4;
-      }
-    }
+  // Roof slab + White/Silver Stepped Parapet Crown
+  const roofSlab = makeBoxMesh(44, 0.8, 22, roofMat, shaftH + 0.4);
+  g.add(roofSlab);
 
-    if (creamPos.length > 0) {
-      const cg = new THREE.BufferGeometry();
-      cg.setAttribute('position', new THREE.Float32BufferAttribute(creamPos, 3));
-      cg.setAttribute('uv', new THREE.Float32BufferAttribute(creamUvs, 2));
-      cg.setIndex(creamIdx);
-      cg.computeVertexNormals();
-      const cm = new THREE.Mesh(
-        cg,
-        new THREE.MeshStandardMaterial({
-          map: createFirstWorldTowerTexture(floors, false),
-          roughness: 0.42,
-          metalness: 0.2,
-          side: THREE.DoubleSide,
-        }),
-      );
-      cm.castShadow = true;
-      cm.receiveShadow = true;
-      g.add(cm);
-    }
+  const parapetN = makeBoxMesh(44, crownH * 0.65, 1.4, crownMat, shaftH + crownH * 0.325);
+  parapetN.position.z = -10.3;
+  const parapetS = makeBoxMesh(44, crownH * 0.65, 1.4, crownMat, shaftH + crownH * 0.325);
+  parapetS.position.z = 10.3;
+  const parapetW = makeBoxMesh(1.4, crownH, 22, crownMat, shaftH + crownH * 0.5);
+  parapetW.position.x = -21.3;
+  const parapetE = makeBoxMesh(1.4, crownH * 0.75, 22, crownMat, shaftH + crownH * 0.375);
+  parapetE.position.x = 21.3;
+  g.add(parapetN, parapetS, parapetW, parapetE);
 
-    if (metalPos.length > 0) {
-      const mg = new THREE.BufferGeometry();
-      mg.setAttribute('position', new THREE.Float32BufferAttribute(metalPos, 3));
-      mg.setAttribute('uv', new THREE.Float32BufferAttribute(metalUvs, 2));
-      mg.setIndex(metalIdx);
-      mg.computeVertexNormals();
-      const mm = new THREE.Mesh(
-        mg,
-        new THREE.MeshStandardMaterial({
-          map: createFirstWorldTowerTexture(floors, true),
-          roughness: 0.38,
-          metalness: 0.32,
-          side: THREE.DoubleSide,
-        }),
-      );
-      mm.castShadow = true;
-      mm.receiveShadow = true;
-      g.add(mm);
-    }
-
-    g.add(buildFlatRoof(pts, shaftH, '#cfd4da'));
-
-    // Iconic open-center rectangular rooftop crown with warm terracotta soffit & night-lit frame
-    const crownGroup = new THREE.Group();
-    crownGroup.position.set(cx, shaftH, cz);
-    crownGroup.rotation.y = mainAngle;
-
-    const creamFrameMat = new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.55 });
-    const soffitMat = new THREE.MeshStandardMaterial({
-      color: '#a86544',
-      emissive: '#4d2814',
-      emissiveIntensity: 0.25,
-      roughness: 0.65,
-    });
-    const spanW = 28;
-    const depthD = 18;
-    const pierH = 18;
-
-    const pierL = new THREE.Mesh(new THREE.BoxGeometry(5.5, pierH, depthD), creamFrameMat);
-    pierL.position.set(-spanW * 0.5 + 2.75, pierH * 0.5, 0);
-    pierL.castShadow = true;
-    const pierR = new THREE.Mesh(new THREE.BoxGeometry(5.5, pierH, depthD), creamFrameMat);
-    pierR.position.set(spanW * 0.5 - 2.75, pierH * 0.5, 0);
-    pierR.castShadow = true;
-
-    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(spanW, 3.6, depthD), creamFrameMat);
-    topBeam.position.set(0, pierH - 1.8, 0);
-    topBeam.castShadow = true;
-
-    const innerSoffit = new THREE.Mesh(new THREE.BoxGeometry(spanW - 11, 1.2, depthD - 1.5), soffitMat);
-    innerSoffit.position.set(0, pierH - 3.9, 0);
-
-    crownGroup.add(pierL, pierR, topBeam, innerSoffit);
-
-    if (helipad) {
-      const heliPad = new THREE.Mesh(
-        new THREE.PlaneGeometry(11.5, 11.5),
-        new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.85 }),
-      );
-      heliPad.rotation.x = -Math.PI / 2;
-      heliPad.position.set(0, pierH + 0.08, 0);
-      crownGroup.add(heliPad);
-    }
-
-    g.add(crownGroup);
-    return g;
+  if (hasNotch) {
+    // 6동 signature top corner notch with warm bronze/wood soffit
+    const notchBeam = makeBoxMesh(
+      14,
+      1.6,
+      14,
+      new THREE.MeshStandardMaterial({ color: '#a86544', roughness: 0.65 }),
+      shaftH + crownH - 1.2,
+    );
+    notchBeam.position.set(-14, shaftH + crownH - 1.2, -4);
+    g.add(notchBeam);
   }
 
-  // Mid-rise slabs, officetels, and street-facing retail podiums
-  let wallTex;
-  let repeatSpan = 20;
-  let roofColor = '#d4d8dd';
+  // Bright green (H) helipad on main roof
+  const heli = new THREE.Mesh(
+    new THREE.PlaneGeometry(15, 15),
+    new THREE.MeshStandardMaterial({ map: createGreenHelipadTexture(), roughness: 0.8 }),
+  );
+  heli.rotation.x = -Math.PI / 2;
+  heli.position.set(2, shaftH + 0.9, 0);
+  g.add(heli);
 
-  if (kind === 'slab') {
-    wallTex = createFirstWorldTowerTexture(floors, false);
-    repeatSpan = 16;
-    roofColor = '#cfd4da';
-  } else if (kind === 'officetel' || kind === 'podium-wing') {
-    wallTex = createFirstWorldPodiumWingTexture(floors, dong);
-    repeatSpan = 22;
-    roofColor = floors <= 10 ? '#4e7545' : '#cfd4da';
-  } else if (kind === 'sangga-g') {
-    wallTex = createFirstWorldSanggaGTexture();
-    repeatSpan = 26;
-    roofColor = '#4e7545';
+  return attachDevInfo(g, `퍼스트월드-${dong}동`, totalH, `송도 더샵 퍼스트월드 ${dong}동`, floors);
+}
+
+/**
+ * Builds a 26F Portal Slab Tower (2동, 5동) with:
+ * - 1-2F golden-ochre sandstone base + dark-bronze piloti underpass
+ * - Warm cream precast grid over sky-blue reflective glass
+ * - Massive open rectangular sky-cutout portal piercing the upper-mid shaft
+ * - Taller slender rear spine + cyan skylight roof deck on 5동
+ */
+function buildPortalTower({ dong, x, z, yawDeg, hasSkylight = false }) {
+  const g = new THREE.Group();
+  g.name = `FirstWorld-${dong}동`;
+  g.position.set(x, 0, z);
+  g.rotation.y = (yawDeg * Math.PI) / 180;
+
+  const sandMat = new THREE.MeshStandardMaterial({ map: createSandstonePodiumTexture(), roughness: 0.72 });
+  const gridMat = new THREE.MeshStandardMaterial({
+    map: createCreamGridTexture(26),
+    roughness: 0.48,
+    metalness: 0.14,
+  });
+  const spineMat = new THREE.MeshStandardMaterial({
+    map: createCreamGridTexture(30),
+    roughness: 0.46,
+    metalness: 0.16,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.6 });
+
+  // 1-2F Sandstone base (with central dark-bronze piloti gap)
+  const baseL = makeBoxMesh(22, 8.5, 22, sandMat);
+  baseL.position.x = -16;
+  const baseR = makeBoxMesh(22, 8.5, 22, sandMat);
+  baseR.position.x = 16;
+  const baseDeck = makeBoxMesh(54, 2.5, 22, sandMat, 9.75);
+  g.add(baseL, baseR, baseDeck);
+
+  // Lower-mid continuous body (11m -> 58m)
+  g.add(makeBoxMesh(52, 47, 19, gridMat, 11 + 23.5));
+
+  // Massive open rectangular sky-cutout portal (58m -> 78m): Left & Right piers + Top skybridge lintel (78m -> 88m)
+  const pierL = makeBoxMesh(14, 20, 19, gridMat, 58 + 10);
+  pierL.position.x = -19;
+  const pierR = makeBoxMesh(14, 20, 19, gridMat, 58 + 10);
+  pierR.position.x = 19;
+  const lintel = makeBoxMesh(52, 10, 19, gridMat, 78 + 5);
+  const roofCap = makeBoxMesh(53, 1.2, 20, frameMat, 88.6);
+  g.add(pierL, pierR, lintel, roofCap);
+
+  // Taller slender rear spine rising to 102m
+  const spine = makeBoxMesh(15, 92, 13, spineMat, 10 + 46);
+  spine.position.set(0, 56, -12);
+  const spineCrown = makeBoxMesh(16, 2.2, 14, frameMat, 103);
+  spineCrown.position.set(0, 103, -12);
+  g.add(spine, spineCrown);
+
+  if (hasSkylight) {
+    // 5동 cyan/blue-tinted skylight band on attached lower roof deck
+    const pod = makeBoxMesh(28, 12, 24, sandMat, 6);
+    pod.position.set(0, 6, 20);
+    const sky = makeBoxMesh(
+      18,
+      0.5,
+      8,
+      new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.25, metalness: 0.2 }),
+      12.3,
+    );
+    sky.position.set(0, 12.3, 20);
+    g.add(pod, sky);
+  }
+
+  return attachDevInfo(g, `퍼스트월드-${dong}동`, 102, `송도 더샵 퍼스트월드 ${dong}동`, 26);
+}
+
+/**
+ * Builds a 4F Golden-Ochre Sandstone Podium (A, B, D, E, I동) with green rooftop garden.
+ * B동 includes the monumental central 3F-4F portal opening facing Convensia-daero.
+ */
+function buildSandstonePodiumWing({ dong, x, z, w, d, h = 15, yawDeg = 0, hasPortal = false }) {
+  const g = new THREE.Group();
+  g.name = `FirstWorld-${dong}`;
+  g.position.set(x, 0, z);
+  g.rotation.y = (yawDeg * Math.PI) / 180;
+
+  const sandMat = new THREE.MeshStandardMaterial({ map: createSandstonePodiumTexture(), roughness: 0.72 });
+  const parapetMat = new THREE.MeshStandardMaterial({ color: '#dfd9cc', roughness: 0.8 });
+  const greenRoofMat = new THREE.MeshStandardMaterial({ color: '#557d47', roughness: 0.9 });
+
+  if (hasPortal) {
+    const wingW = (w - 18) * 0.5;
+    const left = makeBoxMesh(wingW, h, d, sandMat);
+    left.position.x = -(w * 0.5 - wingW * 0.5);
+    const right = makeBoxMesh(wingW, h, d, sandMat);
+    right.position.x = w * 0.5 - wingW * 0.5;
+    const bridge = makeBoxMesh(18, 4.2, d, sandMat, h - 2.1);
+    g.add(left, right, bridge);
   } else {
-    wallTex = createFirstWorldSanggaHTexture();
-    repeatSpan = 24;
-    roofColor = '#4e7545';
+    g.add(makeBoxMesh(w, h, d, sandMat));
   }
 
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: wallTex,
-    roughness: kind === 'slab' ? 0.44 : 0.62,
-    metalness: kind === 'slab' ? 0.2 : 0.14,
-    side: THREE.DoubleSide,
+  const parapet = makeBoxMesh(w + 0.6, 1.0, d + 0.6, parapetMat, h + 0.5);
+  const lawn = makeBoxMesh(w - 3, 0.3, d - 3, greenRoofMat, h + 0.16);
+  g.add(parapet, lawn);
+
+  const label = dong.endsWith('동') ? dong : `${dong}동`;
+  return attachDevInfo(g, `퍼스트월드-${label}`, h, `송도 더샵 퍼스트월드 ${label}`, 4);
+}
+
+/**
+ * Builds an Off-White/Cream Precast Mid-Rise Officetel Wing (C동/오피스텔, F동) above a 4F sandstone podium.
+ */
+function buildOfficetelWing({ dong, x, z, w, d, floors, heightM, yawDeg = 0 }) {
+  const g = new THREE.Group();
+  g.name = `FirstWorld-${dong}동`;
+  g.position.set(x, 0, z);
+  g.rotation.y = (yawDeg * Math.PI) / 180;
+
+  const sandMat = new THREE.MeshStandardMaterial({ map: createSandstonePodiumTexture(), roughness: 0.72 });
+  const gridMat = new THREE.MeshStandardMaterial({ map: createCreamGridTexture(floors), roughness: 0.52 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#d7dbe0', roughness: 0.85 });
+
+  g.add(makeBoxMesh(w + 8, 14, d + 8, sandMat));
+  g.add(makeBoxMesh(w, heightM - 14, d, gridMat, 14 + (heightM - 14) * 0.5));
+  g.add(makeBoxMesh(w + 0.8, 1.2, d + 0.8, roofMat, heightM + 0.6));
+
+  return attachDevInfo(g, `퍼스트월드-${dong}동`, heightM, `송도 더샵 퍼스트월드 ${dong}동`, floors);
+}
+
+/**
+ * Builds G동 (SW Courtyard Block along 센트럴로):
+ * - Hollow-square 4F perimeter block with expansive green rooftop garden around an open tree courtyard
+ */
+function buildG동CourtyardBlock({ x, z }) {
+  const g = new THREE.Group();
+  g.name = 'FirstWorld-G상가';
+  g.position.set(x, 0, z);
+
+  const sandMat = new THREE.MeshStandardMaterial({ map: createSandstonePodiumTexture(), roughness: 0.72 });
+  const greenRoofMat = new THREE.MeshStandardMaterial({ color: '#557d47', roughness: 0.9 });
+  const parapetMat = new THREE.MeshStandardMaterial({ color: '#dfd9cc', roughness: 0.8 });
+
+  const h = 15;
+  const outer = 56;
+  const wing = 14;
+  const half = outer * 0.5 - wing * 0.5;
+
+  const wings = [
+    [0, -half, outer, wing],
+    [0, half, outer, wing],
+    [-half, 0, wing, outer - wing * 2],
+    [half, 0, wing, outer - wing * 2],
+  ];
+  for (const [wx, wz, ww, wd] of wings) {
+    const m = makeBoxMesh(ww, h, wd, sandMat);
+    m.position.set(wx, h * 0.5, wz);
+    const r = makeBoxMesh(ww - 2, 0.35, wd - 2, greenRoofMat, h + 0.18);
+    r.position.set(wx, h + 0.18, wz);
+    const p = makeBoxMesh(ww + 0.4, 0.9, wd + 0.4, parapetMat, h + 0.45);
+    p.position.set(wx, h + 0.45, wz);
+    g.add(m, r, p);
+  }
+
+  return attachDevInfo(g, '퍼스트월드-G상가', h, '송도 더샵 퍼스트월드 G상가', 4);
+}
+
+/**
+ * Builds H동 (NE 4F Retail Strip along 해돋이로):
+ * - Reflective greenish-blue/teal glass curtain wall + thick warm-cream cornice + green rooftop garden
+ */
+function buildH동RetailStrip({ x, z, w, d, yawDeg = 0 }) {
+  const g = new THREE.Group();
+  g.name = 'FirstWorld-H상가';
+  g.position.set(x, 0, z);
+  g.rotation.y = (yawDeg * Math.PI) / 180;
+
+  const h = 16;
+  const retailMat = new THREE.MeshStandardMaterial({
+    map: createTealRetailStripTexture(),
+    roughness: 0.32,
+    metalness: 0.22,
   });
-  g.add(buildTexturedWalls(pts, heightM, wallMat, repeatSpan));
-  g.add(buildFlatRoof(pts, heightM, roofColor));
+  const corniceMat = new THREE.MeshStandardMaterial({ color: '#e5decb', roughness: 0.72 });
+  const greenRoofMat = new THREE.MeshStandardMaterial({ color: '#557d47', roughness: 0.9 });
 
-  // Mechanical penthouse & roof louver on 22F-26F mid-rise buildings
-  if (floors >= 20) {
-    const pent = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 3.4, 8),
-      new THREE.MeshStandardMaterial({ color: '#e5e2da', roughness: 0.65 }),
-    );
-    pent.position.set(cx, heightM + 1.7, cz);
-    pent.rotation.y = mainAngle;
-    pent.castShadow = true;
-    g.add(pent);
-  }
+  g.add(makeBoxMesh(w, h, d, retailMat));
+  g.add(makeBoxMesh(w + 0.8, 1.8, d + 0.8, corniceMat, h + 0.9));
+  g.add(makeBoxMesh(w - 3, 0.3, d - 3, greenRoofMat, h + 1.85));
 
-  return g;
+  return attachDevInfo(g, '퍼스트월드-H상가', h + 1.8, '송도 더샵 퍼스트월드 H상가', 4);
 }
 
 /**
- * Synthesizes 1동 (relation/5488678, 64F) from its exact 7 OSM lat/lon corners when
- * Overpass way["building"] omits it.
+ * Builds the ENTIRE standalone Songdo The Sharp First World (AAA015) complex
+ * in parcel-local coordinates so it is 100% visible even without OSM Overpass loaded.
  */
-export function buildFirstWorldDong1({ latLonToWorld }) {
-  const pts = DONG1_LAT_LON.map(([lat, lon]) => latLonToWorld(lat, lon));
-  let cx = 0;
-  let cz = 0;
-  for (const p of pts) {
-    cx += p.x;
-    cz += p.z;
-  }
-  cx /= pts.length;
-  cz /= pts.length;
-
-  const anchor = FIRST_WORLD_ANCHORS[0]; // 1동
-  const group = buildFirstWorldBuildingFromFootprint(pts, anchor);
-  return { group, footprint: pts, cx, cz, anchor };
-}
-
-function pointInPolyXZ(wx, wz, poly) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i].x;
-    const zi = poly[i].z;
-    const xj = poly[j].x;
-    const zj = poly[j].z;
-    const intersect =
-      zi > wz !== zj > wz && wx < ((xj - xi) * (wz - zi)) / (zj - zi + 1e-12) + xi;
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-
-/**
- * Builds Skyview & Namuwiki verified landscaping for AAA015 (송도 더샵 퍼스트월드):
- * - NW-SE central water canal (수로) with pedestrian footbridge & central tea house (티하우스)
- * - 4-Season theme gardens (봄·여름·가을·겨울) & SE reflecting pond (수경시설)
- * - 2 playgrounds (SW & NE) + 2 outdoor badminton courts + Posco Daycare (포스코어린이집)
- * - 4 underground parking ramp loops, East Gate (동문, 해돋이로) & West Gate (서문, 센트럴로)
- */
-export function buildFirstWorldLandscaping({
-  blockPolygon,
-  parcelLocalToWorld,
-  buildingFootprints,
-}) {
+export function buildFirstWorldComplex() {
   const group = new THREE.Group();
-  group.name = 'FirstWorldLandscapingGroup';
+  group.name = 'FirstWorldStandaloneComplex';
 
-  const toWorld = (px, pz) => parcelLocalToWorld(px, pz);
-  const degRotY = (deg) => (deg * Math.PI) / 180;
-
-  const wOrigin = toWorld(0, 0);
-  const wPlusX = toWorld(10, 0);
-  const parcelYaw = Math.atan2(-(wPlusX.z - wOrigin.z), wPlusX.x - wOrigin.x);
-
-  const placeBox = (px, pz, w, d, h, y, mat, yawLocal = 0) => {
-    const wp = toWorld(px, pz);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(wp.x, y, wp.z);
-    m.rotation.y = parcelYaw + degRotY(yawLocal);
-    m.castShadow = h > 0.25;
-    m.receiveShadow = true;
-    group.add(m);
-    return m;
+  const buildingBoxes = [];
+  const registerBox = (x, z, hw, hd) => {
+    buildingBoxes.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
   };
 
-  const placePad = (px, pz, w, d, y, mat, yawLocal = 0) => {
-    const wp = toWorld(px, pz);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
-    m.rotation.order = 'YXZ';
-    m.rotation.y = parcelYaw + degRotY(yawLocal);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(wp.x, y, wp.z);
-    m.receiveShadow = true;
-    group.add(m);
-    return m;
-  };
+  // 1. 4 Super-Tall 64F Towers (1, 3, 4, 6동)
+  group.add(buildSuperTower({ dong: '1', x: -514.0, z: -204.0, yawDeg: -38, floors: 64, warmPiers: true }));
+  registerBox(-514.0, -204.0, 28, 22);
 
-  // 1. Lush park base clipped inside AAA015 road-enclosed polygon (inset ~5.5m)
-  if (Array.isArray(blockPolygon) && blockPolygon.length >= 3) {
-    let cx = 0;
-    let cz = 0;
-    for (const p of blockPolygon) {
-      cx += p.x;
-      cz += p.z;
-    }
-    cx /= blockPolygon.length;
-    cz /= blockPolygon.length;
+  group.add(buildSuperTower({ dong: '3', x: -346.4, z: -139.7, yawDeg: -38, floors: 64, warmPiers: false }));
+  registerBox(-346.4, -139.7, 28, 22);
 
-    const insetPoly = blockPolygon.map((p) => {
-      const dx = p.x - cx;
-      const dz = p.z - cz;
-      const len = Math.hypot(dx, dz) || 1;
-      const shrink = Math.max(0.84, (len - 5.5) / len);
-      return { x: cx + dx * shrink, z: cz + dz * shrink };
-    });
+  group.add(buildSuperTower({ dong: '4', x: -475.7, z: -17.0, yawDeg: -38, floors: 64, warmPiers: true }));
+  registerBox(-475.7, -17.0, 28, 22);
 
-    const shape = new THREE.Shape();
-    insetPoly.forEach((p, idx) => {
-      if (idx === 0) shape.moveTo(p.x, -p.z);
-      else shape.lineTo(p.x, -p.z);
-    });
-    shape.closePath();
+  group.add(buildSuperTower({ dong: '6', x: -303.5, z: 53.9, yawDeg: 52, floors: 64, warmPiers: true, hasNotch: true }));
+  registerBox(-303.5, 53.9, 28, 22);
 
-    const lawn = new THREE.Mesh(
-      new THREE.ShapeGeometry(shape),
-      new THREE.MeshStandardMaterial({
-        color: '#43633f',
-        roughness: 0.95,
-        polygonOffset: true,
-        polygonOffsetFactor: 2,
-        polygonOffsetUnits: 2,
-      }),
-    );
-    lawn.rotation.x = -Math.PI / 2;
-    lawn.position.y = 0.035;
-    lawn.receiveShadow = true;
-    group.add(lawn);
-  }
+  // 2. 2 Iconic 26F Portal Towers (2동, 5동)
+  group.add(buildPortalTower({ dong: '2', x: -437.2, z: -171.3, yawDeg: 0, hasSkylight: false }));
+  registerBox(-437.2, -171.3, 28, 18);
 
-  // 2. Central courtyard stone promenade & sunken plaza paving
-  const paverMat = new THREE.MeshStandardMaterial({
-    map: createFirstWorldPaverTexture(),
-    roughness: 0.88,
-  });
-  placePad(-408, -95, 118, 172, 0.052, paverMat);
-  placePad(-312, -138, 42, 34, 0.054, paverMat); // East gate plaza (해돋이로)
-  placePad(-522, -142, 34, 44, 0.054, paverMat); // West gate / G동 drop-off plaza (센트럴로)
+  group.add(buildPortalTower({ dong: '5', x: -355.3, z: -0.1, yawDeg: 0, hasSkylight: true }));
+  registerBox(-355.3, -0.1, 28, 26);
 
-  // 3. Central Water Canal (수로) + Stone Curb + Footbridge + Tea House (티하우스)
-  const canalBorderMat = new THREE.MeshStandardMaterial({ color: '#47505a', roughness: 0.84 });
+  // 3. Mid-Rise Officetels (C동/오피스텔 & F동 South Corner)
+  group.add(buildOfficetelWing({ dong: 'C', x: -299.0, z: -209.1, w: 36, d: 18, floors: 20, heightM: 64, yawDeg: 0 }));
+  registerBox(-299.0, -209.1, 22, 14);
+
+  group.add(buildOfficetelWing({ dong: 'F', x: -517.0, z: 48.4, w: 42, d: 18, floors: 15, heightM: 48, yawDeg: 0 }));
+  registerBox(-517.0, 48.4, 24, 14);
+
+  // 4. 4F Golden-Ochre Sandstone Podiums (A, B with Portal, D, E, I)
+  group.add(buildSandstonePodiumWing({ dong: 'A', x: -452.5, z: -249.8, w: 82, d: 18, hasPortal: false }));
+  registerBox(-452.5, -249.8, 42, 10);
+
+  group.add(buildSandstonePodiumWing({ dong: 'B', x: -349.8, z: -249.5, w: 74, d: 18, hasPortal: true }));
+  registerBox(-349.8, -249.5, 38, 10);
+
+  group.add(buildSandstonePodiumWing({ dong: 'D', x: -361.9, z: 84.7, w: 68, d: 18, hasPortal: false }));
+  registerBox(-361.9, 84.7, 35, 10);
+
+  group.add(buildSandstonePodiumWing({ dong: 'E', x: -461.7, z: 84.0, w: 68, d: 18, hasPortal: false }));
+  registerBox(-461.7, 84.0, 35, 10);
+
+  group.add(buildSandstonePodiumWing({ dong: 'I', x: -420.3, z: -125.5, w: 44, d: 14, h: 12 }));
+  registerBox(-420.3, -125.5, 23, 8);
+
+  // 5. G동 Courtyard Block (SW) & H동 Teal Curtain-Wall Retail Strip (NE)
+  group.add(buildG동CourtyardBlock({ x: -500.7, z: -91.8 }));
+  registerBox(-500.7, -91.8, 28, 28);
+
+  group.add(buildH동RetailStrip({ x: -308.6, z: -74.5, w: 20, d: 84 }));
+  registerBox(-308.6, -74.5, 11, 43);
+
+  // 6. Base Ground, Plazas & Skyview Landscaping
+  const lawn = makeBoxMesh(
+    288,
+    0.06,
+    366,
+    new THREE.MeshStandardMaterial({ color: '#5c7150', roughness: 0.94 }),
+    0.03,
+  );
+  lawn.position.set(-412, 0.03, -82);
+  group.add(lawn);
+
+  const plaza = makeBoxMesh(
+    236,
+    0.09,
+    310,
+    new THREE.MeshStandardMaterial({ map: createPaverTexture(), roughness: 0.88 }),
+    0.045,
+  );
+  plaza.position.set(-410, 0.045, -82);
+  group.add(plaza);
+
+  // 7. Linear NW-SE Central Canal (NW Reflection Pool -> Central Canal -> SE Fountain Basin)
   const waterMat = new THREE.MeshStandardMaterial({
-    color: '#256c85',
+    color: '#2d7aa6',
     roughness: 0.16,
-    metalness: 0.28,
+    metalness: 0.2,
   });
-  placeBox(-396, -88, 15.5, 152, 0.12, 0.06, canalBorderMat, 8);
-  placeBox(-396, -88, 12.6, 149, 0.15, 0.075, waterMat, 8);
+  const copingMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.78 });
 
-  // Pedestrian wooden/stone footbridge crossing the water canal
-  const bridgeMat = new THREE.MeshStandardMaterial({ color: '#8f6544', roughness: 0.8 });
-  placeBox(-396, -88, 20, 5.2, 0.45, 0.42, bridgeMat, 8);
+  // NW Reflection Pool inside Convensia-daero grand portal plaza
+  const nwPool = makeBoxMesh(24, 0.14, 44, waterMat, 0.09);
+  nwPool.position.set(-402, 0.09, -222);
+  group.add(nwPool);
 
-  // Central Tea House Pavilion (티하우스) beside the canal
-  const teaStoneMat = new THREE.MeshStandardMaterial({ color: '#d6cfc4', roughness: 0.8 });
-  const teaGlassMat = new THREE.MeshStandardMaterial({ color: '#335566', roughness: 0.3, metalness: 0.2 });
-  const teaRoofMat = new THREE.MeshStandardMaterial({ color: '#3b424d', roughness: 0.72 });
-  placeBox(-379, -86, 12, 12, 0.35, 0.18, teaStoneMat);
-  placeBox(-379, -86, 9.2, 9.2, 3.8, 2.25, teaGlassMat);
-  placeBox(-379, -86, 12.8, 12.8, 0.65, 4.45, teaRoofMat);
+  // Central canal spine
+  const canal = makeBoxMesh(12, 0.14, 210, waterMat, 0.09);
+  canal.position.set(-402, 0.09, -95);
+  group.add(canal);
 
-  // SE Reflecting Pool (수경시설) between 5동 & D동
-  placeBox(-358, 42, 32, 14, 0.12, 0.06, canalBorderMat);
-  placeBox(-358, 42, 29, 11, 0.15, 0.075, waterMat);
+  // SE Fountain Basin with central island
+  const sePool = makeBoxMesh(26, 0.14, 42, waterMat, 0.09);
+  sePool.position.set(-402, 0.09, 34);
+  const fountainIsland = makeBoxMesh(8, 0.65, 8, copingMat, 0.35);
+  fountainIsland.position.set(-402, 0.35, 34);
+  group.add(sePool, fountainIsland);
 
-  // 4. Posco Daycare (포스코어린이집, 2F) + 2 Playgrounds + 2 Outdoor Badminton Courts
-  const daycareMat = new THREE.MeshStandardMaterial({ color: '#d9c5b2', roughness: 0.82 });
-  placeBox(-342, -72, 18, 14, 6.2, 3.1, daycareMat);
-  placeBox(-342, -72, 18.8, 14.8, 0.7, 6.4, teaRoofMat);
-
-  const playMat = new THREE.MeshStandardMaterial({ map: createFirstWorldPlaygroundTexture(), roughness: 0.9 });
-  const slideMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.68 });
-  const roofBlueMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.7 });
-
-  for (const [px, pz, w, d] of [
-    [-448, -50, 18, 16], // SW playground (near G동 / 4동)
-    [-332, -98, 18, 15], // NE playground (near 3동 / H동 / 어린이집)
-  ]) {
-    placePad(px, pz, w, d, 0.075, playMat);
-    placeBox(px, pz, 3.0, 3.0, 3.0, 1.5, slideMat);
-    placeBox(px, pz, 3.5, 3.5, 0.7, 3.3, roofBlueMat);
+  // 3 Pedestrian Bridges across the central canal
+  const bridgeMat = new THREE.MeshStandardMaterial({ color: '#8b5e3c', roughness: 0.8 });
+  for (const bz of [-165, -95, -25]) {
+    const br = makeBoxMesh(18, 0.45, 5.5, bridgeMat, 0.36);
+    br.position.set(-402, 0.36, bz);
+    group.add(br);
   }
 
-  // Two side-by-side badminton courts NW of 5동
-  const courtMat = new THREE.MeshStandardMaterial({ map: createFirstWorldCourtTexture(), roughness: 0.88 });
-  placePad(-368, -46, 13, 18, 0.072, courtMat);
-  placePad(-352, -46, 13, 18, 0.072, courtMat);
-
-  // 5. Four Underground Parking Ramp Loops & Commercial Surface Parking
-  const roadMat = new THREE.MeshStandardMaterial({ color: '#454c55', roughness: 0.9 });
-  const rampMat = new THREE.MeshStandardMaterial({ color: '#9c4c40', roughness: 0.85 });
-  const parkMat = new THREE.MeshStandardMaterial({ map: createFirstWorldParkingTexture(), roughness: 0.9 });
-
-  // North ramp loop (B/C동 - 2/3동), West ramp (A/1동 - 2동), South ramp (4동 - E/F동), East ramp (5/6동 - D동)
-  for (const [rx, rz, rw, rd] of [
-    [-372, -195, 42, 16],
-    [-475, -182, 22, 34],
-    [-448, 38, 42, 16],
-    [-332, 38, 36, 16],
+  // 8. Two Playgrounds (NE near Posco Daycare & SW near 4동-G동)
+  const playMat = new THREE.MeshStandardMaterial({ map: createPlaygroundTexture(), roughness: 0.86 });
+  for (const [px, pz, pw, pd] of [
+    [-324, -108, 18, 16],
+    [-456, -54, 20, 18],
   ]) {
-    placePad(rx, rz, rw, rd, 0.058, roadMat);
-    placePad(rx, rz, rw * 0.48, rd * 0.56, 0.064, rampMat);
+    const pg = makeBoxMesh(pw, 0.1, pd, playMat, 0.08);
+    pg.position.set(px, 0.08, pz);
+    group.add(pg);
   }
-  placePad(-296, -135, 16, 26, 0.06, parkMat); // Commercial parking off 해돋이로
-  placePad(-518, -148, 14, 24, 0.06, parkMat); // G동 parking off 센트럴로
 
-  // 6. East Gate (동문, 해돋이로) & West Gate (서문, 센트럴로) Granite Portals + Guardhouses
-  const gatePillarMat = new THREE.MeshStandardMaterial({ color: '#cfc8bc', roughness: 0.78 });
-  const gateBeamMat = new THREE.MeshStandardMaterial({ color: '#333b44', roughness: 0.65 });
-  const buildGate = (gx, gz, yawDeg) => {
-    placeBox(gx, gz - 5.8, 1.8, 1.8, 5.4, 2.7, gatePillarMat, yawDeg);
-    placeBox(gx, gz + 5.8, 1.8, 1.8, 5.4, 2.7, gatePillarMat, yawDeg);
-    placeBox(gx, gz, 2.2, 13.6, 1.4, 5.8, gateBeamMat, yawDeg);
-    placeBox(gx + (gx < -400 ? 6 : -6), gz - 8.5, 4.4, 3.2, 2.8, 1.4, gateBeamMat, yawDeg);
-  };
-  buildGate(-276, -135, 0); // 동문 (해돋이로)
-  buildGate(-546, -145, 0); // 서문 (센트럴로)
+  // 9. Surface Parking Loops (N corner between C동 & 3동, and S beside 4동)
+  const parkMat = new THREE.MeshStandardMaterial({ map: createParkingTexture(), roughness: 0.9 });
+  for (const [px, pz, pw, pd] of [
+    [-312, -172, 24, 28],
+    [-492, 18, 22, 26],
+  ]) {
+    const pk = makeBoxMesh(pw, 0.09, pd, parkMat, 0.07);
+    pk.position.set(px, 0.07, pz);
+    group.add(pk);
+  }
 
-  // 7. Four-Season Landscaping Trees & Perimeter Hedges (filtered out of all building footprints)
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#5e4332', roughness: 0.92 });
-  const pineMat = new THREE.MeshStandardMaterial({ color: '#2b5532', roughness: 0.88 });
-  const summerMat = new THREE.MeshStandardMaterial({ color: '#3f763b', roughness: 0.86 });
-  const springMat = new THREE.MeshStandardMaterial({ color: '#f3a8bc', roughness: 0.88 });
-  const autumnMat = new THREE.MeshStandardMaterial({ color: '#d97724', roughness: 0.86 });
-  const hedgeMat = new THREE.MeshStandardMaterial({ color: '#2d5a2e', roughness: 0.92 });
+  // 10. Street Trees & Courtyard Trees (skipping inside buildings & canal)
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4f3a', roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#4d7c47', roughness: 0.86 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: '#335c36', roughness: 0.86 });
 
-  const isInsideAnyBuilding = (wx, wz) => {
-    for (const poly of buildingFootprints || []) {
-      if (pointInPolyXZ(wx, wz, poly)) return true;
+  const isBlocked = (tx, tz) => {
+    if (tx >= -414 && tx <= -390 && tz >= -246 && tz <= 58) return true; // canal
+    for (const b of buildingBoxes) {
+      // Allow trees inside G동's hollow center courtyard (-500.7 +- 11, -91.8 +- 11)
+      if (tx >= -512 && tx <= -489 && tz >= -103 && tz <= -80) return false;
+      if (tx >= b.minX - 2 && tx <= b.maxX + 2 && tz >= b.minZ - 2 && tz <= b.maxZ + 2) {
+        return true;
+      }
     }
     return false;
   };
 
   const rand = seededRand(15064);
-  const addTree = (px, pz, seasonType = 0, scale = 1.0) => {
-    const wp = toWorld(px, pz);
-    if (isInsideAnyBuilding(wp.x, wp.z)) return;
-    const t = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18 * scale, 0.26 * scale, 2.4 * scale, 6),
-      trunkMat,
-    );
-    t.position.set(wp.x, 1.2 * scale, wp.z);
+  const addTree = (tx, tz, isPine = false, s = 1) => {
+    if (isBlocked(tx, tz)) return;
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.25 * s, 2.2 * s, 6), trunkMat);
+    t.position.set(tx, 1.1 * s, tz);
     t.castShadow = true;
-    group.add(t);
-
-    let crown;
-    if (seasonType === 3) {
-      crown = new THREE.Mesh(new THREE.ConeGeometry(1.7 * scale, 3.6 * scale, 7), pineMat);
-      crown.position.set(wp.x, 3.7 * scale, wp.z);
-    } else {
-      const mat = seasonType === 1 ? springMat : seasonType === 2 ? autumnMat : summerMat;
-      crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85 * scale, 1), mat);
-      crown.position.set(wp.x, 3.4 * scale, wp.z);
-    }
-    crown.castShadow = true;
-    group.add(crown);
+    const c = isPine
+      ? new THREE.Mesh(new THREE.ConeGeometry(1.7 * s, 3.4 * s, 7), pineMat)
+      : new THREE.Mesh(new THREE.SphereGeometry(1.85 * s, 7, 6), leafMat);
+    c.position.set(tx, (isPine ? 3.5 : 3.2) * s, tz);
+    c.castShadow = true;
+    group.add(t, c);
   };
 
-  // Perimeter street-edge trees & boxwood hedges along Convensia-daero, Haedoji-ro, Harmony-ro, Central-ro
-  for (let x = -548; x <= -278; x += 18) {
-    addTree(x, -268, 0, 1.05);
-    addTree(x, 102, 0, 1.05);
-    placeBox(x, -264, 12, 1.4, 0.7, 0.35, hedgeMat);
-    placeBox(x, 98, 12, 1.4, 0.7, 0.35, hedgeMat);
+  // Perimeter avenue tree rows
+  for (let x = -548; x <= -276; x += 15) {
+    addTree(x, -264, false, 1.05);
+    addTree(x, 98, false, 1.05);
   }
-  for (let z = -255; z <= 92; z += 18) {
-    addTree(-270, z, 0, 1.05);
-    addTree(-552, z, 0, 1.05);
+  for (let z = -255; z <= 90; z += 15) {
+    addTree(-548, z, true, 1.0);
+    addTree(-276, z, false, 1.0);
   }
-
-  // Four-season courtyard groves framing the canal & plazas
-  for (let i = 0; i < 88; i += 1) {
-    const px = -515 + rand() * 215;
-    const pz = -230 + rand() * 295;
-    // Keep water canal clear
-    if (px > -406 && px < -386 && pz > -165 && pz < -10) continue;
-    let seasonType = 0;
-    if (px < -420 && pz < -95) seasonType = 1; // Spring cherry grove (NW)
-    else if (px >= -420 && pz < -95) seasonType = 0; // Summer lush green (NE)
-    else if (px >= -420 && pz >= -95) seasonType = 2; // Autumn maple grove (SE)
-    else seasonType = 3; // Winter Korean red pines (SW)
-    addTree(px, pz, seasonType, 0.85 + rand() * 0.32);
+  // Canal-side tree rows & G동 courtyard trees
+  for (let z = -220; z <= 45; z += 16) {
+    addTree(-416, z, false, 0.95);
+    addTree(-388, z, false, 0.95);
+  }
+  for (let i = 0; i < 6; i += 1) {
+    addTree(-508 + rand() * 15, -99 + rand() * 15, rand() > 0.5, 0.9);
   }
 
   return group;

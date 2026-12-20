@@ -5,6 +5,7 @@ import { buildSiteFeatures } from './SiteBuilder.js';
 import { buildBuildingEntrances } from './InteriorBuilder.js';
 import { buildElementarySchool } from './SchoolBuilder.js';
 import { buildImmediateSurroundings } from './SurroundingBuilder.js';
+import { buildFirstWorldComplex } from './FirstWorldBuilder.js';
 import { OsmCityLoader } from './OsmBuilder.js';
 
 function createRoundedRectPoints(lengthM, depthM, radiusM, segmentsPerCorner = 10) {
@@ -265,6 +266,9 @@ export async function loadDistrict(basePath, scene) {
 
   const surroundingsGroup = buildImmediateSurroundings();
   parcelGroup.add(surroundingsGroup);
+
+  const firstWorldGroup = buildFirstWorldComplex();
+  parcelGroup.add(firstWorldGroup);
 
   const osmLoader = new OsmCityLoader(meta, scene);
 
