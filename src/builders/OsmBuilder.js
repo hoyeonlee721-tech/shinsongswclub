@@ -32,10 +32,15 @@ import {
   buildHillstateLandscaping,
   matchHillstateAnchor,
 } from './HillstateBuilder.js';
+import {
+  buildAAA005BuildingFromFootprint,
+  buildAAA005Landscaping,
+} from './CoastGuardCommercialBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
+  'https://overpass.openstreetmap.fr/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
@@ -951,6 +956,14 @@ export class OsmCityLoader {
     return p.x >= -565 && p.x <= -260 && p.z >= -276 && p.z <= 106;
   }
 
+  _isInAAA005Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return (
+      (p.x >= -256 && p.x <= 204 && p.z >= -282 && p.z <= -189) ||
+      (p.x >= -256 && p.x < -32 && p.z > -189 && p.z <= -98)
+    );
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1186,6 +1199,7 @@ out skel qt;
     const poonglim4Footprints = [];
     const poonglim6Footprints = [];
     const hillstateFootprints = [];
+    const aaa005Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1276,6 +1290,32 @@ out skel qt;
 
         // AAA015 (송도 더샵 퍼스트월드) is built standalone in DistrictLoader via FirstWorldBuilder.js
         if (pLocal.x >= -575 && pLocal.x <= -252 && pLocal.z >= -285 && pLocal.z <= 118) {
+          continue;
+        }
+
+        if (
+          (pLocal.x >= -256 && pLocal.x <= 204 && pLocal.z >= -282 && pLocal.z <= -189) ||
+          (pLocal.x >= -256 && pLocal.x < -32 && pLocal.z > -189 && pLocal.z <= -98)
+        ) {
+          aaa005Footprints.push(pts);
+          const built5 = buildAAA005BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built5.group,
+              `AAA005-OSM-${w.id}`,
+              built5.heightM,
+              built5.name,
+              built5.floors,
+            ),
+          );
+          bldgCount += 1;
           continue;
         }
 
@@ -1491,7 +1531,8 @@ out skel qt;
               this._isInPoonglim6Zone(midX, midZ) ||
               this._isInAAA006Or008Zone(midX, midZ) ||
               this._isInShinsongSchoolsZone(midX, midZ) ||
-              this._isInFirstWorldZone(midX, midZ)
+              this._isInFirstWorldZone(midX, midZ) ||
+              this._isInAAA005Zone(midX, midZ)
             ) {
               continue;
             }
@@ -1885,6 +1926,19 @@ out skel qt;
       buildingFootprints: hillstateFootprints,
     });
     getChunk(hsCenterW.x, hsCenterW.z).group.add(hsLandscaping);
+
+    const blk005 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA005' ||
+        (b.pLocal.x >= -258 && b.pLocal.x <= 207 && b.pLocal.z >= -285 && b.pLocal.z <= -188),
+    );
+    const aaa005CenterW = this.parcelLocalToWorld(-65, -203);
+    const aaa005Landscaping = buildAAA005Landscaping({
+      blockPolygon: blk005?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa005Footprints,
+    });
+    getChunk(aaa005CenterW.x, aaa005CenterW.z).group.add(aaa005Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };

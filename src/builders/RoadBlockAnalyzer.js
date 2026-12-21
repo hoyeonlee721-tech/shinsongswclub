@@ -84,6 +84,12 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -590 && pLocalX <= -245 && pLocalZ >= -295 && pLocalZ <= 130) {
     return '송도 더샵 퍼스트월드 (1~6동 · A~H동)';
   }
+  if (
+    (pLocalX >= -258 && pLocalX <= 207 && pLocalZ >= -285 && pLocalZ <= -188) ||
+    (pLocalX >= -258 && pLocalX < -31 && pLocalZ > -188 && pLocalZ <= -96)
+  ) {
+    return '해양경찰청 · 드림시티 · 송도 밀레니엄';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
