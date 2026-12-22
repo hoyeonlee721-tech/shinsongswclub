@@ -90,6 +90,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   ) {
     return '해양경찰청 · 드림시티 · 송도 밀레니엄';
   }
+  if (pLocalX >= -31 && pLocalX <= 205 && pLocalZ >= -188 && pLocalZ <= -90) {
+    return '센타프라자 · 이리옴프라자 · 아크리아1·2 상가단지';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
