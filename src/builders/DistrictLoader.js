@@ -6,6 +6,7 @@ import { buildBuildingEntrances } from './InteriorBuilder.js';
 import { buildElementarySchool } from './SchoolBuilder.js';
 import { buildImmediateSurroundings } from './SurroundingBuilder.js';
 import { buildFirstWorldComplex } from './FirstWorldBuilder.js';
+import { buildPrugioWorldmarkComplex } from './PrugioWorldmarkBuilder.js';
 import { OsmCityLoader } from './OsmBuilder.js';
 
 function createRoundedRectPoints(lengthM, depthM, radiusM, segmentsPerCorner = 10) {
@@ -269,6 +270,9 @@ export async function loadDistrict(basePath, scene) {
 
   const firstWorldGroup = buildFirstWorldComplex();
   parcelGroup.add(firstWorldGroup);
+
+  const prugioWmGroup = buildPrugioWorldmarkComplex();
+  parcelGroup.add(prugioWmGroup);
 
   const osmLoader = new OsmCityLoader(meta, scene);
 

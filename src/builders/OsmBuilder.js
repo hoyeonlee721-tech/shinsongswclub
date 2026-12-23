@@ -1333,6 +1333,11 @@ out skel qt;
           continue;
         }
 
+        // AAA021 (송도푸르지오월드마크 1·2단지) is built standalone in DistrictLoader via PrugioWorldmarkBuilder.js
+        if (pLocal.x >= 220 && pLocal.x <= 415 && pLocal.z >= -412 && pLocal.z <= -312) {
+          continue;
+        }
+
         if (
           (pLocal.x >= -256 && pLocal.x <= 204 && pLocal.z >= -282 && pLocal.z <= -189) ||
           (pLocal.x >= -256 && pLocal.x < -32 && pLocal.z > -189 && pLocal.z <= -98)
