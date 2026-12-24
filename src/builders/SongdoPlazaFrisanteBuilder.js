@@ -622,20 +622,30 @@ export function buildAAA009BuildingFromFootprint(pts, cx, cz, wayId, pLocal, par
   // North curved HYUNDAI Bluehands green-glass lobby enclosure
   addLocalBox(g, 276.2, -162.5, 6.2, 4.4, 4.2, 2.1, greenGlassMat, -20);
 
-  // 3F Podium Rooftop Pergola Frame & Sky Garden Trees (Roadview verified!)
+  // 3F Podium Rooftop Pergola Frame & Sky Garden Trees (follows exact podium perimeter)
   const pergolaMat = new THREE.MeshStandardMaterial({ color: '#252a30', roughness: 0.6, metalness: 0.35 });
-  for (let x = 270; x <= 316; x += 6.5) {
-    addLocalBox(g, x, -108.3, 0.45, 0.45, 2.1, podiumH + 1.05, pergolaMat);
-  }
-  addLocalBox(g, 293.0, -108.3, 48.0, 0.55, 0.45, podiumH + 2.15, pergolaMat);
-  for (const [px, pz, yaw] of [
-    [317.4, -124.0, 88],
-    [312.5, -147.0, 62],
-    [298.0, -162.2, 28],
-    [282.5, -165.6, 5],
-  ]) {
-    addLocalBox(g, px, pz, 18.0, 0.55, 0.45, podiumH + 2.15, pergolaMat, yaw);
-    addLocalBox(g, px, pz, 0.45, 0.45, 2.1, podiumH + 1.05, pergolaMat, yaw);
+  const insetPolyPts = podiumLocalPts.slice(0, -1).map(([px, pz]) => {
+    const cxP = 294.0;
+    const czP = -134.0;
+    const dx = px - cxP;
+    const dz = pz - czP;
+    const d = Math.hypot(dx, dz) || 1;
+    return [px - (dx / d) * 0.85, pz - (dz / d) * 0.85];
+  });
+  for (let i = 0; i < insetPolyPts.length; i += 1) {
+    const [ax, az] = insetPolyPts[i];
+    const [bx, bz] = insetPolyPts[(i + 1) % insetPolyPts.length];
+    const segLen = Math.hypot(bx - ax, bz - az);
+    if (segLen < 1.5) continue;
+    const mx = (ax + bx) * 0.5;
+    const mz = (az + bz) * 0.5;
+    const segYawDeg = (-Math.atan2(bz - az, bx - ax) * 180) / Math.PI;
+    addLocalBox(g, mx, mz, segLen, 0.48, 0.42, podiumH + 2.15, pergolaMat, segYawDeg);
+    const posts = Math.max(1, Math.floor(segLen / 6.5));
+    for (let k = 0; k <= posts; k += 1) {
+      const t = k / posts;
+      addLocalBox(g, ax + (bx - ax) * t, az + (bz - az) * t, 0.42, 0.42, 2.1, podiumH + 1.05, pergolaMat, segYawDeg);
+    }
   }
 
   // Rooftop sky-garden trees & shrubs sitting on 3F podium terrace around tower base
@@ -846,9 +856,11 @@ export function buildAAA009Landscaping({
   };
 
   const rand = seededRand(9009);
+  const hasPoly = Array.isArray(blockPolygon) && blockPolygon.length >= 3;
   const addTree = (px, pz, isPine = false, scale = 1) => {
     const wp = toWorld(px, pz);
     if (isInsideBuilding(wp.x, wp.z)) return;
+    if (hasPoly && !pointInPolyXZ(wp.x, wp.z, blockPolygon)) return;
     const trunk = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16 * scale, 0.23 * scale, 2.3 * scale, 6),
       trunkMat,
