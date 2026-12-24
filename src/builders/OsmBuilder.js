@@ -40,6 +40,10 @@ import {
   buildAAA003BuildingFromFootprint,
   buildAAA003Landscaping,
 } from './AcriaCenterPlazaBuilder.js';
+import {
+  buildAAA009BuildingFromFootprint,
+  buildAAA009Landscaping,
+} from './SongdoPlazaFrisanteBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -973,6 +977,11 @@ export class OsmCityLoader {
     return p.x >= -31 && p.x <= 204 && p.z >= -188 && p.z <= -91;
   }
 
+  _isInAAA009Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= 210 && p.x <= 325 && p.z >= -184 && p.z <= -96;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1210,6 +1219,7 @@ out skel qt;
     const hillstateFootprints = [];
     const aaa005Footprints = [];
     const aaa003Footprints = [];
+    const aaa009Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1307,6 +1317,32 @@ out skel qt;
               built3.heightM,
               built3.name,
               built3.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+        const isAAA009Way = w.id === 316577041 || w.id === 372689791;
+        if (
+          isAAA009Way ||
+          (pLocal.x >= 210 && pLocal.x <= 325 && pLocal.z >= -184 && pLocal.z <= -96)
+        ) {
+          aaa009Footprints.push(pts);
+          const built9 = buildAAA009BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built9.group,
+              `AAA009-OSM-${w.id}`,
+              built9.heightM,
+              built9.name,
+              built9.floors,
             ),
           );
           bldgCount += 1;
@@ -1578,7 +1614,8 @@ out skel qt;
               this._isInShinsongSchoolsZone(midX, midZ) ||
               this._isInFirstWorldZone(midX, midZ) ||
               this._isInAAA005Zone(midX, midZ) ||
-              this._isInAAA003Zone(midX, midZ)
+              this._isInAAA003Zone(midX, midZ) ||
+              this._isInAAA009Zone(midX, midZ)
             ) {
               continue;
             }
@@ -1998,6 +2035,19 @@ out skel qt;
       buildingFootprints: aaa003Footprints,
     });
     getChunk(aaa003CenterW.x, aaa003CenterW.z).group.add(aaa003Landscaping);
+
+    const blk009 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA009' ||
+        (b.pLocal.x >= 210 && b.pLocal.x <= 325 && b.pLocal.z >= -184 && b.pLocal.z <= -96),
+    );
+    const aaa009CenterW = this.parcelLocalToWorld(259.2, -134.7);
+    const aaa009Landscaping = buildAAA009Landscaping({
+      blockPolygon: blk009?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa009Footprints,
+    });
+    getChunk(aaa009CenterW.x, aaa009CenterW.z).group.add(aaa009Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };

@@ -96,6 +96,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -31 && pLocalX <= 205 && pLocalZ >= -188 && pLocalZ <= -90) {
     return '센타프라자 · 이리옴프라자 · 아크리아1·2 상가단지';
   }
+  if (pLocalX >= 210 && pLocalX <= 325 && pLocalZ >= -184 && pLocalZ <= -96) {
+    return '송도프라자 · 위드 프리상뜨 주상복합';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
