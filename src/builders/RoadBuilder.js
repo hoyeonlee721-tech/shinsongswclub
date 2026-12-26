@@ -55,17 +55,59 @@ function createCarriagewayTexture(road) {
     ctx.fillRect(zx, heightPx * 0.2, zw, heightPx * 0.14);
     ctx.fillRect(zx, heightPx * 0.66, zw, heightPx * 0.14);
 
-    // White "30" / "천천히" markings along outer & inner lanes
+    // White "30" / "천천히" markings + circular 30 speed-limit badge along outer & inner lanes
     ctx.save();
-    ctx.fillStyle = 'rgba(240, 244, 248, 0.85)';
+    ctx.fillStyle = 'rgba(240, 244, 248, 0.88)';
     ctx.font = 'bold 17px "Malgun Gothic", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const midX = zx + zw * 0.5;
     ctx.fillText('어린이보호구역', midX, toPxZ(-road.laneWidthM * 1.45));
     ctx.fillText('천천히  30', midX, toPxZ(road.laneWidthM * 1.45));
+
+    // White circular speed-limit 30 road markings
+    for (const circleOffsetM of [-zw * 0.16, zw * 0.16]) {
+      const cx = midX + circleOffsetM;
+      for (const cy of [toPxZ(-road.laneWidthM * 0.55), toPxZ(road.laneWidthM * 0.55)]) {
+        ctx.strokeStyle = 'rgba(245, 248, 250, 0.92)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 13, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = 'bold 12px "Malgun Gothic", sans-serif';
+        ctx.fillText('30', cx, cy + 0.5);
+      }
+    }
     ctx.restore();
   }
+
+  // Intersection approach left-turn arrows & "비보호" markings (하모니로 교차로 접근부)
+  const drawTurnArrow = (xM, zM, dirSign) => {
+    const px = toPxX(xM);
+    const py = toPxZ(zM);
+    ctx.save();
+    ctx.fillStyle = 'rgba(236, 241, 246, 0.9)';
+    ctx.strokeStyle = 'rgba(236, 241, 246, 0.9)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(px - dirSign * 14, py);
+    ctx.lineTo(px + dirSign * 6, py);
+    ctx.lineTo(px + dirSign * 6, py - dirSign * 7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(px + dirSign * 6, py - dirSign * 12);
+    ctx.lineTo(px + dirSign * 2, py - dirSign * 6);
+    ctx.lineTo(px + dirSign * 10, py - dirSign * 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = 'bold 11px "Malgun Gothic", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('비보호', px - dirSign * 28, py);
+    ctx.restore();
+  };
+  drawTurnArrow(-182, -(road.medianWidthM * 0.5 + road.laneWidthM * 0.52), -1);
+  drawTurnArrow(155, +(road.medianWidthM * 0.5 + road.laneWidthM * 0.52), +1);
 
   // White edge lines (NW & SE edges of carriageway)
   ctx.fillStyle = '#e5eaef';
@@ -335,7 +377,7 @@ function buildInstancedStreetlights(road) {
   const count = placements.length;
   if (count === 0) return group;
 
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, metalness: 0.6, roughness: 0.4 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.65, roughness: 0.35 });
   const lampMat = new THREE.MeshStandardMaterial({
     color: 0xfff5d6,
     emissive: 0xffdf9a,
@@ -424,12 +466,13 @@ function buildSwMedianExtension(swRoad, roadGroup, greeneryGroup) {
   const curbH = swRoad.curbHeightM || 0.16;
   const curbW = 0.24;
 
-  // 1. SW 4-Way Junction Asphalt Apron bridging seRoad (14.5m) into 18.0m divided avenue
+  // 1. SW 4-Way Junction (해돋이로 × 하모니로) with White X-Scramble Crosswalk (백색 대각선 횡단보도)
   const apronMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(juncLen, juncW),
     new THREE.MeshStandardMaterial({
-      color: '#353a42',
-      roughness: 0.86,
+      map: createScrambleJunctionTexture('#eef2f6'),
+      roughness: 0.85,
+      metalness: 0.05,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
@@ -439,6 +482,19 @@ function buildSwMedianExtension(swRoad, roadGroup, greeneryGroup) {
   apronMesh.position.set(juncCx, 0.08, cz);
   apronMesh.receiveShadow = true;
   roadGroup.add(apronMesh);
+
+  // Yellow cantilever traffic signals + green corner shade parasols at 해돋이로 × 하모니로
+  const haedojiSignals = [
+    { x: swRoad.junctionXMin - 1.2, z: cz - juncW * 0.5 - 1.2, rotY: 0, active: 'green' },
+    { x: swRoad.junctionXMin - 1.2, z: cz + juncW * 0.5 + 1.2, rotY: Math.PI * 0.5, active: 'red' },
+    { x: swRoad.junctionXMax + 1.2, z: cz + juncW * 0.5 + 1.2, rotY: Math.PI, active: 'green' },
+    { x: swRoad.junctionXMax + 1.2, z: cz - juncW * 0.5 - 1.2, rotY: -Math.PI * 0.5, active: 'red' },
+  ];
+  for (const sc of haedojiSignals) {
+    roadGroup.add(buildSongdoTrafficSignal(sc.x, sc.z, sc.rotY, sc.active));
+  }
+  roadGroup.add(buildShadeParasol(swRoad.junctionXMax + 2.4, cz - juncW * 0.5 - 2.4));
+  roadGroup.add(buildShadeParasol(swRoad.junctionXMin - 2.4, cz + juncW * 0.5 + 2.4));
 
   // 2. Two 2-lane One-Way Carriageways (NW & SE flanks of garden median)
   const len = swRoad.xMax - swRoad.xMin;
@@ -709,6 +765,53 @@ export function buildSoutheastRoad(road) {
     buildSwMedianExtension(road.swMedianRoad, roadGroup, greeneryGroup);
   }
 
+  // 4. Real-world Songdo roadside details along 하모니로 (seRoad):
+  // - Sidewalk terracotta bicycle lanes (인도 측 적갈색 자전거도로 띠)
+  const bikeW = 1.25;
+  const nwBikeZ = nwEdgeZ - curbW - bikeW * 0.5 - 0.15;
+  const seBikeZ = seEdgeZ + curbW + bikeW * 0.5 + 0.15;
+  const bikeMat = new THREE.MeshStandardMaterial({ color: 0x8e4a44, roughness: 0.88 });
+  for (const bz of [nwBikeZ, seBikeZ]) {
+    const bikeStrip = new THREE.Mesh(new THREE.PlaneGeometry(road.lengthM, bikeW), bikeMat);
+    bikeStrip.rotation.x = -Math.PI / 2;
+    bikeStrip.position.set(centerX, curbH + 0.024, bz);
+    bikeStrip.receiveShadow = true;
+    roadGroup.add(bikeStrip);
+  }
+
+  // - Pedestrian safety fences: yellow-black school-zone fence near 먼우금초, dark-gray vertical fence elsewhere
+  roadGroup.add(
+    buildSafetyFence({ x1: road.xMin + 6, z1: nwEdgeZ - 0.28, x2: -174, z2: nwEdgeZ - 0.28, color: 0x2f353d }),
+    buildSafetyFence({ x1: -162, z1: nwEdgeZ - 0.28, x2: -54, z2: nwEdgeZ - 0.28, color: 0x2f353d }),
+    buildSafetyFence({ x1: -42, z1: nwEdgeZ - 0.28, x2: 164, z2: nwEdgeZ - 0.28, color: 0x2f353d }),
+    buildSafetyFence({ x1: 68, z1: seEdgeZ + 0.28, x2: 164, z2: seEdgeZ + 0.28, color: 0xeab308, isSchoolZone: true }),
+    buildSafetyFence({ x1: -162, z1: seEdgeZ + 0.28, x2: 66, z2: seEdgeZ + 0.28, color: 0x2f353d }),
+  );
+
+  // - Centerline reflective delineators (차선 규제봉/탄력봉) near intersections
+  roadGroup.add(
+    buildCenterDelineators({ x1: -194, z1: road.centerZ, x2: -174, z2: road.centerZ, spacing: 2.2 }),
+    buildCenterDelineators({ x1: 148, z1: road.centerZ, x2: 164, z2: road.centerZ, spacing: 2.2 }),
+  );
+
+  // - Raised yellow/black speed bumps in front of 먼우금초
+  roadGroup.add(
+    buildSpeedBump(132, road.centerZ, road.carriagewayWidthM - 1.2, 0),
+    buildSpeedBump(156, road.centerZ, road.carriagewayWidthM - 1.2, 0),
+  );
+
+  // - Recessed bus bays + Songdo shelters between 풍림2단지(209동) & 풍림3단지(302동)
+  roadGroup.add(
+    buildBusBayAndShelter(-32, nwEdgeZ, -1, 0),
+    buildBusBayAndShelter(-28, seEdgeZ, 1, Math.PI),
+  );
+
+  // - Continuous low shrub hedges between roadside trees
+  greeneryGroup.add(
+    buildShrubHedge(road.xMin + 8, road.xMax - 8, nwEdgeZ - curbW - 1.55, true),
+    buildShrubHedge(road.xMin + 8, road.xMax - 8, seEdgeZ + curbW + 1.55, true),
+  );
+
   return { roadGroup, greeneryGroup };
 }
 
@@ -911,12 +1014,6 @@ function buildTrafficSignals(tJunction, seRoad) {
   const group = new THREE.Group();
   group.name = 'TJunctionTrafficSignals';
 
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b424a, metalness: 0.55, roughness: 0.45 });
-  const boxMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.5 });
-  const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.5 });
-  const amberMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.2 });
-  const greenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.5 });
-
   const neHalfW = tJunction.neRoad.carriagewayWidthM * 0.5;
   const seHalfW = seRoad.carriagewayWidthM * 0.5;
 
@@ -926,41 +1023,8 @@ function buildTrafficSignals(tJunction, seRoad) {
     { x: tJunction.centerX + neHalfW + 1.2, z: tJunction.centerZ - seHalfW + 2.0, rotY: Math.PI, active: 'green' },
   ];
 
-  const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 6.4, 10);
-  const armGeo = new THREE.BoxGeometry(6.2, 0.14, 0.14);
-  const housingGeo = new THREE.BoxGeometry(1.45, 0.48, 0.34);
-  const lensGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12);
-  const pedGeo = new THREE.BoxGeometry(0.32, 0.62, 0.24);
-
   for (const c of corners) {
-    const assembly = new THREE.Group();
-    assembly.position.set(c.x, 0, c.z);
-    assembly.rotation.y = c.rotY;
-
-    const pole = new THREE.Mesh(poleGeo, poleMat);
-    pole.position.y = 3.2;
-    pole.castShadow = true;
-
-    const arm = new THREE.Mesh(armGeo, poleMat);
-    arm.position.set(3.0, 6.1, 0);
-    arm.castShadow = true;
-
-    const housing = new THREE.Mesh(housingGeo, boxMat);
-    housing.position.set(4.3, 6.0, 0.2);
-
-    const lensColors = [redMat, amberMat, greenMat];
-    lensColors.forEach((lMat, idx) => {
-      const lens = new THREE.Mesh(lensGeo, lMat);
-      lens.rotation.x = Math.PI / 2;
-      lens.position.set(3.88 + idx * 0.42, 6.0, 0.38);
-      assembly.add(lens);
-    });
-
-    const pedBox = new THREE.Mesh(pedGeo, boxMat);
-    pedBox.position.set(0, 2.7, 0.24);
-
-    assembly.add(pole, arm, housing, pedBox);
-    group.add(assembly);
+    group.add(buildSongdoTrafficSignal(c.x, c.z, c.rotY, c.active));
   }
 
   return group;
@@ -1051,7 +1115,7 @@ function buildNeRoadStreetlights(tJunction, seRoad) {
 
   if (placements.length === 0) return group;
 
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, metalness: 0.6, roughness: 0.4 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.65, roughness: 0.35 });
   const lampMat = new THREE.MeshStandardMaterial({
     color: 0xfff5d6,
     emissive: 0xffdf9a,
@@ -1135,17 +1199,26 @@ export function buildTJunctionAndNeRoad(tJunction, seRoad, seJunction = null) {
     const apron = new THREE.Mesh(
       new THREE.PlaneGeometry(neRoad.carriagewayWidthM, nwJ.zMax - nwJ.zMin),
       new THREE.MeshStandardMaterial({
-        color: '#343941',
-        roughness: 0.86,
+        map: createScrambleJunctionTexture('#f2be22'),
+        roughness: 0.85,
+        metalness: 0.05,
         polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       }),
     );
     apron.rotation.x = -Math.PI / 2;
-    apron.position.set(cx, 0.046, (nwJ.zMin + nwJ.zMax) * 0.5);
+    apron.position.set(cx, 0.08, (nwJ.zMin + nwJ.zMax) * 0.5);
     apron.receiveShadow = true;
     junctionRoadGroup.add(apron);
+
+    const nwCz = (nwJ.zMin + nwJ.zMax) * 0.5;
+    const nwHalfH = (nwJ.zMax - nwJ.zMin) * 0.5;
+    const nwHalfW = neRoad.carriagewayWidthM * 0.5;
+    junctionRoadGroup.add(
+      buildSongdoTrafficSignal(cx - nwHalfW - 1.2, nwCz - nwHalfH - 1.2, 0, 'green'),
+      buildSongdoTrafficSignal(cx + nwHalfW + 1.2, nwCz + nwHalfH + 1.2, Math.PI, 'green'),
+    );
   }
 
   // 2. NW and SE Legs of neRoad
@@ -1225,12 +1298,40 @@ export function buildTJunctionAndNeRoad(tJunction, seRoad, seJunction = null) {
   junctionRoadGroup.add(buildTrafficSignals(tJunction, seRoad));
   junctionRoadGroup.add(buildNeRoadStreetlights(tJunction, seRoad));
 
+  // Terracotta bike lanes along 신송로 (neRoad) sidewalks + bus shelters + school-zone fence
+  const neBikeMat = new THREE.MeshStandardMaterial({ color: 0x8e4a44, roughness: 0.88 });
+  const neBikeW = 1.25;
+  const swBikeX = swEdgeX - curbW - neBikeW * 0.5 - 0.15;
+  const neBikeX = neEdgeX + curbW + neBikeW * 0.5 + 0.15;
+  for (const [bx, bzStart, bzEnd] of [
+    [swBikeX, neRoad.nwLeg.zMin, seRoad.centerZ - seRoad.carriagewayWidthM * 0.5 - seRoad.nwSidewalkWidthM],
+    [swBikeX, seRoad.centerZ + seRoad.carriagewayWidthM * 0.5 + seRoad.seSidewalkWidthM, seEndZ],
+    [neBikeX, neRoad.nwLeg.zMin, seEndZ],
+  ]) {
+    const bLen = Math.max(1, bzEnd - bzStart);
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(neBikeW, bLen), neBikeMat);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(bx, curbH + 0.024, (bzStart + bzEnd) * 0.5);
+    strip.receiveShadow = true;
+    junctionRoadGroup.add(strip);
+  }
+
+  // School-zone yellow fence along 신송로 adjacent to 먼우금초 (z = 114..238) + bus shelter at z = 62 (213동)
+  junctionRoadGroup.add(
+    buildSafetyFence({ x1: swEdgeX - 0.28, z1: 114, x2: swEdgeX - 0.28, z2: 238, color: 0xeab308, isSchoolZone: true }),
+    buildSafetyFence({ x1: neEdgeX + 0.28, z1: 114, x2: neEdgeX + 0.28, z2: 238, color: 0x2f353d }),
+    buildBusBayAndShelter(swEdgeX, 62, -1, Math.PI * 0.5, true),
+  );
+
   junctionGreeneryGroup.add(buildNeRoadInstancedTrees(tJunction, seRoad));
+  junctionGreeneryGroup.add(
+    buildShrubHedge(neRoad.nwLeg.zMin + 6, seEndZ - 6, neEdgeX + curbW + 1.55, false),
+  );
 
   return { junctionRoadGroup, junctionGreeneryGroup };
 }
 
-function createScrambleJunctionTexture() {
+function createScrambleJunctionTexture(crossColor = '#f2be22') {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -1246,12 +1347,12 @@ function createScrambleJunctionTexture() {
     ctx.fillRect(rand() * size, rand() * size, 3, 3);
   }
 
-  // Yellow diagonal X-crosswalks (대각선 횡단보도)
+  // Diagonal X-crosswalks (대각선 횡단보도)
   const drawDiagonalZebra = (angleRad) => {
     ctx.save();
     ctx.translate(size * 0.5, size * 0.5);
     ctx.rotate(angleRad);
-    ctx.fillStyle = '#f2be22';
+    ctx.fillStyle = crossColor;
     const bars = 12;
     const bandW = 76;
     const span = size * 1.18;
@@ -1272,7 +1373,7 @@ function createScrambleJunctionTexture() {
   return tex;
 }
 
-function createCrossLegTexture(leg, roadW) {
+function createCrossLegTexture(leg, roadW, isTwoLane = false) {
   const lengthM = leg.xMax - leg.xMin;
   const widthPx = 2048;
   const heightPx = 256;
@@ -1334,18 +1435,20 @@ function createCrossLegTexture(leg, roadW) {
     ctx.restore();
   }
 
-  // Solid white edge lines & dashed lane dividers
+  // Solid white edge lines & optional dashed lane dividers (skip for 2-lane 해돋이로84번길)
   ctx.fillStyle = '#e5eaef';
   ctx.fillRect(0, 5, widthPx, 3.5);
   ctx.fillRect(0, heightPx - 8.5, widthPx, 3.5);
 
-  const dashLen = toPxW(4.0);
-  const gapLen = toPxW(6.0);
-  ctx.fillStyle = '#dde4eb';
-  for (const zOff of [-roadW * 0.26, +roadW * 0.26]) {
-    const py = toPxY(zOff) - 1.5;
-    for (let px = 0; px < widthPx; px += dashLen + gapLen) {
-      ctx.fillRect(px, py, dashLen, 3);
+  if (!isTwoLane) {
+    const dashLen = toPxW(4.0);
+    const gapLen = toPxW(6.0);
+    ctx.fillStyle = '#dde4eb';
+    for (const zOff of [-roadW * 0.26, +roadW * 0.26]) {
+      const py = toPxY(zOff) - 1.5;
+      for (let px = 0; px < widthPx; px += dashLen + gapLen) {
+        ctx.fillRect(px, py, dashLen, 3);
+      }
     }
   }
 
@@ -1543,10 +1646,11 @@ export function buildSeRoadExtension(seJunction, tJunction) {
     const legLen = leg.xMax - leg.xMin;
     const legCx = (leg.xMin + leg.xMax) * 0.5;
 
+    const isSwSchoolStreet = leg === seJunction.swLeg;
     const roadMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(legLen, crossW),
       new THREE.MeshStandardMaterial({
-        map: createCrossLegTexture(leg, crossW),
+        map: createCrossLegTexture(leg, crossW, isSwSchoolStreet),
         roughness: 0.85,
         metalness: 0.05,
         polygonOffset: true,
@@ -1584,35 +1688,26 @@ export function buildSeRoadExtension(seJunction, tJunction) {
     extRoadGroup.add(nwCrossWalk, seCrossWalk);
   }
 
-  // 4. Four Cantilever Traffic Signals at Scramble Intersection
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b424a, metalness: 0.55, roughness: 0.45 });
-  const boxMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.5 });
-  const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.5 });
-  const greenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.5 });
-
+  // 4. Four Yellow Cantilever Traffic Signals at Scramble Intersection
   const signalCorners = [
-    { x: cx - neW * 0.5 - 1.2, z: cz - crossW * 0.5 - 1.2, rotY: 0 },
-    { x: cx - neW * 0.5 - 1.2, z: cz + crossW * 0.5 + 1.2, rotY: Math.PI * 0.5 },
-    { x: cx + neW * 0.5 + 1.2, z: cz + crossW * 0.5 + 1.2, rotY: Math.PI },
-    { x: cx + neW * 0.5 + 1.2, z: cz - crossW * 0.5 - 1.2, rotY: -Math.PI * 0.5 },
+    { x: cx - neW * 0.5 - 1.2, z: cz - crossW * 0.5 - 1.2, rotY: 0, active: 'green' },
+    { x: cx - neW * 0.5 - 1.2, z: cz + crossW * 0.5 + 1.2, rotY: Math.PI * 0.5, active: 'red' },
+    { x: cx + neW * 0.5 + 1.2, z: cz + crossW * 0.5 + 1.2, rotY: Math.PI, active: 'green' },
+    { x: cx + neW * 0.5 + 1.2, z: cz - crossW * 0.5 - 1.2, rotY: -Math.PI * 0.5, active: 'red' },
   ];
   for (const sc of signalCorners) {
-    const sig = new THREE.Group();
-    sig.position.set(sc.x, 0, sc.z);
-    sig.rotation.y = sc.rotY;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 6.2, 10), poleMat);
-    pole.position.y = 3.1;
-    pole.castShadow = true;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.14, 0.14), poleMat);
-    arm.position.set(2.7, 5.9, 0);
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.46, 0.34), boxMat);
-    housing.position.set(3.9, 5.8, 0.2);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 10), sc.rotY === 0 || sc.rotY === Math.PI ? greenMat : redMat);
-    lens.rotation.x = Math.PI / 2;
-    lens.position.set(4.1, 5.8, 0.38);
-    sig.add(pole, arm, housing, lens);
-    extRoadGroup.add(sig);
+    extRoadGroup.add(buildSongdoTrafficSignal(sc.x, sc.z, sc.rotY, sc.active));
   }
+
+  // School-zone yellow fence, speed bumps on 해돋이로84번길 (swLeg), and bus shelter on 신송로 (seExtLeg)
+  extRoadGroup.add(
+    buildSafetyFence({ x1: 68, z1: nwCrossZ - 0.28, x2: 164, z2: nwCrossZ - 0.28, color: 0xeab308, isSchoolZone: true }),
+    buildSpeedBump(102, cz, crossW - 1.2, 0),
+    buildSpeedBump(148, cz, crossW - 1.2, 0),
+  );
+  seExtGroup.add(
+    buildBusBayAndShelter(swEdgeX, 28, -1, Math.PI * 0.5, true),
+  );
 
   // 5. Instanced Streetlights along SE Extension & Cross-Road
   const extLightSpecs = [];
@@ -1629,7 +1724,7 @@ export function buildSeRoadExtension(seJunction, tJunction) {
   }
   const addLightInstanced = (targetGroup, specs) => {
     if (specs.length === 0) return;
-    const lPoleMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, metalness: 0.6, roughness: 0.4 });
+    const lPoleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.65, roughness: 0.35 });
     const lLampMat = new THREE.MeshStandardMaterial({
       color: 0xfff5d6,
       emissive: 0xffdf9a,
@@ -1726,4 +1821,252 @@ export function buildSeRoadExtension(seJunction, tJunction) {
   void worldNeEdgeX;
 
   return { extRoadGroup, extGreeneryGroup };
+}
+
+/**
+ * Songdo-style yellow cantilever traffic signal assembly (노란색 ㄱ자형 내민식 신호등 + 4구 검정 하우징 + 은회색 보행자 폴대).
+ */
+function buildSongdoTrafficSignal(x, z, rotY = 0, active = 'green') {
+  const assembly = new THREE.Group();
+  assembly.position.set(x, 0, z);
+  assembly.rotation.y = rotY;
+
+  const yellowPoleMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.42, roughness: 0.42 });
+  const silverPoleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.6, roughness: 0.38 });
+  const boxMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.5 });
+  const redMat = new THREE.MeshStandardMaterial({
+    color: 0xef4444,
+    emissive: 0xef4444,
+    emissiveIntensity: active === 'red' ? 0.65 : 0.15,
+  });
+  const amberMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.15 });
+  const greenMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    emissive: 0x10b981,
+    emissiveIntensity: active === 'green' ? 0.65 : 0.15,
+  });
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 6.4, 10), yellowPoleMat);
+  pole.position.y = 3.2;
+  pole.castShadow = true;
+
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.16, 0.16), yellowPoleMat);
+  arm.position.set(3.0, 6.1, 0);
+  arm.castShadow = true;
+
+  // 4-lens horizontal black housing
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.48, 0.34), boxMat);
+  housing.position.set(4.3, 6.0, 0.2);
+
+  const lensGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12);
+  [redMat, amberMat, greenMat, greenMat].forEach((lMat, idx) => {
+    const lens = new THREE.Mesh(lensGeo, lMat);
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(3.67 + idx * 0.42, 6.0, 0.38);
+    assembly.add(lens);
+  });
+
+  // Silver pedestrian pole + yellow acoustic button
+  const pedPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.2, 8), silverPoleMat);
+  pedPole.position.set(0.55, 1.6, 0.55);
+  const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.56, 0.22), boxMat);
+  pedBox.position.set(0.55, 2.75, 0.66);
+  const acousticBtn = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.18, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 }),
+  );
+  acousticBtn.position.set(0.55, 1.15, 0.64);
+
+  assembly.add(pole, arm, housing, pedPole, pedBox, acousticBtn);
+  return assembly;
+}
+
+/**
+ * Builds a pedestrian safety guardrail (어린이보호구역 황색/일반 다크그레이 세로살 펜스).
+ */
+function buildSafetyFence({ x1, z1, x2, z2, color = 0x2f353d, isSchoolZone = false }) {
+  const group = new THREE.Group();
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  if (len < 2) return group;
+
+  const angle = Math.atan2(dx, dz);
+  const fenceH = 0.92;
+  const postMat = new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.5 });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: isSchoolZone ? 0x1f242b : color,
+    metalness: 0.35,
+    roughness: 0.55,
+  });
+
+  const postCount = Math.max(2, Math.floor(len / 2.2) + 1);
+  const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, fenceH, 0.06), postMat, postCount);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < postCount; i += 1) {
+    const t = i / (postCount - 1);
+    dummy.position.set(x1 + dx * t, 0.18 + fenceH * 0.5, z1 + dz * t);
+    dummy.rotation.set(0, angle, 0);
+    dummy.updateMatrix();
+    posts.setMatrixAt(i, dummy.matrix);
+  }
+  posts.instanceMatrix.needsUpdate = true;
+  group.add(posts);
+
+  const railGeo = new THREE.BoxGeometry(0.045, 0.055, len);
+  for (const ry of [0.38, 1.04]) {
+    const rail = new THREE.Mesh(railGeo, ry > 0.7 ? postMat : accentMat);
+    rail.position.set((x1 + x2) * 0.5, ry, (z1 + z2) * 0.5);
+    rail.rotation.y = angle;
+    group.add(rail);
+  }
+  return group;
+}
+
+/**
+ * Builds orange/black reflective centerline delineator bollards (차선 규제봉 / 탄력봉).
+ */
+function buildCenterDelineators({ x1, z1, x2, z2, spacing = 2.4 }) {
+  const group = new THREE.Group();
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const count = Math.max(1, Math.floor(len / spacing) + 1);
+
+  const postMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.25 });
+  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.72, 8), postMat, count);
+  const bands = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.054, 0.054, 0.14, 8), bandMat, count);
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < count; i += 1) {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const px = x1 + dx * t;
+    const pz = z1 + dz * t;
+    dummy.position.set(px, 0.44, pz);
+    dummy.updateMatrix();
+    posts.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(px, 0.62, pz);
+    dummy.updateMatrix();
+    bands.setMatrixAt(i, dummy.matrix);
+  }
+  posts.instanceMatrix.needsUpdate = true;
+  bands.instanceMatrix.needsUpdate = true;
+  group.add(posts, bands);
+  return group;
+}
+
+/**
+ * Builds a yellow/black striped raised speed bump (과속방지턱).
+ */
+function buildSpeedBump(x, z, widthM, rotY = 0) {
+  const group = new THREE.Group();
+  group.position.set(x, 0.085, z);
+  group.rotation.y = rotY;
+
+  const segs = 12;
+  const segLen = widthM / segs;
+  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.75 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.85 });
+  const geo = new THREE.BoxGeometry(1.1, 0.07, segLen);
+  for (let i = 0; i < segs; i += 1) {
+    const mesh = new THREE.Mesh(geo, i % 2 === 0 ? yellowMat : darkMat);
+    mesh.position.set(0, 0.025, -widthM * 0.5 + (i + 0.5) * segLen);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
+/**
+ * Builds a Songdo-style recessed bus bay + glass/metal bus shelter.
+ */
+function buildBusBayAndShelter(coordMain, coordEdge, outSign, rotY, alongZ = false) {
+  const group = new THREE.Group();
+  const px = alongZ ? coordEdge + outSign * 1.6 : coordMain;
+  const pz = alongZ ? coordMain : coordEdge + outSign * 1.6;
+  group.position.set(px, 0.18, pz);
+  group.rotation.y = rotY;
+
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2d343e, metalness: 0.55, roughness: 0.4 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x93c5fd,
+    transparent: true,
+    opacity: 0.45,
+    roughness: 0.15,
+  });
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 1.8), frameMat);
+  roof.position.set(0, 2.55, 0);
+  roof.castShadow = true;
+
+  const backGlass = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.3, 0.06), glassMat);
+  backGlass.position.set(0, 1.25, -0.78);
+
+  const bench = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.1, 0.48),
+    new THREE.MeshStandardMaterial({ color: 0x8b6b4d, roughness: 0.8 }),
+  );
+  bench.position.set(-0.4, 0.48, -0.45);
+
+  const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.9, 8), frameMat);
+  signPole.position.set(2.6, 1.45, 0.4);
+  const signBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.65, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 }),
+  );
+  signBoard.position.set(2.6, 2.55, 0.4);
+
+  group.add(roof, backGlass, bench, signPole, signBoard);
+  return group;
+}
+
+/**
+ * Builds low pruned sidewalk shrub hedges between street trees (가로수 사이 회양목/사철나무 생울타리).
+ */
+function buildShrubHedge(startCoord, endCoord, fixedCoord, alongX = true) {
+  const len = Math.max(2, endCoord - startCoord);
+  const count = Math.floor(len / 3.4);
+  if (count <= 0) return new THREE.Group();
+
+  const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x3a6b39, roughness: 0.9 });
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.62, 0.82), hedgeMat, count);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < count; i += 1) {
+    const c = startCoord + (i + 0.5) * (len / count);
+    dummy.position.set(alongX ? c : fixedCoord, 0.48, alongX ? fixedCoord : c);
+    dummy.rotation.set(0, alongX ? 0 : Math.PI * 0.5, 0);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+/**
+ * Builds a green 4-post pedestrian shade parasol (사거리 초록색 그늘막).
+ */
+function buildShadeParasol(x, z) {
+  const group = new THREE.Group();
+  group.position.set(x, 0.18, z);
+
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.1, 2.75, 8),
+    new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.45 }),
+  );
+  pole.position.y = 1.38;
+  pole.castShadow = true;
+
+  const canopy = new THREE.Mesh(
+    new THREE.ConeGeometry(2.15, 0.72, 4),
+    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78 }),
+  );
+  canopy.position.y = 2.85;
+  canopy.rotation.y = Math.PI / 4;
+  canopy.castShadow = true;
+
+  group.add(pole, canopy);
+  return group;
 }

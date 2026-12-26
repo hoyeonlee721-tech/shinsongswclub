@@ -67,44 +67,78 @@ const DRIVABLE_HIGHWAYS = new Set([
 ]);
 
 function createOsmRoadTexture(kind) {
-  const isHi = kind === 'major' || kind === 'medium';
+  const isHi = kind === 'boulevard' || kind === 'major' || kind === 'medium';
   const wPx = isHi ? 512 : 256;
-  const hPx = isHi ? 256 : 128;
+  const hPx = kind === 'boulevard' ? 384 : isHi ? 256 : 128;
   const canvas = document.createElement('canvas');
   canvas.width = wPx;
   canvas.height = hPx;
   const ctx = canvas.getContext('2d');
 
-  if (kind === 'major') {
+  if (kind === 'boulevard') {
+    ctx.fillStyle = '#353a42';
+    ctx.fillRect(0, 0, wPx, hPx);
+    for (let i = 0; i < 800; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+      ctx.fillRect((i * 73) % wPx, (i * 41) % hPx, 3, 2);
+    }
+    // Outer white solid edges + subtle terracotta bike-lane border
+    ctx.fillStyle = '#8e4a44';
+    ctx.fillRect(0, 0, wPx, 10);
+    ctx.fillRect(0, hPx - 10, wPx, 10);
+    ctx.fillStyle = '#e5eaef';
+    ctx.fillRect(0, 10, wPx, 4);
+    ctx.fillRect(0, hPx - 14, wPx, 4);
+    // 6-lane white dashed lane dividers (3 + 3)
+    ctx.fillStyle = '#dce3ea';
+    for (const y of [hPx * 0.16, hPx * 0.29, hPx * 0.71, hPx * 0.84]) {
+      for (let x = 14; x < wPx; x += 64) {
+        ctx.fillRect(x, y - 1.5, 28, 3);
+      }
+    }
+    // Wide planted green median strip (컨벤시아대로·센트럴로 중앙분리대 녹지)
+    const medH = 44;
+    const medY = hPx * 0.5 - medH * 0.5;
+    ctx.fillStyle = '#f0b41d';
+    ctx.fillRect(0, medY - 4, wPx, 2.5);
+    ctx.fillRect(0, medY + medH + 1.5, wPx, 2.5);
+    ctx.fillStyle = '#b4bac0';
+    ctx.fillRect(0, medY, wPx, 4);
+    ctx.fillRect(0, medY + medH - 4, wPx, 4);
+    ctx.fillStyle = '#3d6c3d';
+    ctx.fillRect(0, medY + 4, wPx, medH - 8);
+    // Shrub pattern inside green median
+    ctx.fillStyle = '#2f5730';
+    for (let x = 10; x < wPx; x += 26) {
+      ctx.beginPath();
+      ctx.arc(x, hPx * 0.5, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'major') {
     ctx.fillStyle = '#353a42';
     ctx.fillRect(0, 0, wPx, hPx);
     for (let i = 0; i < 600; i += 1) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
       ctx.fillRect((i * 73) % wPx, (i * 41) % hPx, 3, 2);
     }
-    // White solid edges
+    // Outer terracotta bike-lane strip + crisp white edges
+    ctx.fillStyle = '#8e4a44';
+    ctx.fillRect(0, 0, wPx, 7);
+    ctx.fillRect(0, hPx - 7, wPx, 7);
     ctx.fillStyle = '#e5eaef';
-    ctx.fillRect(0, 5, wPx, 4);
-    ctx.fillRect(0, hPx - 9, wPx, 4);
+    ctx.fillRect(0, 7, wPx, 3.5);
+    ctx.fillRect(0, hPx - 10.5, wPx, 3.5);
     // White dashed lane dividers (4-lane layout)
     ctx.fillStyle = '#dce3ea';
-    for (const y of [hPx * 0.25, hPx * 0.75]) {
+    for (const y of [hPx * 0.27, hPx * 0.73]) {
       for (let x = 14; x < wPx; x += 64) {
         ctx.fillRect(x, y - 1.5, 28, 3);
       }
     }
-    // Yellow hatched double center median
+    // Yellow double center line (실제 송도 4차로 황색 복선)
     ctx.fillStyle = '#f0b41d';
-    ctx.fillRect(0, hPx * 0.5 - 8, wPx, 3);
-    ctx.fillRect(0, hPx * 0.5 + 5, wPx, 3);
-    ctx.strokeStyle = '#f0b41d';
-    ctx.lineWidth = 2.5;
-    for (let x = 0; x < wPx; x += 32) {
-      ctx.beginPath();
-      ctx.moveTo(x, hPx * 0.5 + 5);
-      ctx.lineTo(x + 16, hPx * 0.5 - 5);
-      ctx.stroke();
-    }
+    ctx.fillRect(0, hPx * 0.5 - 5, wPx, 3);
+    ctx.fillRect(0, hPx * 0.5 + 2, wPx, 3);
   } else if (kind === 'medium') {
     ctx.fillStyle = '#3a3f47';
     ctx.fillRect(0, 0, wPx, hPx);
@@ -849,10 +883,19 @@ function classifyOsmHighway(tags) {
   if (hw === 'footway' || hw === 'path' || hw === 'pedestrian') {
     return { kind: 'foot', widthM: 2.2, y: 0.032, tileSpanM: 6, sidewalkW: 0, curbH: 0, drivable: false };
   }
-  if (
+  const roadName = tags.name || '';
+  const isSongdoBoulevard =
     hw === 'motorway' ||
     hw === 'trunk' ||
     hw === 'primary' ||
+    (!Number.isNaN(lanes) && lanes >= 6) ||
+    roadName.includes('컨벤시아') ||
+    roadName.includes('센트럴');
+  if (isSongdoBoulevard && tags.oneway !== 'yes' && tags.oneway !== '1') {
+    const widthM = !Number.isNaN(lanes) ? Math.max(20, lanes * 3.4 + 2.5) : 23;
+    return { kind: 'boulevard', widthM, y: 0.072, tileSpanM: 18, sidewalkW: 3.0, curbH: 0.15, drivable: true };
+  }
+  if (
     hw === 'secondary' ||
     (!Number.isNaN(lanes) && lanes >= 4)
   ) {
@@ -1146,6 +1189,7 @@ out skel qt;
           cx: (ix + 0.5) * chunkSize,
           cz: (iz + 0.5) * chunkSize,
           buckets: {
+            boulevard: createRoadBucket(),
             major: createRoadBucket(),
             oneway: createRoadBucket(),
             medium: createRoadBucket(),
@@ -1164,6 +1208,13 @@ out skel qt;
     };
 
     const roadMats = {
+      boulevard: new THREE.MeshStandardMaterial({
+        map: createOsmRoadTexture('boulevard'),
+        roughness: 0.85,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
       major: new THREE.MeshStandardMaterial({
         map: createOsmRoadTexture('major'),
         roughness: 0.86,

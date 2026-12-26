@@ -80,7 +80,7 @@
     "name": "남동측 사거리 (대각선 횡단보도)",
     "centerX": 181.0,
     "centerZ": 251.5,
-    "crossRoadWidthM": 13.0,
+    "crossRoadWidthM": 9.5,
     "sidewalkWidthM": 3.0,
     "curbHeightM": 0.16,
     "seExtLeg": {
