@@ -1043,6 +1043,8 @@ export class OsmCityLoader {
     if (p.x >= 70 && p.x <= 173 && p.z >= 110 && p.z <= 244) return true;
     // Exclude modeled Poonglim I-Want Complex 1 silhouettes & internal stubs
     if (p.x >= 188 && p.x <= 445 && p.z >= -75 && p.z <= 246) return true;
+    // Exclude standalone Iaan Songdo complex internal stubs
+    if (p.x >= 218 && p.x <= 345 && p.z >= -262 && p.z <= -185) return true;
     return false;
   }
 
@@ -1459,6 +1461,20 @@ out skel qt;
 
         // AAA021 (송도푸르지오월드마크 1·2단지) is built standalone in DistrictLoader via PrugioWorldmarkBuilder.js
         if (pLocal.x >= 220 && pLocal.x <= 415 && pLocal.z >= -412 && pLocal.z <= -312) {
+          continue;
+        }
+
+        // 송도 대우 이안 주상복합 (이안송도 101·102동 + 상가동) is built standalone via IaanSongdoBuilder.js
+        const isIaanWay =
+          w.id === 312657896 ||
+          w.id === 312657897 ||
+          w.id === 312657898 ||
+          w.id === 312657899 ||
+          w.id === 384454498;
+        if (
+          isIaanWay ||
+          (pLocal.x >= 218 && pLocal.x <= 345 && pLocal.z >= -262 && pLocal.z <= -185)
+        ) {
           continue;
         }
 
