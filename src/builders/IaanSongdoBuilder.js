@@ -612,7 +612,7 @@ function buildCurvedIntersectionPodium() {
     side: THREE.DoubleSide,
   });
   const podH = 8.6;
-  g.add(buildSegmentedExtrusion(segments, 0, podH, { corner: mat, default: mat }, 34));
+  g.add(buildSegmentedExtrusion(segments, 0, podH, { corner: mat, default: mat }, 64));
   g.add(buildPolygonCap(roofPoly, podH + 0.05, '#8d9685'));
 
   // Rooftop curved parapet + planter hedge + silver cursive rooftop sculpture sign (seen in Roadview!)
