@@ -99,6 +99,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= 210 && pLocalX <= 325 && pLocalZ >= -184 && pLocalZ <= -96) {
     return '송도프라자 · 위드 프리상뜨 주상복합';
   }
+  if (pLocalX >= 20 && pLocalX <= 207 && pLocalZ >= -498 && pLocalZ <= -410) {
+    return '더 마란츠타워 · 기은빌딩 · 제이큐브 상가단지';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
