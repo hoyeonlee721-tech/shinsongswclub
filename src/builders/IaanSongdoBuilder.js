@@ -106,6 +106,14 @@ function buildRadialYProfile({
     }
   }
 
+  // Reverse every segment direction so perimeter walks CCW on the (X=East, Z=South) map,
+  // ensuring exterior wall UVs run left-to-right when viewed from outside.
+  for (const seg of segments) {
+    const tmp = seg.a;
+    seg.a = seg.b;
+    seg.b = tmp;
+  }
+
   return { segments, polygon, wingEnds };
 }
 
@@ -576,17 +584,18 @@ function buildCurvedIntersectionPodium() {
 
   const segments = [];
   const roofPoly = [];
-  for (let i = 0; i <= steps; i += 1) {
+  // Walk CCW on (X=East, Z=South) map: outer arc from NW (1.48π) -> SW (0.72π) so exterior text reads left-to-right
+  for (let i = steps; i >= 0; i -= 1) {
     const a = startAng + (endAng - startAng) * (i / steps);
     const ox = pivotX + Math.cos(a) * outerR;
     const oz = pivotZ + Math.sin(a) * outerR;
     roofPoly.push([ox, oz]);
-    if (i > 0) {
+    if (roofPoly.length > 1) {
       const prev = roofPoly[roofPoly.length - 2];
       segments.push({ a: prev, b: [ox, oz], kind: 'corner' });
     }
   }
-  for (let i = steps; i >= 0; i -= 1) {
+  for (let i = 0; i <= steps; i += 1) {
     const a = startAng + (endAng - startAng) * (i / steps);
     const ix = pivotX + Math.cos(a) * innerR;
     const iz = pivotZ + Math.sin(a) * innerR;
@@ -644,9 +653,9 @@ function buildSinsongAndRearPodiums() {
   });
   const midPoly = [
     [229.5, -231.0],
-    [244.0, -230.5],
-    [244.5, -206.0],
     [230.0, -206.5],
+    [244.5, -206.0],
+    [244.0, -230.5],
   ];
   const midSegs = midPoly.map((p, idx) => ({ a: p, b: midPoly[(idx + 1) % midPoly.length], kind: 'mid' }));
   g.add(buildSegmentedExtrusion(midSegs, 0, 8.6, { mid: midMat, default: midMat }, 24));
@@ -704,9 +713,9 @@ function buildSinsongAndRearPodiums() {
   // 3. Teal/Cyan-Blue Roofed 2F Rear Commercial Wing (102동 남동측 별동 + 3단 화강석 계단 + 완산골명가)
   const rearPoly = [
     [248.0, -214.0],
-    [275.5, -213.0],
-    [276.0, -193.5],
     [248.5, -194.2],
+    [276.0, -193.5],
+    [275.5, -213.0],
   ];
   const rearSegs = rearPoly.map((p, idx) => ({ a: p, b: rearPoly[(idx + 1) % rearPoly.length], kind: 'rear' }));
   const rearMat = new THREE.MeshStandardMaterial({
@@ -752,9 +761,9 @@ function buildNorthPodiumGarageAndPlazas() {
   });
   const pod101Poly = [
     [292.0, -254.0],
-    [331.0, -255.0],
-    [332.0, -234.0],
     [292.5, -233.0],
+    [332.0, -234.0],
+    [331.0, -255.0],
   ];
   const pod101Segs = pod101Poly.map((p, idx) => ({ a: p, b: pod101Poly[(idx + 1) % pod101Poly.length], kind: 'nw' }));
   g.add(buildSegmentedExtrusion(pod101Segs, 0, 8.6, { nw: nwMat, default: nwMat }, 30));
