@@ -105,6 +105,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= 20 && pLocalX <= 207 && pLocalZ >= -498 && pLocalZ <= -410) {
     return '더 마란츠타워 · 기은빌딩 · 제이큐브 상가단지';
   }
+  if (pLocalX >= -252 && pLocalX <= -60 && pLocalZ >= -506 && pLocalZ <= -412) {
+    return '골든게이트 · 꿈에계단 · 제이블록 · 대홍프라자 상가단지';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
