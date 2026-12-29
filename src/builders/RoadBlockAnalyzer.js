@@ -108,6 +108,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -252 && pLocalX <= -60 && pLocalZ >= -506 && pLocalZ <= -412) {
     return '골든게이트 · 꿈에계단 · 제이블록 · 대홍프라자 상가단지';
   }
+  if (pLocalX >= -472 && pLocalX <= -248 && pLocalZ >= -428 && pLocalZ <= -306) {
+    return '송도푸르지오월드마크 7·8단지 (701~802동)';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
