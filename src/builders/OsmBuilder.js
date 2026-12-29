@@ -1089,8 +1089,7 @@ export class OsmCityLoader {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude custom seRoad (east of Harmony-ro 36beon-gil), extended neRoad + nwJunction, scramble cross-road, and true Haedoji-ro x Harmony-ro scramble apron
     if (p.x >= -178 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
-    if (p.x >= 172 && p.x <= 191 && p.z >= -110 && p.z <= -89) return true;
-    if (p.x >= 169 && p.x <= 207 && p.z >= -90 && p.z <= 545) return true;
+    if (p.x >= 169 && p.x <= 207 && p.z >= -112 && p.z <= 545) return true;
     if (p.x >= 20 && p.x <= 420 && p.z >= 242 && p.z <= 265) return true;
     if (p.x >= -257 && p.x <= -237 && p.z >= 100 && p.z <= 122) return true;
     return false;

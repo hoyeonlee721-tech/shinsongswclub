@@ -524,7 +524,7 @@ export function buildAAA003Landscaping({
 
   // 2. South frontage promenade along 해돋이로120번길 & east promenade along 신송로 (trimmed clear of nwJunction x>=171)
   placeBox(79.5, -106.5, 181, 10, 0.07, 0.048, plazaMat, 0);
-  placeBox(189.8, -140.0, 4.6, 70, 0.07, 0.048, plazaMat, 0);
+  placeBox(189.8, -142.0, 4.6, 62, 0.07, 0.048, plazaMat, 0);
 
   // 3. Inter-building alleys & wide central plaza between 이리옴프라자 and 센타프라자
   placeBox(30.3, -134.0, 4.4, 44, 0.07, 0.052, alleyMat, 0);

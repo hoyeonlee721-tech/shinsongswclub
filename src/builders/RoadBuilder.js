@@ -1213,15 +1213,23 @@ export function buildTJunctionAndNeRoad(tJunction, seRoad, seJunction = null) {
     apron.receiveShadow = true;
     junctionRoadGroup.add(apron);
 
-    // Smooth asphalt connector bridging nwJunction (x=181, z=-108) into OSM 신송로 (x=197, z=-115)
+    // Smooth asphalt connectors bridging nwJunction into OSM 신송로 (north) and 신송로118번길 (east)
     junctionRoadGroup.add(
       buildCurvedRoadConnector({
         x0: cx,
         z0: nwJ.zMin,
-        x1: 196.7,
-        z1: -115.0,
+        x1: 197.5,
+        z1: -116.0,
         widthM: neRoad.carriagewayWidthM,
         twoLane: false,
+      }),
+      buildCurvedRoadConnector({
+        x0: cx + neRoad.carriagewayWidthM * 0.5,
+        z0: (nwJ.zMin + nwJ.zMax) * 0.5,
+        x1: 212.0,
+        z1: -90.9,
+        widthM: 8.5,
+        twoLane: true,
       }),
     );
 
