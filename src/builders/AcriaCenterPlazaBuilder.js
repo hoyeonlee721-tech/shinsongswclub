@@ -522,8 +522,8 @@ export function buildAAA003Landscaping({
   const alleyMat = new THREE.MeshStandardMaterial({ map: getAAA003AlleyTexture(), roughness: 0.88 });
   const parkingMat = new THREE.MeshStandardMaterial({ map: getAAA003ParkingTexture(), roughness: 0.9 });
 
-  // 2. South frontage promenade along 해돋이로120번길 & east promenade along 신송로
-  placeBox(88, -106.5, 198, 10, 0.07, 0.048, plazaMat, 0);
+  // 2. South frontage promenade along 해돋이로120번길 & east promenade along 신송로 (trimmed clear of nwJunction x>=171)
+  placeBox(79.5, -106.5, 181, 10, 0.07, 0.048, plazaMat, 0);
   placeBox(189.8, -140.0, 4.6, 70, 0.07, 0.048, plazaMat, 0);
 
   // 3. Inter-building alleys & wide central plaza between 이리옴프라자 and 센타프라자
@@ -557,7 +557,7 @@ export function buildAAA003Landscaping({
   const benchMat = new THREE.MeshStandardMaterial({ color: '#8c6239', roughness: 0.85 });
   const canopyColors = ['#2563eb', '#e2e8f0', '#0d9488'];
 
-  for (let x = -8; x <= 184; x += 12) {
+  for (let x = -8; x <= 168; x += 12) {
     placeBox(x, -101.8, 0.16, 0.16, 0.85, 0.45, bollardMat, 0);
   }
   for (const [bx, bz] of [
@@ -624,7 +624,7 @@ export function buildAAA003Landscaping({
     group.add(crown);
   };
 
-  for (let x = -8; x <= 184; x += 18) {
+  for (let x = -8; x <= 168; x += 18) {
     addTree(x, -104.2, rand() > 0.65, 0.92 + rand() * 0.2);
   }
   for (let x = 22; x <= 144; x += 18) {

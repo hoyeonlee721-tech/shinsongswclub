@@ -909,17 +909,35 @@ function classifyOsmHighway(tags) {
     const widthM = !Number.isNaN(lanes) ? Math.max(20, lanes * 3.4 + 2.5) : 23;
     return { kind: 'boulevard', widthM, y: 0.072, tileSpanM: 18, sidewalkW: 3.0, curbH: 0.15, drivable: true };
   }
+  const isMainArterial =
+    roadName === '신송로' ||
+    roadName === '하모니로' ||
+    roadName === '해돋이로';
   if (
     hw === 'secondary' ||
+    isMainArterial ||
     (!Number.isNaN(lanes) && lanes >= 4)
   ) {
     const isOneWay = tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === '-1';
-    const widthM = !Number.isNaN(lanes) ? Math.max(isOneWay ? 7.0 : 12, lanes * 3.3) : isOneWay ? 7.5 : 16;
+    const widthM = !Number.isNaN(lanes)
+      ? Math.max(isOneWay ? 7.0 : 12, lanes * 3.3)
+      : isOneWay
+        ? 7.2
+        : isMainArterial
+          ? 15.0
+          : 16;
     return { kind: isOneWay ? 'oneway' : 'major', widthM, y: isOneWay ? 0.060 : 0.068, tileSpanM: 16, sidewalkW: 2.6, curbH: 0.14, drivable: true };
   }
   if (hw === 'tertiary' || hw === 'unclassified' || hw === 'residential') {
     const isOneWay = tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === '-1';
-    const widthM = !Number.isNaN(lanes) ? Math.max(isOneWay ? 6.0 : 7, lanes * 3.2) : hw === 'tertiary' ? 11.5 : 8.0;
+    const isSchoolSt = roadName.includes('해돋이로84번길');
+    const widthM = !Number.isNaN(lanes)
+      ? Math.max(isOneWay ? 6.0 : 7, lanes * 3.2)
+      : isSchoolSt
+        ? 9.5
+        : hw === 'tertiary'
+          ? 11.5
+          : 8.0;
     return { kind: isOneWay ? 'oneway' : 'medium', widthM, y: isOneWay ? 0.060 : 0.052, tileSpanM: 14, sidewalkW: 1.9, curbH: 0.12, drivable: true };
   }
   if (hw === 'service' || hw === 'living_street' || hw === 'track') {
@@ -1069,10 +1087,12 @@ export class OsmCityLoader {
 
   _isOnCustomRoad(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
-    // Exclude custom seRoad + SW garden-median avenue, extended neRoad, and scramble cross-road
-    if (p.x >= -338 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
-    if (p.x >= 169 && p.x <= 208 && p.z >= -96 && p.z <= 545) return true;
-    if (p.x >= 42 && p.x <= 420 && p.z >= 240 && p.z <= 263) return true;
+    // Exclude custom seRoad (east of Harmony-ro 36beon-gil), extended neRoad + nwJunction, scramble cross-road, and true Haedoji-ro x Harmony-ro scramble apron
+    if (p.x >= -178 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
+    if (p.x >= 172 && p.x <= 191 && p.z >= -110 && p.z <= -89) return true;
+    if (p.x >= 169 && p.x <= 207 && p.z >= -90 && p.z <= 545) return true;
+    if (p.x >= 20 && p.x <= 420 && p.z >= 242 && p.z <= 265) return true;
+    if (p.x >= -257 && p.x <= -237 && p.z >= 100 && p.z <= 122) return true;
     return false;
   }
 
@@ -1782,12 +1802,41 @@ out skel qt;
 
         let wayAdded = false;
 
-        for (let i = 0; i < pts.length - 1; i += 1) {
-          const p0 = pts[i];
-          const p1 = pts[i + 1];
+        // Subdivide segments overlapping or approaching custom junctions so OSM stops flush at junction edges
+        const segPts = [pts[0]];
+        const segNids = [nids[0]];
+        for (let k = 0; k < pts.length - 1; k += 1) {
+          const a = pts[k];
+          const b = pts[k + 1];
+          const segL = Math.hypot(b.x - a.x, b.z - a.z);
+          const la = this.worldToParcelLocal(a.x, a.z);
+          const lb = this.worldToParcelLocal(b.x, b.z);
+          const nearCustomArea =
+            Math.max(la.x, lb.x) >= -265 &&
+            Math.min(la.x, lb.x) <= 430 &&
+            Math.max(la.z, lb.z) >= -120 &&
+            Math.min(la.z, lb.z) <= 550;
+          const steps = nearCustomArea && segL > 8 ? Math.ceil(segL / 5) : 1;
+          for (let s = 1; s < steps; s += 1) {
+            const t = s / steps;
+            segPts.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+            segNids.push(null);
+          }
+          segPts.push(b);
+          segNids.push(nids[k + 1]);
+        }
+
+        for (let i = 0; i < segPts.length - 1; i += 1) {
+          const p0 = segPts[i];
+          const p1 = segPts[i + 1];
           const midX = (p0.x + p1.x) * 0.5;
           const midZ = (p0.z + p1.z) * 0.5;
-          if (this._isOnCustomRoad(midX, midZ)) continue;
+          if (
+            this._isOnCustomRoad(midX, midZ) ||
+            (this._isOnCustomRoad(p0.x, p0.z) && this._isOnCustomRoad(p1.x, p1.z))
+          ) {
+            continue;
+          }
           if (!spec.drivable || spec.kind === 'minor') {
             if (
               this._isInCustomZone(midX, midZ) ||
@@ -1849,8 +1898,9 @@ out skel qt;
             midLocal.z <= 478;
           if (isEoullimEdgeRoad) continue;
 
-          // Circular cap at each vertex to seal sharp bends & multi-way junctions
-          for (const [nid, pt] of [[nids[i], p0], [nids[i + 1], p1]]) {
+          // Circular cap at each real vertex to seal sharp bends & multi-way junctions (skip inside custom junctions)
+          for (const [nid, pt] of [[segNids[i], p0], [segNids[i + 1], p1]]) {
+            if (nid == null || this._isOnCustomRoad(pt.x, pt.z)) continue;
             const prevCap = nodeCapSpecs.get(nid);
             if (!prevCap || halfW > prevCap.radius) {
               nodeCapSpecs.set(nid, { x: pt.x, z: pt.z, radius: halfW, y: spec.y });
@@ -1858,8 +1908,8 @@ out skel qt;
           }
 
           // Trim curbs/sidewalks clear of >= 3-way intersections
-          const trimStart = (nodeDegree.get(nids[i]) || 0) >= 3 ? spec.widthM * 0.65 : 0;
-          const trimEnd = (nodeDegree.get(nids[i + 1]) || 0) >= 3 ? spec.widthM * 0.65 : 0;
+          const trimStart = segNids[i] != null && (nodeDegree.get(segNids[i]) || 0) >= 3 ? spec.widthM * 0.65 : 0;
+          const trimEnd = segNids[i + 1] != null && (nodeDegree.get(segNids[i + 1]) || 0) >= 3 ? spec.widthM * 0.65 : 0;
           const trimLen = segLen - trimStart - trimEnd;
           if (trimLen < 3.0) continue;
 

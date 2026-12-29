@@ -764,6 +764,7 @@ export function buildSoutheastRoad(road) {
   if (road.swMedianRoad) {
     buildSwMedianExtension(road.swMedianRoad, roadGroup, greeneryGroup);
   }
+  buildTrueHaedojiJunctionAndConnector(road, roadGroup);
 
   // 4. Real-world Songdo roadside details along 하모니로 (seRoad):
   // - Sidewalk terracotta bicycle lanes (인도 측 적갈색 자전거도로 띠)
@@ -790,7 +791,7 @@ export function buildSoutheastRoad(road) {
 
   // - Centerline reflective delineators (차선 규제봉/탄력봉) near intersections
   roadGroup.add(
-    buildCenterDelineators({ x1: -194, z1: road.centerZ, x2: -174, z2: road.centerZ, spacing: 2.2 }),
+    buildCenterDelineators({ x1: -176, z1: road.centerZ, x2: -158, z2: road.centerZ, spacing: 2.2 }),
     buildCenterDelineators({ x1: 148, z1: road.centerZ, x2: 164, z2: road.centerZ, spacing: 2.2 }),
   );
 
@@ -1203,14 +1204,26 @@ export function buildTJunctionAndNeRoad(tJunction, seRoad, seJunction = null) {
         roughness: 0.85,
         metalness: 0.05,
         polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
       }),
     );
     apron.rotation.x = -Math.PI / 2;
-    apron.position.set(cx, 0.08, (nwJ.zMin + nwJ.zMax) * 0.5);
+    apron.position.set(cx, 0.084, (nwJ.zMin + nwJ.zMax) * 0.5);
     apron.receiveShadow = true;
     junctionRoadGroup.add(apron);
+
+    // Smooth asphalt connector bridging nwJunction (x=181, z=-108) into OSM 신송로 (x=197, z=-115)
+    junctionRoadGroup.add(
+      buildCurvedRoadConnector({
+        x0: cx,
+        z0: nwJ.zMin,
+        x1: 196.7,
+        z1: -115.0,
+        widthM: neRoad.carriagewayWidthM,
+        twoLane: false,
+      }),
+    );
 
     const nwCz = (nwJ.zMin + nwJ.zMax) * 0.5;
     const nwHalfH = (nwJ.zMax - nwJ.zMin) * 0.5;
@@ -1472,14 +1485,16 @@ function createCrossLegTexture(leg, roadW, isTwoLane = false) {
     ctx.fillRect(px, medBot - 2.5, pw, 2.5);
   }
 
-  ctx.strokeStyle = '#f0b41d';
-  ctx.lineWidth = 3;
-  for (let xM = leg.xMin; xM < leg.xMax; xM += 2.4) {
-    if (isSkip(xM) || isSkip(xM + 1.4)) continue;
-    ctx.beginPath();
-    ctx.moveTo(toPxX(xM), medBot - 2);
-    ctx.lineTo(toPxX(xM + 1.4), medTop + 2);
-    ctx.stroke();
+  if (!isTwoLane) {
+    ctx.strokeStyle = '#f0b41d';
+    ctx.lineWidth = 3;
+    for (let xM = leg.xMin; xM < leg.xMax; xM += 2.4) {
+      if (isSkip(xM) || isSkip(xM + 1.4)) continue;
+      ctx.beginPath();
+      ctx.moveTo(toPxX(xM), medBot - 2);
+      ctx.lineTo(toPxX(xM + 1.4), medTop + 2);
+      ctx.stroke();
+    }
   }
 
   // Optional patterned stone/brick square plaza near 1단지 south gate
@@ -1704,6 +1719,15 @@ export function buildSeRoadExtension(seJunction, tJunction) {
     buildSafetyFence({ x1: 68, z1: nwCrossZ - 0.28, x2: 164, z2: nwCrossZ - 0.28, color: 0xeab308, isSchoolZone: true }),
     buildSpeedBump(102, cz, crossW - 1.2, 0),
     buildSpeedBump(148, cz, crossW - 1.2, 0),
+    // Smooth 2-lane transition connecting swLeg west end (45, 251.5) to OSM 해돋이로84번길 (18, 262.1)
+    buildCurvedRoadConnector({
+      x0: seJunction.swLeg.xMin,
+      z0: cz,
+      x1: 18.0,
+      z1: 262.1,
+      widthM: crossW,
+      twoLane: true,
+    }),
   );
   seExtGroup.add(
     buildBusBayAndShelter(swEdgeX, 28, -1, Math.PI * 0.5, true),
@@ -2068,5 +2092,115 @@ function buildShadeParasol(x, z) {
   canopy.castShadow = true;
 
   group.add(pole, canopy);
+  return group;
+}
+
+/**
+ * Builds the true 해돋이로 × 하모니로 white X-scramble intersection at (-247.2, 111.1)
+ * and a smooth asphalt connector from seRoad.xMin (-178, 100.5) to OSM 하모니로 (-190, 108.5).
+ */
+function buildTrueHaedojiJunctionAndConnector(seRoad, roadGroup) {
+  // 1. Transition connector from custom seRoad (-178, 100.5) to OSM Harmony-ro (-194, 108.5)
+  roadGroup.add(
+    buildCurvedRoadConnector({
+      x0: seRoad.xMin,
+      z0: seRoad.centerZ,
+      x1: -194.0,
+      z1: 108.5,
+      widthM: seRoad.carriagewayWidthM,
+      twoLane: false,
+    }),
+  );
+
+  // 2. White X-scramble crosswalk + yellow cantilever signals + shade parasols at true 해돋이로 × 하모니로 (-247.2, 111.1)
+  const jx = -247.2;
+  const jz = 111.1;
+  const jw = 19.0;
+  const jd = 18.0;
+
+  const apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(jw, jd),
+    new THREE.MeshStandardMaterial({
+      map: createScrambleJunctionTexture('#eef2f6'),
+      roughness: 0.85,
+      metalness: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.set(jx, 0.084, jz);
+  apron.receiveShadow = true;
+  roadGroup.add(apron);
+
+  const signals = [
+    { x: jx - jw * 0.5 - 1.2, z: jz - jd * 0.5 - 1.2, rotY: 0, active: 'green' },
+    { x: jx - jw * 0.5 - 1.2, z: jz + jd * 0.5 + 1.2, rotY: Math.PI * 0.5, active: 'red' },
+    { x: jx + jw * 0.5 + 1.2, z: jz + jd * 0.5 + 1.2, rotY: Math.PI, active: 'green' },
+    { x: jx + jw * 0.5 + 1.2, z: jz - jd * 0.5 - 1.2, rotY: -Math.PI * 0.5, active: 'red' },
+  ];
+  for (const sc of signals) {
+    roadGroup.add(buildSongdoTrafficSignal(sc.x, sc.z, sc.rotY, sc.active));
+  }
+  roadGroup.add(buildShadeParasol(jx + jw * 0.5 + 2.4, jz - jd * 0.5 - 2.4));
+  roadGroup.add(buildShadeParasol(jx - jw * 0.5 - 2.4, jz + jd * 0.5 + 2.4));
+}
+
+/**
+ * Builds a smooth straight/tapered asphalt connector with matching edge & yellow double center lines
+ * between a custom road endpoint and its continuing OSM alignment.
+ */
+function buildCurvedRoadConnector({ x0, z0, x1, z1, widthM, twoLane = false }) {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dz);
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const rotY = -Math.atan2(dz, dx);
+
+  const wPx = 256;
+  const hPx = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#363b42';
+  ctx.fillRect(0, 0, wPx, hPx);
+  ctx.fillStyle = '#e5eaef';
+  ctx.fillRect(0, 5, wPx, 3.5);
+  ctx.fillRect(0, hPx - 8.5, wPx, 3.5);
+  if (!twoLane) {
+    ctx.fillStyle = '#dde4eb';
+    for (const y of [hPx * 0.27, hPx * 0.73]) {
+      for (let x = 12; x < wPx; x += 56) ctx.fillRect(x, y - 1.5, 24, 3);
+    }
+  }
+  ctx.fillStyle = '#f0b41d';
+  ctx.fillRect(0, hPx * 0.5 - 4.5, wPx, 2.5);
+  ctx.fillRect(0, hPx * 0.5 + 2, wPx, 2.5);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+
+  const group = new THREE.Group();
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(len + 1.5, widthM),
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.85,
+      metalness: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  );
+  mesh.rotation.order = 'YXZ';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.y = rotY;
+  mesh.position.set(cx, 0.076, cz);
+  mesh.receiveShadow = true;
+  group.add(mesh);
   return group;
 }

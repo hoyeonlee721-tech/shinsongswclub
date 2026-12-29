@@ -2,8 +2,8 @@
   "districtId": "district-01",
   "seRoad": {
     "name": "남동측 도로",
-    "lengthM": 368.5,
-    "xMin": -195,
+    "lengthM": 351.5,
+    "xMin": -178.0,
     "xMax": 173.5,
     "centerZ": 100.5,
     "carriagewayWidthM": 14.5,
@@ -33,18 +33,7 @@
       "color": "#f0b41d",
       "stripeSpacingM": 2.4
     },
-    "streetlightSpacingM": 28,
-    "swMedianRoad": {
-      "junctionXMin": -211,
-      "junctionXMax": -195,
-      "xMin": -335,
-      "xMax": -211,
-      "centerZ": 100.5,
-      "halfCarriagewayWidthM": 7.0,
-      "medianWidthM": 4.0,
-      "sidewalkWidthM": 3.0,
-      "curbHeightM": 0.16
-    }
+    "streetlightSpacingM": 28
   },
   "tJunction": {
     "name": "첫 삼거리 (북동측 교차로)",
@@ -68,11 +57,11 @@
       },
       "seLeg": {
         "zMin": 107.75,
-        "zMax": 245.0,
+        "zMax": 246.75,
         "crosswalkZ": 111.4,
-        "endCrosswalkZ": 241.0,
+        "endCrosswalkZ": 242.5,
         "crosswalkWidthM": 5.0,
-        "redZone": { "zStart": 118, "zEnd": 234 }
+        "redZone": { "zStart": 118, "zEnd": 236 }
       }
     }
   },
@@ -84,10 +73,10 @@
     "sidewalkWidthM": 3.0,
     "curbHeightM": 0.16,
     "seExtLeg": {
-      "zMin": 258.0,
+      "zMin": 256.25,
       "zMax": 542.0,
       "endX": 196.0,
-      "crosswalkZ": 261.5,
+      "crosswalkZ": 260.0,
       "endCrosswalkZ": 365.0,
       "farCrosswalkZ": 528.0,
       "crosswalkWidthM": 5.0
@@ -105,8 +94,7 @@
       "xMax": 415.0,
       "crosswalkX": 192.5,
       "endCrosswalkX": 340.0,
-      "crosswalkWidthM": 4.8,
-      "plazaX": 216.0
+      "crosswalkWidthM": 4.8
     }
   },
   "buildings": [
