@@ -1406,36 +1406,6 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
         const isAAA003Way =
           w.id === 313555542 ||
           w.id === 313555543 ||
@@ -1461,36 +1431,6 @@ out skel qt;
               built3.heightM,
               built3.name,
               built3.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
             ),
           );
           bldgCount += 1;
@@ -1522,36 +1462,6 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
         const isAAA019Way = w.id === 313603019 || w.id === 1533551089;
         if (
           isAAA019Way ||
@@ -1573,36 +1483,6 @@ out skel qt;
               built19.heightM,
               built19.name,
               built19.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
             ),
           );
           bldgCount += 1;
@@ -1632,36 +1512,6 @@ out skel qt;
               built22.heightM,
               built22.name,
               built22.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
             ),
           );
           bldgCount += 1;
@@ -1737,36 +1587,6 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
         const heightM = !Number.isNaN(rawH)
           ? rawH
           : !Number.isNaN(levels)
@@ -1824,36 +1644,6 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
 
         if (pLocal.x >= -190 && pLocal.x <= 210 && pLocal.z >= -418 && pLocal.z <= -305) {
           hillstateFootprints.push(pts);
@@ -1870,36 +1660,6 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
 
         if (pLocal.x >= -140 && pLocal.x <= 129 && pLocal.z >= 542 && pLocal.z <= 650) {
           const builtSchool = buildShinsongSchoolBuildingFromFootprint(pts, cx, cz, w.id, pLocal);
@@ -1909,36 +1669,6 @@ out skel qt;
               `학교036-OSM-${w.id}`,
               builtSchool.heightM,
               builtSchool.name,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
             ),
           );
           bldgCount += 1;
@@ -1962,36 +1692,6 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
 
         if (pLocal.x >= -236 && pLocal.x <= -176 && pLocal.z >= 122 && pLocal.z <= 258) {
           const built8 = buildAAA008BuildingFromFootprint(pts, cx, cz, w.id, pLocal);
@@ -2001,36 +1701,6 @@ out skel qt;
               `공공008-OSM-${w.id}`,
               built8.heightM,
               w.tags.name || '공공·종교시설 (AAA008)',
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
             ),
           );
           bldgCount += 1;
@@ -2063,36 +1733,6 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
 
         if (pLocal.x >= -220 && pLocal.x <= -45 && pLocal.z >= 258 && pLocal.z <= 535) {
           poonglim6Footprints.push(pts);
@@ -2104,36 +1744,6 @@ out skel qt;
               `풍림6-${best.dong}동-OSM-${w.id}`,
               exactH,
               `송도풍림아이원6단지 ${best.dong}동`,
-            ),
-          );
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
             ),
           );
           bldgCount += 1;
@@ -2172,36 +1782,6 @@ out skel qt;
               ),
             );
           }
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
           bldgCount += 1;
           continue;
         }
@@ -2244,36 +1824,6 @@ out skel qt;
               attachDevInfo(buildCornerShopFromFootprint(pts, cx, cz), `어울림상가-OSM-${w.id}`, 7.5, '어울림 근린생활시설'),
             );
           }
-          bldgCount += 1;
-          continue;
-        }
-        const isAAA026Way =
-          w.id === 318747463 ||
-          w.id === 1533551085 ||
-          w.id === 1533551086;
-        if (
-          isAAA026Way ||
-          (pLocal.x >= -61 && pLocal.x <= 22 && pLocal.z >= -573 && pLocal.z <= -495)
-        ) {
-          aaa026Footprints.push(pts);
-          const built26 = buildAAA026BuildingFromFootprint(
-            pts,
-            cx,
-            cz,
-            w.id,
-            pLocal,
-            (px, pz) => this.parcelLocalToWorld(px, pz),
-            (wx, wz) => this.worldToParcelLocal(wx, wz),
-          );
-          getChunk(cx, cz).group.add(
-            attachDevInfo(
-              built26.group,
-              `AAA026-OSM-${w.id}`,
-              built26.heightM,
-              built26.name,
-              built26.floors,
-            ),
-          );
           bldgCount += 1;
           continue;
         }
