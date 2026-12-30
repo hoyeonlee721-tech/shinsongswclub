@@ -74,11 +74,10 @@
     "curbHeightM": 0.16,
     "seExtLeg": {
       "zMin": 256.25,
-      "zMax": 542.0,
-      "endX": 196.0,
+      "zMax": 520.0,
+      "endX": 197.42,
       "crosswalkZ": 260.0,
       "endCrosswalkZ": 365.0,
-      "farCrosswalkZ": 528.0,
       "crosswalkWidthM": 5.0
     },
     "swLeg": {
@@ -91,10 +90,14 @@
     },
     "neLeg": {
       "xMin": 188.5,
-      "xMax": 415.0,
+      "xMax": 414.5,
+      "zStart": 251.5,
+      "zEnd": 248.2,
       "crosswalkX": 192.5,
-      "endCrosswalkX": 340.0,
-      "crosswalkWidthM": 4.8
+      "plazaX": 250.0,
+      "endCrosswalkX": 410.2,
+      "endCrosswalkColor": "#eef2f6",
+      "crosswalkWidthM": 4.6
     }
   },
   "buildings": [

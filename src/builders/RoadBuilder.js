@@ -902,7 +902,8 @@ function createNeLegTexture(leg, neRoad) {
   }
 
   // Yellow double center line & zebra crosswalks (supports optional endCrosswalkZ / farCrosswalkZ)
-  const cwList = [{ z: leg.crosswalkZ, w: leg.crosswalkWidthM }];
+  const cwList = [];
+  if (leg.crosswalkZ != null) cwList.push({ z: leg.crosswalkZ, w: leg.crosswalkWidthM });
   if (leg.endCrosswalkZ != null) {
     cwList.push({ z: leg.endCrosswalkZ, w: leg.crosswalkWidthM });
   }
@@ -1475,15 +1476,19 @@ function createCrossLegTexture(leg, roadW, isTwoLane = false) {
 
   // Yellow double center line & diagonal hatches (skip crosswalks & plaza)
   const cwList = [];
-  if (leg.crosswalkX != null) cwList.push({ x: leg.crosswalkX, w: leg.crosswalkWidthM });
-  if (leg.endCrosswalkX != null) cwList.push({ x: leg.endCrosswalkX, w: leg.crosswalkWidthM });
+  if (leg.crosswalkX != null) {
+    cwList.push({ x: leg.crosswalkX, w: leg.crosswalkWidthM, color: leg.crosswalkColor || '#f2be22' });
+  }
+  if (leg.endCrosswalkX != null) {
+    cwList.push({ x: leg.endCrosswalkX, w: leg.crosswalkWidthM, color: leg.endCrosswalkColor || '#f2be22' });
+  }
 
   const isSkip = (xM, pad = 0) =>
     cwList.some((c) => xM >= c.x - c.w * 0.65 - pad && xM <= c.x + c.w * 0.65 + pad) ||
-    (leg.plazaX != null && Math.abs(xM - leg.plazaX) <= 10.0);
+    (leg.plazaX != null && Math.abs(xM - leg.plazaX) <= 8.5);
 
-  const medTop = toPxY(-0.55);
-  const medBot = toPxY(+0.55);
+  const medTop = toPxY(isTwoLane ? -0.35 : -0.55);
+  const medBot = toPxY(isTwoLane ? +0.35 : +0.55);
   ctx.fillStyle = '#f0b41d';
   for (let xM = leg.xMin; xM < leg.xMax; xM += 0.5) {
     if (isSkip(xM + 0.25)) continue;
@@ -1505,13 +1510,13 @@ function createCrossLegTexture(leg, roadW, isTwoLane = false) {
     }
   }
 
-  // Optional patterned stone/brick square plaza near 1단지 south gate
+  // Optional patterned stone/brick square plaza near 1단지/4단지 gate
   if (leg.plazaX != null) {
-    const px0 = toPxX(leg.plazaX - 9.0);
-    const pw = toPxW(18.0);
-    ctx.fillStyle = '#787d84';
+    const px0 = toPxX(leg.plazaX - 8.0);
+    const pw = toPxW(16.0);
+    ctx.fillStyle = '#8b5e4b';
     ctx.fillRect(px0, 6, pw, heightPx - 12);
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+    ctx.strokeStyle = 'rgba(232, 224, 214, 0.45)';
     ctx.lineWidth = 2;
     ctx.strokeRect(px0 + 4, 12, pw - 8, heightPx - 24);
   }
@@ -1520,7 +1525,7 @@ function createCrossLegTexture(leg, roadW, isTwoLane = false) {
   for (const cw of cwList) {
     const cwLeft = toPxX(cw.x - cw.w * 0.5);
     const cwPx = toPxW(cw.w);
-    ctx.fillStyle = '#f2be22';
+    ctx.fillStyle = cw.color;
     const numBars = 10;
     const slotH = (heightPx - 14) / numBars;
     for (let i = 0; i < numBars; i += 1) {
@@ -1531,6 +1536,26 @@ function createCrossLegTexture(leg, roadW, isTwoLane = false) {
     ctx.fillStyle = '#eef2f6';
     const stopPx = cw.x > midX ? cwLeft - toPxW(2.4) : cwLeft + cwPx + toPxW(2.4) - 4;
     ctx.fillRect(stopPx, 6, 4, heightPx - 12);
+
+    // Approach directional arrow before white T-junction crosswalk
+    if (cw.color === '#eef2f6' && cw.x > midX) {
+      const ax = stopPx - toPxW(5.0);
+      const ay = toPxY(roadW * 0.24);
+      ctx.strokeStyle = 'rgba(240, 244, 248, 0.9)';
+      ctx.fillStyle = 'rgba(240, 244, 248, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ax - 12, ay);
+      ctx.lineTo(ax + 6, ay);
+      ctx.lineTo(ax + 6, ay - 8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ax + 6, ay - 13);
+      ctx.lineTo(ax + 2, ay - 6);
+      ctx.lineTo(ax + 10, ay - 6);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -1648,32 +1673,52 @@ export function buildSeRoadExtension(seJunction, tJunction) {
   const worldSwEdgeX = cx - neW * 0.5;
   const worldNeEdgeX = cx + neW * 0.5;
 
-  // 3. Perpendicular Cross-Road Legs (swLeg & neLeg)
+  // 3. Perpendicular Cross-Road Legs (swLeg & neLeg, both 2-lane undivided streets)
   const crossLegs = [
     {
       leg: seJunction.swLeg,
       walkMinX: seJunction.swLeg.xMin,
       walkMaxX: cx - neW * 0.5 - neRoad.swSidewalkWidthM,
+      isBrickWalk: false,
     },
     {
       leg: seJunction.neLeg,
       walkMinX: cx + neW * 0.5 + neRoad.neSidewalkWidthM,
       walkMaxX: seJunction.neLeg.xMax,
+      isBrickWalk: true,
     },
   ];
   const nwCrossZ = cz - crossW * 0.5;
   const seCrossZ = cz + crossW * 0.5;
   const crossWalkW = Math.max(0.5, swWalkTarget - curbW);
 
-  for (const { leg, walkMinX, walkMaxX } of crossLegs) {
-    const legLen = leg.xMax - leg.xMin;
-    const legCx = (leg.xMin + leg.xMax) * 0.5;
+  const brickWalkMat = new THREE.MeshStandardMaterial({
+    map: createBrickSidewalkTexture(18, 2),
+    roughness: 0.9,
+  });
 
-    const isSwSchoolStreet = leg === seJunction.swLeg;
+  const evalLegZ = (leg, xM) => {
+    if (leg.zStart != null && leg.zEnd != null) {
+      const t = (xM - leg.xMin) / Math.max(1e-6, leg.xMax - leg.xMin);
+      return leg.zStart + (leg.zEnd - leg.zStart) * t;
+    }
+    return cz;
+  };
+
+  for (const { leg, walkMinX, walkMaxX, isBrickWalk } of crossLegs) {
+    const z0 = leg.zStart != null ? leg.zStart : cz;
+    const z1 = leg.zEnd != null ? leg.zEnd : cz;
+    const dxLeg = leg.xMax - leg.xMin;
+    const dzLeg = z1 - z0;
+    const legLen = Math.hypot(dxLeg, dzLeg);
+    const legCx = (leg.xMin + leg.xMax) * 0.5;
+    const legCz = (z0 + z1) * 0.5;
+    const legRotY = -Math.atan2(dzLeg, dxLeg);
+
     const roadMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(legLen, crossW),
       new THREE.MeshStandardMaterial({
-        map: createCrossLegTexture(leg, crossW, isSwSchoolStreet),
+        map: createCrossLegTexture(leg, crossW, true),
         roughness: 0.85,
         metalness: 0.05,
         polygonOffset: true,
@@ -1681,34 +1726,40 @@ export function buildSeRoadExtension(seJunction, tJunction) {
         polygonOffsetUnits: -2,
       }),
     );
+    roadMesh.rotation.order = 'YXZ';
     roadMesh.rotation.x = -Math.PI / 2;
-    roadMesh.position.set(legCx, 0.08, cz);
+    roadMesh.rotation.y = legRotY;
+    roadMesh.position.set(legCx, 0.08, legCz);
     roadMesh.receiveShadow = true;
     extRoadGroup.add(roadMesh);
 
-    const nwCrossCurb = new THREE.Mesh(new THREE.BoxGeometry(legLen, curbH, curbW), curbMat);
-    nwCrossCurb.position.set(legCx, curbH * 0.5 + 0.02, nwCrossZ - curbW * 0.5);
-    const seCrossCurb = new THREE.Mesh(new THREE.BoxGeometry(legLen, curbH, curbW), curbMat);
-    seCrossCurb.position.set(legCx, curbH * 0.5 + 0.02, seCrossZ + curbW * 0.5);
-    extRoadGroup.add(nwCrossCurb, seCrossCurb);
+    const legFrame = new THREE.Group();
+    legFrame.position.set(leg.xMin, 0, z0);
+    legFrame.rotation.y = legRotY;
+    extRoadGroup.add(legFrame);
 
-    const wLen = Math.max(1, walkMaxX - walkMinX);
-    const wCx = (walkMinX + walkMaxX) * 0.5;
-    const walkTex = createSidewalkTexture(Math.round(wLen / 3), 2);
-    const nwCrossWalk = new THREE.Mesh(
-      new THREE.BoxGeometry(wLen, curbH, crossWalkW),
-      new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.9 }),
-    );
-    nwCrossWalk.position.set(wCx, curbH * 0.5 + 0.02, nwCrossZ - curbW - crossWalkW * 0.5);
+    const nwCrossCurb = new THREE.Mesh(new THREE.BoxGeometry(legLen, curbH, curbW), curbMat);
+    nwCrossCurb.position.set(legLen * 0.5, curbH * 0.5 + 0.02, -crossW * 0.5 - curbW * 0.5);
+    const seCrossCurb = new THREE.Mesh(new THREE.BoxGeometry(legLen, curbH, curbW), curbMat);
+    seCrossCurb.position.set(legLen * 0.5, curbH * 0.5 + 0.02, crossW * 0.5 + curbW * 0.5);
+    legFrame.add(nwCrossCurb, seCrossCurb);
+
+    const wStartS = Math.max(0, walkMinX - leg.xMin);
+    const wEndS = Math.min(legLen, walkMaxX - leg.xMin);
+    const wLen = Math.max(1, wEndS - wStartS);
+    const wCs = (wStartS + wEndS) * 0.5;
+    const walkMatInst = isBrickWalk
+      ? brickWalkMat
+      : new THREE.MeshStandardMaterial({ map: createSidewalkTexture(Math.round(wLen / 3), 2), roughness: 0.9 });
+
+    const nwCrossWalk = new THREE.Mesh(new THREE.BoxGeometry(wLen, curbH, crossWalkW), walkMatInst);
+    nwCrossWalk.position.set(wCs, curbH * 0.5 + 0.02, -crossW * 0.5 - curbW - crossWalkW * 0.5);
     nwCrossWalk.receiveShadow = true;
 
-    const seCrossWalk = new THREE.Mesh(
-      new THREE.BoxGeometry(wLen, curbH, crossWalkW),
-      new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.9 }),
-    );
-    seCrossWalk.position.set(wCx, curbH * 0.5 + 0.02, seCrossZ + curbW + crossWalkW * 0.5);
+    const seCrossWalk = new THREE.Mesh(new THREE.BoxGeometry(wLen, curbH, crossWalkW), walkMatInst);
+    seCrossWalk.position.set(wCs, curbH * 0.5 + 0.02, crossW * 0.5 + curbW + crossWalkW * 0.5);
     seCrossWalk.receiveShadow = true;
-    extRoadGroup.add(nwCrossWalk, seCrossWalk);
+    legFrame.add(nwCrossWalk, seCrossWalk);
   }
 
   // 4. Four Yellow Cantilever Traffic Signals at Scramble Intersection
@@ -1722,11 +1773,13 @@ export function buildSeRoadExtension(seJunction, tJunction) {
     extRoadGroup.add(buildSongdoTrafficSignal(sc.x, sc.z, sc.rotY, sc.active));
   }
 
-  // School-zone yellow fence, speed bumps on 해돋이로84번길 (swLeg), and bus shelter on 신송로 (seExtLeg)
+  // School-zone yellow fence, speed bumps on 해돋이로84번길 (swLeg) & 신송로82번길 (neLeg), and bus shelter on 신송로 (seExtLeg)
   extRoadGroup.add(
     buildSafetyFence({ x1: 68, z1: nwCrossZ - 0.28, x2: 164, z2: nwCrossZ - 0.28, color: 0xeab308, isSchoolZone: true }),
     buildSpeedBump(102, cz, crossW - 1.2, 0),
     buildSpeedBump(148, cz, crossW - 1.2, 0),
+    buildSpeedBump(232, evalLegZ(seJunction.neLeg, 232), crossW - 1.2, 0),
+    buildSpeedBump(365, evalLegZ(seJunction.neLeg, 365), crossW - 1.2, 0),
     // Smooth 2-lane transition connecting swLeg west end (45, 251.5) to OSM 해돋이로84번길 (18, 262.1)
     buildCurvedRoadConnector({
       x0: seJunction.swLeg.xMin,
@@ -1741,6 +1794,10 @@ export function buildSeRoadExtension(seJunction, tJunction) {
     buildBusBayAndShelter(swEdgeX, 28, -1, Math.PI * 0.5, true),
   );
 
+  // Build standalone Spot 1 (신송로 × 해돋이로56번길 / 신송로56번길 + 생태보도육교) & Spot 2 (신송로82번길 동단 T자 교차로)
+  buildShinsongSouthJunction(seJunction, tJunction, extRoadGroup, extGreeneryGroup);
+  buildEastPerimeterTJunction(seJunction, extRoadGroup, extGreeneryGroup);
+
   // 5. Instanced Streetlights along SE Extension & Cross-Road
   const extLightSpecs = [];
   for (let s = 14; s <= seLen - 14; s += 28) {
@@ -1750,8 +1807,10 @@ export function buildSeRoadExtension(seJunction, tJunction) {
   const lightSpecs = [];
   for (const leg of [seJunction.swLeg, seJunction.neLeg]) {
     for (let x = leg.xMin + 14; x <= leg.xMax - 14; x += 28) {
-      lightSpecs.push({ x, z: nwCrossZ - 0.7, dx: 0, dz: 1 });
-      lightSpecs.push({ x: x + 14, z: seCrossZ + 0.7, dx: 0, dz: -1 });
+      const lcZ = evalLegZ(leg, x);
+      lightSpecs.push({ x, z: lcZ - crossW * 0.5 - 0.7, dx: 0, dz: 1 });
+      const lcZ2 = evalLegZ(leg, x + 14);
+      lightSpecs.push({ x: x + 14, z: lcZ2 + crossW * 0.5 + 0.7, dx: 0, dz: -1 });
     }
   }
   const addLightInstanced = (targetGroup, specs) => {
@@ -1805,8 +1864,10 @@ export function buildSeRoadExtension(seJunction, tJunction) {
         Math.abs(x - leg.crosswalkX) < 6 ||
         (leg.endCrosswalkX != null && Math.abs(x - leg.endCrosswalkX) < 6);
       if (!nearCw) {
-        treeSpecs.push({ x, z: nwCrossZ - swWalkTarget + 0.8, s: 0.8 + rand() * 0.3, tone: rand() });
-        treeSpecs.push({ x: x + 5, z: seCrossZ + swWalkTarget - 0.8, s: 0.8 + rand() * 0.3, tone: rand() });
+        const lcZ = evalLegZ(leg, x);
+        const lcZ2 = evalLegZ(leg, x + 5);
+        treeSpecs.push({ x, z: lcZ - crossW * 0.5 - swWalkTarget + 0.8, s: 0.8 + rand() * 0.3, tone: rand() });
+        treeSpecs.push({ x: x + 5, z: lcZ2 + crossW * 0.5 + swWalkTarget - 0.8, s: 0.8 + rand() * 0.3, tone: rand() });
       }
     }
   }
@@ -2211,4 +2272,917 @@ function buildCurvedRoadConnector({ x0, z0, x1, z1, widthM, twoLane = false }) {
   mesh.receiveShadow = true;
   group.add(mesh);
   return group;
+}
+
+/**
+ * Generates a warm reddish-brown Korean brick sidewalk paver texture (적갈색 보도블록).
+ */
+function createBrickSidewalkTexture(repeatX, repeatZ) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#8b5749';
+  ctx.fillRect(0, 0, 128, 128);
+  const colors = ['#9a6151', '#8e5748', '#a56b59', '#834f41'];
+  const tile = 16;
+  for (let y = 0; y < 128; y += tile) {
+    const offset = ((y / tile) % 2) * (tile * 0.5);
+    for (let x = -tile; x < 128; x += tile) {
+      const idx = Math.abs(Math.floor(x / tile) + Math.floor(y / tile)) % colors.length;
+      ctx.fillStyle = colors[idx];
+      ctx.fillRect(x + offset + 1, y + 1, tile - 2, tile - 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatZ);
+  return tex;
+}
+
+/**
+ * Builds a trapezoidal horizontal mesh along +X from x=0 (width wStart) to x=len (width wEnd).
+ */
+function createTaperedQuadMesh(len, wStart, wEnd, material, y = 0.08, centerOffsetZ0 = 0, centerOffsetZ1 = 0) {
+  const z0A = centerOffsetZ0 + wStart * 0.5;
+  const z0B = centerOffsetZ0 - wStart * 0.5;
+  const z1A = centerOffsetZ1 + wEnd * 0.5;
+  const z1B = centerOffsetZ1 - wEnd * 0.5;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      [0, y, z0A, len, y, z1A, len, y, z1B, 0, y, z0B],
+      3,
+    ),
+  );
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Builds a raised tapered sidewalk slab along +X with curb top height.
+ */
+function createTaperedSidewalkBox(len, wStart, wEnd, curbH, material, sideSign, roadHalfStart, roadHalfEnd) {
+  const z0In = sideSign * roadHalfStart;
+  const z1In = sideSign * roadHalfEnd;
+  const z0Out = sideSign * (roadHalfStart + wStart);
+  const z1Out = sideSign * (roadHalfEnd + wEnd);
+
+  const shape = new THREE.Shape();
+  if (sideSign > 0) {
+    shape.moveTo(0, -z0In);
+    shape.lineTo(len, -z1In);
+    shape.lineTo(len, -z1Out);
+    shape.lineTo(0, -z0Out);
+  } else {
+    shape.moveTo(0, -z0Out);
+    shape.lineTo(len, -z1Out);
+    shape.lineTo(len, -z1In);
+    shape.lineTo(0, -z0In);
+  }
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: curbH, bevelEnabled: false });
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.02;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Builds a silver single-arm or twin-arm Songdo curved streetlight pole.
+ */
+function buildSilverCurvedStreetlight(x, z, rotY = 0, twinArm = false, hasSpeed30 = false) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xa6aeb8, metalness: 0.68, roughness: 0.32 });
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0xfff7dc,
+    emissive: 0xffe4a0,
+    emissiveIntensity: 0.35,
+    roughness: 0.25,
+  });
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 8.2, 8), poleMat);
+  pole.position.y = 4.1;
+  pole.castShadow = true;
+  g.add(pole);
+
+  const dirs = twinArm ? [1, -1] : [1];
+  for (const d of dirs) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.11), poleMat);
+    arm.position.set(d * 1.15, 8.05, 0);
+    arm.rotation.z = d * 0.14;
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.11, 0.32), lampMat);
+    lamp.position.set(d * 2.25, 8.2, 0);
+    g.add(arm, lamp);
+  }
+
+  if (hasSpeed30) {
+    const sc = document.createElement('canvas');
+    sc.width = 128;
+    sc.height = 128;
+    const ctx = sc.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(64, 64, 60, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(64, 64, 50, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 54px "Malgun Gothic", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('30', 64, 66);
+    const signTex = new THREE.CanvasTexture(sc);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    const signMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.36, 0.05, 16),
+      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 }),
+    );
+    signMesh.rotation.x = Math.PI / 2;
+    signMesh.position.set(0, 3.2, 0.16);
+    g.add(signMesh);
+  }
+  return g;
+}
+
+/**
+ * Spot 1: Standalone reconstruction of 신송로 × 해돋이로56번길 / 신송로56번길 4-way intersection
+ * (near 인천신송초, 신송중, 풍림4단지, 금호어울림) + Arched Concrete Pedestrian Eco-Bridge.
+ * Verified against Kakao Map Skyview & Aug 2026 / Aug 2025 multi-angle Roadview.
+ */
+function buildShinsongSouthJunction(seJunction, tJunction, extRoadGroup, extGreeneryGroup) {
+  const jx = 197.65;
+  const jz = 527.7;
+  const targetSouthX = 199.23;
+  const targetSouthZ = 576.0;
+  const yaw = Math.atan2(targetSouthX - jx, targetSouthZ - jz);
+
+  const jGroup = new THREE.Group();
+  jGroup.name = 'ShinsongSouthJunctionGroup';
+  jGroup.position.set(jx, 0, jz);
+  jGroup.rotation.y = yaw;
+  extRoadGroup.add(jGroup);
+
+  const jGreen = new THREE.Group();
+  jGreen.name = 'ShinsongSouthJunctionGreenery';
+  jGreen.position.set(jx, 0, jz);
+  jGreen.rotation.y = yaw;
+  extGreeneryGroup.add(jGreen);
+
+  const mainW = tJunction.neRoad.carriagewayWidthM || 15.0; // 15.0m 신송로
+  const halfMain = mainW * 0.5;
+  const boxLenZ = 10.8;
+  const halfBoxZ = boxLenZ * 0.5;
+  const curbH = 0.16;
+  const curbW = 0.24;
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xb6bcc2, roughness: 0.88 });
+  const tactileMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.78 });
+  const blockWalkMat = new THREE.MeshStandardMaterial({
+    map: createSidewalkTexture(10, 2),
+    roughness: 0.9,
+  });
+
+  // 1. Central 4-way Intersection Box with red anti-skid inner perimeter border along all 4 crosswalk edges
+  const boxCanvas = document.createElement('canvas');
+  boxCanvas.width = 512;
+  boxCanvas.height = 512;
+  const bCtx = boxCanvas.getContext('2d');
+  bCtx.fillStyle = '#363b42';
+  bCtx.fillRect(0, 0, 512, 512);
+  const bRand = seededRandom(5277);
+  for (let i = 0; i < 1600; i += 1) {
+    bCtx.fillStyle = bRand() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+    bCtx.fillRect(bRand() * 512, bRand() * 512, 3, 3);
+  }
+  bCtx.fillStyle = '#993d3a';
+  bCtx.fillRect(0, 0, 512, 24);
+  bCtx.fillRect(0, 488, 512, 24);
+  bCtx.fillRect(0, 0, 24, 512);
+  bCtx.fillRect(488, 0, 24, 512);
+  const boxTex = new THREE.CanvasTexture(boxCanvas);
+  boxTex.colorSpace = THREE.SRGBColorSpace;
+  boxTex.anisotropy = 8;
+
+  const centerMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(mainW, boxLenZ),
+    new THREE.MeshStandardMaterial({
+      map: boxTex,
+      roughness: 0.86,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  centerMesh.rotation.x = -Math.PI / 2;
+  centerMesh.position.set(0, 0.083, 0);
+  centerMesh.receiveShadow = true;
+  jGroup.add(centerMesh);
+
+  // 2. NW Crosswalk Apron (z = -10.5..-5.4) connecting seamlessly onto seExtLeg (zMax = 520.0 -> local -7.7)
+  const nwZ0 = -10.4;
+  const nwLen = halfBoxZ - Math.abs(nwZ0) < 0 ? Math.abs(nwZ0) - halfBoxZ : 5.0;
+  const nwCwCanvas = document.createElement('canvas');
+  nwCwCanvas.width = 512;
+  nwCwCanvas.height = 256;
+  const nwCtx = nwCwCanvas.getContext('2d');
+  nwCtx.fillStyle = '#363b42';
+  nwCtx.fillRect(0, 0, 512, 256);
+  nwCtx.fillStyle = '#e5eaef';
+  nwCtx.fillRect(6, 0, 8, 256);
+  nwCtx.fillRect(498, 0, 8, 256);
+  nwCtx.fillStyle = '#f2be22';
+  const nwBars = 11;
+  const nwSlot = (512 - 28) / nwBars;
+  for (let i = 0; i < nwBars; i += 1) {
+    nwCtx.fillRect(14 + i * nwSlot + nwSlot * 0.18, 24, nwSlot * 0.64, 214);
+  }
+  nwCtx.fillStyle = '#eef2f6';
+  nwCtx.fillRect(12, 6, 488, 12);
+  const nwCwTex = new THREE.CanvasTexture(nwCwCanvas);
+  nwCwTex.colorSpace = THREE.SRGBColorSpace;
+
+  const nwCwMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(mainW, nwLen),
+    new THREE.MeshStandardMaterial({
+      map: nwCwTex,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  nwCwMesh.rotation.x = -Math.PI / 2;
+  nwCwMesh.position.set(0, 0.084, -halfBoxZ - nwLen * 0.5);
+  nwCwMesh.receiveShadow = true;
+  jGroup.add(nwCwMesh);
+
+  // 3. SE Leg of 신송로 (z = +5.4 .. +48.3, 42.9m long, meeting OSM 신송로 flush at z = 576.0)
+  const seSouthLen = Math.hypot(targetSouthX - jx, targetSouthZ - jz) - halfBoxZ;
+  const seSouthCanvas = document.createElement('canvas');
+  seSouthCanvas.width = 2048;
+  seSouthCanvas.height = 256;
+  const sCtx = seSouthCanvas.getContext('2d');
+  const toPxX = (zOff) => (zOff / seSouthLen) * 2048;
+  const toPxW = (wM) => (wM / seSouthLen) * 2048;
+
+  sCtx.fillStyle = '#363b42';
+  sCtx.fillRect(0, 0, 2048, 256);
+  const sRand = seededRandom(5290);
+  for (let i = 0; i < 3200; i += 1) {
+    sCtx.fillStyle = sRand() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
+    sCtx.fillRect(sRand() * 2048, sRand() * 256, 3, 2);
+  }
+
+  // Transverse red anti-skid slow-zone bars across approach (step_32_shot_1.png)
+  sCtx.fillStyle = '#923d3a';
+  for (let zOff = 13.5; zOff <= 31.5; zOff += 3.0) {
+    sCtx.fillRect(toPxX(zOff), 8, toPxW(1.2), 240);
+  }
+
+  // Large white "어린이" & red-ringed "30" pavement markings
+  sCtx.save();
+  sCtx.fillStyle = 'rgba(242, 246, 250, 0.9)';
+  sCtx.font = 'bold 26px "Malgun Gothic", sans-serif';
+  sCtx.textAlign = 'center';
+  sCtx.textBaseline = 'middle';
+  const textX = toPxX(19.0);
+  sCtx.fillText('어린이', textX, 66);
+  sCtx.fillText('어린이', textX, 190);
+  const badgeX = toPxX(28.0);
+  for (const cy of [70, 186]) {
+    sCtx.fillStyle = '#ffffff';
+    sCtx.beginPath();
+    sCtx.ellipse(badgeX, cy, 18, 13, 0, 0, Math.PI * 2);
+    sCtx.fill();
+    sCtx.strokeStyle = '#dc2626';
+    sCtx.lineWidth = 4;
+    sCtx.stroke();
+    sCtx.fillStyle = '#111827';
+    sCtx.font = 'bold 14px "Malgun Gothic", sans-serif';
+    sCtx.fillText('30', badgeX, cy + 1);
+  }
+  sCtx.restore();
+
+  // Outer white edge lines + 5-lane approach (3 NW-bound + 2 SE-bound) dashed lane lines
+  sCtx.fillStyle = '#e5eaef';
+  sCtx.fillRect(0, 5, 2048, 3.5);
+  sCtx.fillRect(0, 247.5, 2048, 3.5);
+  sCtx.fillStyle = '#dde4eb';
+  for (const ly of [56, 102, 194]) {
+    for (let px = toPxX(7.5); px < 2048; px += 82) {
+      sCtx.fillRect(px, ly - 1.5, 36, 3);
+    }
+  }
+
+  // Double yellow solid centerline (shifted slightly right of 3-lane approach, centered further SE)
+  sCtx.fillStyle = '#f0b41d';
+  const cwEndPx = toPxX(5.2);
+  sCtx.fillRect(cwEndPx, 144, 2048 - cwEndPx, 2.8);
+  sCtx.fillRect(cwEndPx, 151, 2048 - cwEndPx, 2.8);
+
+  // Yellow zebra crosswalk at zOff = 0..4.8 + white stop line on NW-bound approach
+  sCtx.fillStyle = '#f2be22';
+  const sBars = 11;
+  const sSlot = (256 - 16) / sBars;
+  for (let i = 0; i < sBars; i += 1) {
+    sCtx.fillRect(toPxX(0.3), 8 + i * sSlot + sSlot * 0.18, toPxW(4.6), sSlot * 0.64);
+  }
+  sCtx.fillStyle = '#eef2f6';
+  sCtx.fillRect(toPxX(7.2), 6, 5, 134);
+
+  const seSouthTex = new THREE.CanvasTexture(seSouthCanvas);
+  seSouthTex.colorSpace = THREE.SRGBColorSpace;
+  seSouthTex.anisotropy = 8;
+
+  const seSouthMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(seSouthLen, mainW),
+    new THREE.MeshStandardMaterial({
+      map: seSouthTex,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  );
+  seSouthMesh.rotation.order = 'YXZ';
+  seSouthMesh.rotation.x = -Math.PI / 2;
+  seSouthMesh.rotation.y = -Math.PI / 2;
+  seSouthMesh.position.set(0, 0.08, halfBoxZ + seSouthLen * 0.5);
+  seSouthMesh.receiveShadow = true;
+  jGroup.add(seSouthMesh);
+
+  // SE Leg curbs & light-gray block sidewalks (z = +5.4 .. +48.3)
+  const walkW = 3.5 - curbW;
+  for (const sSign of [-1, 1]) {
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(curbW, curbH, seSouthLen), curbMat);
+    curb.position.set(sSign * (halfMain + curbW * 0.5), curbH * 0.5 + 0.02, halfBoxZ + seSouthLen * 0.5);
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(walkW, curbH, seSouthLen), blockWalkMat);
+    walk.position.set(sSign * (halfMain + curbW + walkW * 0.5), curbH * 0.5 + 0.02, halfBoxZ + seSouthLen * 0.5);
+    walk.receiveShadow = true;
+    jGroup.add(curb, walk);
+  }
+
+  // Dark-gray 2-rail safety guardrail & bicycle parking racks along SW sidewalk (step_32_shot_1.png)
+  jGroup.add(
+    buildSafetyFence({
+      x1: -(halfMain + 0.28),
+      z1: halfBoxZ + 6.5,
+      x2: -(halfMain + 0.28),
+      z2: halfBoxZ + seSouthLen - 2.0,
+      color: 0x2a3038,
+      isSchoolZone: false,
+    }),
+  );
+  const rackMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
+  for (let rz = 32; rz <= 44; rz += 1.6) {
+    const rack = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 6, 12, Math.PI), rackMat);
+    rack.position.set(-(halfMain + 2.4), 0.18, rz);
+    jGroup.add(rack);
+  }
+
+  // 4. Arched Concrete Pedestrian Eco-Bridge (신송로 생태보도육교 at z = +39.0, step_32_shot_1.png)
+  const bridgeZ = 39.0;
+  const bridgeW = 8.8;
+  const bridgeSpan = 42.0; // -21 to +21 across carriageway & sidewalks
+  const archShape = new THREE.Shape();
+  archShape.moveTo(-bridgeSpan * 0.5, 0.18);
+  archShape.lineTo(-bridgeSpan * 0.5, 4.6);
+  archShape.quadraticCurveTo(0, 8.6, bridgeSpan * 0.5, 4.6);
+  archShape.lineTo(bridgeSpan * 0.5, 0.18);
+  archShape.lineTo(14.5, 0.18);
+  archShape.quadraticCurveTo(0, 10.1, -14.5, 0.18);
+  archShape.closePath();
+
+  const archGeo = new THREE.ExtrudeGeometry(archShape, { depth: bridgeW, bevelEnabled: false, curveSegments: 24 });
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0xb8b5ae, roughness: 0.88 });
+  const bridgeMesh = new THREE.Mesh(archGeo, concreteMat);
+  bridgeMesh.position.set(0, 0, bridgeZ - bridgeW * 0.5);
+  bridgeMesh.castShadow = true;
+  bridgeMesh.receiveShadow = true;
+  jGroup.add(bridgeMesh);
+
+  // Eco-bridge curved green top turf & dark steel guardrails
+  const turfCurve = [];
+  for (let i = 0; i <= 16; i += 1) {
+    const t = i / 16;
+    const x = -bridgeSpan * 0.5 + bridgeSpan * t;
+    const y = (1 - t) * (1 - t) * 4.6 + 2 * (1 - t) * t * 8.6 + t * t * 4.6;
+    turfCurve.push({ x, y });
+  }
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.5 });
+  const turfMat = new THREE.MeshStandardMaterial({ color: 0x3b6938, roughness: 0.94 });
+  for (let i = 0; i < turfCurve.length - 1; i += 1) {
+    const a = turfCurve[i];
+    const b = turfCurve[i + 1];
+    const segL = Math.hypot(b.x - a.x, b.y - a.y);
+    const tilt = Math.atan2(b.y - a.y, b.x - a.x);
+    const turfSeg = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.1, 0.18, bridgeW - 1.4), turfMat);
+    turfSeg.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 - 0.12, bridgeZ);
+    turfSeg.rotation.z = tilt;
+    jGroup.add(turfSeg);
+
+    for (const rzOff of [-bridgeW * 0.5 + 0.25, bridgeW * 0.5 - 0.25]) {
+      const railSeg = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.05, 0.95, 0.08), railMat);
+      railSeg.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + 0.45, bridgeZ + rzOff);
+      railSeg.rotation.z = tilt;
+      jGroup.add(railSeg);
+    }
+  }
+
+  // "5.0m" circular clearance signs on NW & SE faces of eco-bridge
+  const clCanvas = document.createElement('canvas');
+  clCanvas.width = 128;
+  clCanvas.height = 128;
+  const clCtx = clCanvas.getContext('2d');
+  clCtx.fillStyle = '#ffffff';
+  clCtx.beginPath();
+  clCtx.arc(64, 64, 58, 0, Math.PI * 2);
+  clCtx.fill();
+  clCtx.strokeStyle = '#dc2626';
+  clCtx.lineWidth = 12;
+  clCtx.stroke();
+  clCtx.fillStyle = '#111827';
+  clCtx.font = 'bold 40px "Malgun Gothic", sans-serif';
+  clCtx.textAlign = 'center';
+  clCtx.textBaseline = 'middle';
+  clCtx.fillText('5.0m', 64, 66);
+  const clTex = new THREE.CanvasTexture(clCanvas);
+  clTex.colorSpace = THREE.SRGBColorSpace;
+  const clMat = new THREE.MeshStandardMaterial({ map: clTex, roughness: 0.45 });
+  for (const faceZ of [bridgeZ - bridgeW * 0.5 - 0.05, bridgeZ + bridgeW * 0.5 + 0.05]) {
+    const sign = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 16), clMat);
+    sign.rotation.x = Math.PI / 2;
+    sign.position.set(0, 5.75, faceZ);
+    jGroup.add(sign);
+  }
+
+  // 5. SW Leg (해돋이로56번길, from (-7.5, 0) to (-27.2, 0.8), tapering 10.0m -> 8.0m)
+  const buildCrossApproachLeg = (isWest) => {
+    const startX = isWest ? -halfMain : halfMain;
+    const endX = isWest ? -27.2 : 30.8;
+    const endZ = isWest ? 0.55 : -0.45;
+    const dx = endX - startX;
+    const dz = endZ;
+    const len = Math.hypot(dx, dz);
+    const rotY = -Math.atan2(dz, dx);
+
+    const wStart = isWest ? 10.0 : 10.4;
+    const wEnd = 8.0;
+    const walkStart = 2.6;
+    const walkEnd = 1.9;
+
+    const texC = document.createElement('canvas');
+    texC.width = 1024;
+    texC.height = 256;
+    const cCtx = texC.getContext('2d');
+    cCtx.fillStyle = '#363b42';
+    cCtx.fillRect(0, 0, 1024, 256);
+
+    const cwPx = (4.6 / len) * 1024;
+    const stopPx = (6.8 / len) * 1024;
+
+    if (!isWest) {
+      // NE leg (신송로56번길): 2 SW-bound approach lanes in full red anti-skid + 1 NE-bound departure lane (step_93_shot_1.png, step_18_shot_1.png)
+      cCtx.fillStyle = '#923d3a';
+      cCtx.fillRect(cwPx, 8, 1024 - cwPx, 152);
+      cCtx.fillStyle = 'rgba(242, 246, 250, 0.9)';
+      cCtx.font = 'bold 20px "Malgun Gothic", sans-serif';
+      cCtx.textAlign = 'center';
+      cCtx.textBaseline = 'middle';
+      cCtx.fillText('어린이 보호구역  천천히', 580, 84);
+      cCtx.strokeStyle = 'rgba(242, 246, 250, 0.88)';
+      cCtx.lineWidth = 3;
+      for (const dxP of [380, 790]) {
+        cCtx.beginPath();
+        cCtx.moveTo(dxP - 20, 48);
+        cCtx.lineTo(dxP, 34);
+        cCtx.lineTo(dxP + 20, 48);
+        cCtx.lineTo(dxP, 62);
+        cCtx.closePath();
+        cCtx.stroke();
+      }
+      // Dashed lane line between the 2 SW-bound lanes
+      cCtx.fillStyle = '#dde4eb';
+      for (let px = cwPx + 20; px < 1024; px += 64) {
+        cCtx.fillRect(px, 84, 28, 3);
+      }
+    } else {
+      // SW leg (해돋이로56번길): 2 lanes with white "어린이 보호구역 천천히" (step_49_shot_2.png)
+      cCtx.fillStyle = 'rgba(242, 246, 250, 0.88)';
+      cCtx.font = 'bold 18px "Malgun Gothic", sans-serif';
+      cCtx.textAlign = 'center';
+      cCtx.textBaseline = 'middle';
+      cCtx.fillText('어린이보호구역 천천히', 560, 68);
+      cCtx.fillText('어린이보호구역 천천히', 560, 188);
+    }
+
+    // White edge lines + double yellow solid centerline + yellow crosswalk + stop line
+    cCtx.fillStyle = '#e5eaef';
+    cCtx.fillRect(0, 5, 1024, 3.5);
+    cCtx.fillRect(0, 247.5, 1024, 3.5);
+
+    const medY = isWest ? 128 : 162;
+    cCtx.fillStyle = '#f0b41d';
+    cCtx.fillRect(cwPx, medY - 4.5, 1024 - cwPx, 2.5);
+    cCtx.fillRect(cwPx, medY + 2, 1024 - cwPx, 2.5);
+
+    cCtx.fillStyle = '#f2be22';
+    const bars = 10;
+    const slot = (256 - 16) / bars;
+    for (let i = 0; i < bars; i += 1) {
+      cCtx.fillRect(8, 8 + i * slot + slot * 0.18, cwPx - 12, slot * 0.64);
+    }
+    cCtx.fillStyle = '#eef2f6';
+    if (isWest) {
+      cCtx.fillRect(stopPx, 128, 5, 120);
+    } else {
+      cCtx.fillRect(stopPx, 8, 5, medY - 12);
+    }
+
+    const legTex = new THREE.CanvasTexture(texC);
+    legTex.colorSpace = THREE.SRGBColorSpace;
+    legTex.anisotropy = 8;
+
+    const fGroup = new THREE.Group();
+    fGroup.position.set(startX, 0, 0);
+    fGroup.rotation.y = rotY;
+    jGroup.add(fGroup);
+
+    const roadMesh = createTaperedQuadMesh(
+      len,
+      wStart,
+      wEnd,
+      new THREE.MeshStandardMaterial({
+        map: legTex,
+        roughness: 0.85,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+      0.08,
+    );
+    fGroup.add(roadMesh);
+
+    for (const sSign of [-1, 1]) {
+      fGroup.add(
+        createTaperedSidewalkBox(
+          len,
+          walkStart,
+          walkEnd,
+          curbH,
+          blockWalkMat,
+          sSign,
+          wStart * 0.5,
+          wEnd * 0.5,
+        ),
+      );
+      const curbZ0 = sSign * (wStart * 0.5 + curbW * 0.5);
+      const curbZ1 = sSign * (wEnd * 0.5 + curbW * 0.5);
+      const cLen = Math.hypot(len, curbZ1 - curbZ0);
+      const curbMesh = new THREE.Mesh(new THREE.BoxGeometry(cLen, curbH, curbW), curbMat);
+      curbMesh.position.set(len * 0.5, curbH * 0.5 + 0.02, (curbZ0 + curbZ1) * 0.5);
+      curbMesh.rotation.y = -Math.atan2(curbZ1 - curbZ0, len);
+      fGroup.add(curbMesh);
+    }
+
+    if (isWest) {
+      // Terracotta bike path strip on SE sidewalk (sideSign = +1) + dark-gray guardrails on both sides
+      const bikeMesh = createTaperedQuadMesh(
+        len,
+        1.1,
+        0.95,
+        new THREE.MeshStandardMaterial({ color: 0x8e4a44, roughness: 0.88 }),
+        curbH + 0.024,
+        wStart * 0.5 + 0.9,
+        wEnd * 0.5 + 0.8,
+      );
+      fGroup.add(bikeMesh);
+      fGroup.add(
+        buildSafetyFence({ x1: 4.5, z1: -(wStart * 0.5 + 0.25), x2: len - 1, z2: -(wEnd * 0.5 + 0.25), color: 0x2a3038 }),
+        buildSafetyFence({ x1: 4.5, z1: +(wStart * 0.5 + 0.25), x2: len - 1, z2: +(wEnd * 0.5 + 0.25), color: 0x2a3038 }),
+      );
+
+      // Yellow overhead School Zone gantry (step_49_shot_2.png)
+      const gantryX = 11.2;
+      const gPoleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.6, roughness: 0.38 });
+      for (const gz of [-5.2, 5.2]) {
+        const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.6, 8), gPoleMat);
+        gp.position.set(gantryX, 2.8, gz);
+        gp.castShadow = true;
+        fGroup.add(gp);
+      }
+      const gBeam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 10.6), gPoleMat);
+      gBeam.position.set(gantryX, 5.45, 0);
+      const gc = document.createElement('canvas');
+      gc.width = 512;
+      gc.height = 128;
+      const gCtx = gc.getContext('2d');
+      gCtx.fillStyle = '#facc15';
+      gCtx.fillRect(0, 0, 512, 128);
+      gCtx.strokeStyle = '#1e293b';
+      gCtx.lineWidth = 6;
+      gCtx.strokeRect(4, 4, 504, 120);
+      gCtx.fillStyle = '#111827';
+      gCtx.font = 'bold 34px "Malgun Gothic", sans-serif';
+      gCtx.textAlign = 'center';
+      gCtx.fillText('어린이보호구역', 256, 52);
+      gCtx.font = 'bold 26px "Malgun Gothic", sans-serif';
+      gCtx.fillText('SCHOOL ZONE  30', 256, 98);
+      const gTex = new THREE.CanvasTexture(gc);
+      gTex.colorSpace = THREE.SRGBColorSpace;
+      const gSign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 1.35, 5.2),
+        new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.45 }),
+      );
+      gSign.position.set(gantryX, 5.45, 0);
+      fGroup.add(gBeam, gSign);
+    } else {
+      // White ornamental apartment fence along NW (411동) side of NE leg (step_93_shot_1.png)
+      fGroup.add(
+        buildSafetyFence({
+          x1: 5.5,
+          z1: -(wStart * 0.5 + 2.3),
+          x2: len - 1.0,
+          z2: -(wEnd * 0.5 + 1.7),
+          color: 0xe2e8f0,
+          isSchoolZone: false,
+        }),
+      );
+    }
+  };
+
+  buildCrossApproachLeg(true);
+  buildCrossApproachLeg(false);
+
+  // 6. Yellow tactile paving blocks at all 4 crosswalk corners + corner sidewalk pads
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(3.5, curbH, 3.5), blockWalkMat);
+      pad.position.set(sx * (halfMain + 1.75), curbH * 0.5 + 0.02, sz * (halfBoxZ + 1.75));
+      pad.receiveShadow = true;
+      jGroup.add(pad);
+
+      const tac = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.55), tactileMat);
+      tac.rotation.x = -Math.PI / 2;
+      tac.position.set(sx * (halfMain + 0.7), curbH + 0.024, sz * (halfBoxZ + 1.2));
+      jGroup.add(tac);
+    }
+  }
+
+  // 7. Four Yellow Cantilever Traffic Signals, Red Shade Parasol & Silver Twin-Arm Streetlights
+  const sigCorners = [
+    { x: -halfMain - 1.1, z: -halfBoxZ - 1.1, rotY: 0, active: 'green' },
+    { x: -halfMain - 1.1, z: +halfBoxZ + 1.1, rotY: Math.PI * 0.5, active: 'red' },
+    { x: +halfMain + 1.1, z: +halfBoxZ + 1.1, rotY: Math.PI, active: 'green' },
+    { x: +halfMain + 1.1, z: -halfBoxZ - 1.1, rotY: -Math.PI * 0.5, active: 'red' },
+  ];
+  for (const sc of sigCorners) {
+    jGroup.add(buildSongdoTrafficSignal(sc.x, sc.z, sc.rotY, sc.active));
+  }
+
+  // Red pedestrian shade parasol at NW corner (step_49_shot_1.png, step_49_shot_2.png)
+  const parasol = buildShadeParasol(-halfMain - 2.6, -halfBoxZ - 2.6);
+  parasol.children.forEach((ch) => {
+    if (ch.geometry && ch.geometry.type === 'ConeGeometry') {
+      ch.material = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.78 });
+    }
+  });
+  jGroup.add(parasol);
+
+  // Silver twin-arm streetlights at NE & SW corners
+  jGroup.add(
+    buildSilverCurvedStreetlight(+halfMain + 1.6, -halfBoxZ - 2.2, Math.PI * 0.25, true, true),
+    buildSilverCurvedStreetlight(-halfMain - 1.6, +halfBoxZ + 2.2, -Math.PI * 0.75, true, false),
+  );
+}
+
+/**
+ * Spot 2: Standalone reconstruction of 해돋이로84번길(신송로82번길) × 신송로118번길/56번길 East T-Junction
+ * at pLocal (419.0, 248.2), aligned to the -6.54 deg perimeter road axis.
+ * Verified against Kakao Map Skyview & Aug 2026 multi-angle Roadview:
+ * - 2-lane undivided streets (8.0m perimeter road + 9.5m 신송로82번길)
+ * - 3 white zebra crosswalks + white stop lines + single yellow centerline (NW/SE)
+ * - Unsignalized (no traffic signals), no curb guardrails
+ * - Reddish-brown brick sidewalks on apartment sides, light-gray pavers + granite park steps on east park side
+ */
+function buildEastPerimeterTJunction(seJunction, extRoadGroup, extGreeneryGroup) {
+  const tx = 419.0;
+  const tz = 248.2;
+  const yaw = Math.atan2(-30.4, 265.9); // Exact NW->SE direction of 신송로118번길 & 신송로56번길 (-6.54 deg)
+
+  const tGroup = new THREE.Group();
+  tGroup.name = 'EastPerimeterTJunctionGroup';
+  tGroup.position.set(tx, 0, tz);
+  tGroup.rotation.y = yaw;
+  extRoadGroup.add(tGroup);
+
+  const roadW = 8.0;
+  const halfW = roadW * 0.5;
+  const segLen = 44.0; // s = -22 .. +22
+  const curbH = 0.12;
+  const curbW = 0.22;
+  const walkW = 1.9 - curbW;
+
+  // 1. NW-SE Perimeter Road Texture (clean T-junction + 2 white crosswalks + stop lines + single yellow centerline + arrows)
+  const wPx = 1024;
+  const hPx = 256;
+  const c = document.createElement('canvas');
+  c.width = wPx;
+  c.height = hPx;
+  const ctx = c.getContext('2d');
+  const toPxX = (s) => ((s + segLen * 0.5) / segLen) * wPx;
+  const toPxW = (m) => (m / segLen) * wPx;
+
+  ctx.fillStyle = '#3a3f47';
+  ctx.fillRect(0, 0, wPx, hPx);
+  const rand = seededRandom(4190);
+  for (let i = 0; i < 1600; i += 1) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+    ctx.fillRect(rand() * wPx, rand() * hPx, 3, 2);
+  }
+
+  // White edge lines (skip SW mouth on left edge hPx-8.5 where neLeg enters at s=-4.8..+4.8)
+  ctx.fillStyle = '#e5eaef';
+  ctx.fillRect(0, 5, wPx, 3.5);
+  const mouthStartPx = toPxX(-5.2);
+  const mouthEndPx = toPxX(+5.2);
+  ctx.fillRect(0, hPx - 8.5, mouthStartPx, 3.5);
+  ctx.fillRect(mouthEndPx, hPx - 8.5, wPx - mouthEndPx, 3.5);
+
+  // Single yellow solid centerline outside junction/crosswalks
+  ctx.fillStyle = '#f0b41d';
+  const nwStopPx = toPxX(-11.2);
+  const seStopPx = toPxX(+11.2);
+  ctx.fillRect(0, hPx * 0.5 - 2, nwStopPx, 4);
+  ctx.fillRect(seStopPx, hPx * 0.5 - 2, wPx - seStopPx, 4);
+
+  // White zebra crosswalks at s = -7.8 (NW) and s = +7.8 (SE) + white stop lines
+  for (const [cwS, stopS, appDir] of [
+    [-7.8, -11.4, -1],
+    [+7.8, +11.4, +1],
+  ]) {
+    const cwLeft = toPxX(cwS - 2.0);
+    const cwPx = toPxW(4.0);
+    ctx.fillStyle = '#eef2f6';
+    const bars = 9;
+    const slot = (hPx - 16) / bars;
+    for (let i = 0; i < bars; i += 1) {
+      ctx.fillRect(cwLeft, 8 + i * slot + slot * 0.18, cwPx, slot * 0.64);
+    }
+    const sPx = toPxX(stopS);
+    if (appDir < 0) {
+      ctx.fillRect(sPx, hPx * 0.5 + 4, 4, hPx * 0.5 - 10);
+    } else {
+      ctx.fillRect(sPx, 6, 4, hPx * 0.5 - 10);
+    }
+
+    // White straight directional arrow before stop line
+    const ax = toPxX(stopS + appDir * 4.5);
+    const ay = appDir < 0 ? hPx * 0.75 : hPx * 0.25;
+    ctx.fillStyle = 'rgba(240, 244, 248, 0.88)';
+    ctx.fillRect(ax - 12, ay - 2, 24, 4);
+    ctx.beginPath();
+    if (appDir < 0) {
+      ctx.moveTo(ax + 16, ay);
+      ctx.lineTo(ax + 6, ay - 7);
+      c.getContext('2d').lineTo(ax + 6, ay + 7);
+    } else {
+      ctx.moveTo(ax - 16, ay);
+      ctx.lineTo(ax - 6, ay - 7);
+      ctx.lineTo(ax - 6, ay + 7);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const roadTex = new THREE.CanvasTexture(c);
+  roadTex.colorSpace = THREE.SRGBColorSpace;
+  roadTex.anisotropy = 8;
+
+  const roadMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(segLen, roadW),
+    new THREE.MeshStandardMaterial({
+      map: roadTex,
+      roughness: 0.86,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  );
+  roadMesh.rotation.order = 'YXZ';
+  roadMesh.rotation.x = -Math.PI / 2;
+  roadMesh.rotation.y = -Math.PI / 2;
+  roadMesh.position.set(0, 0.08, 0);
+  roadMesh.receiveShadow = true;
+  tGroup.add(roadMesh);
+
+  // SW connector apron sealing neLeg (ending at 414.5, 248.2 -> local x = -4.5) seamlessly into x = -4.0
+  const apronPatch = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.5, seJunction.crossRoadWidthM || 9.5),
+    new THREE.MeshStandardMaterial({
+      color: 0x3a3f47,
+      roughness: 0.86,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  );
+  apronPatch.rotation.x = -Math.PI / 2;
+  apronPatch.position.set(-4.6, 0.079, 0);
+  apronPatch.receiveShadow = true;
+  tGroup.add(apronPatch);
+
+  // 2. Curbs, Brick Sidewalks (West/Apartment side), Park Sidewalk & Granite Steps (East/새아침공원 side)
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xb2b8bf, roughness: 0.88 });
+  const parkWalkMat = new THREE.MeshStandardMaterial({
+    map: createSidewalkTexture(14, 2),
+    roughness: 0.9,
+  });
+  const brickWalkMat = new THREE.MeshStandardMaterial({
+    map: createBrickSidewalkTexture(10, 2),
+    roughness: 0.9,
+  });
+  const tactileMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.78 });
+
+  // East (Park) continuous curb + sidewalk
+  const eastCurb = new THREE.Mesh(new THREE.BoxGeometry(curbW, curbH, segLen), curbMat);
+  eastCurb.position.set(halfW + curbW * 0.5, curbH * 0.5 + 0.02, 0);
+  const eastWalk = new THREE.Mesh(new THREE.BoxGeometry(walkW + 0.6, curbH, segLen), parkWalkMat);
+  eastWalk.position.set(halfW + curbW + (walkW + 0.6) * 0.5, curbH * 0.5 + 0.02, 0);
+  eastWalk.receiveShadow = true;
+  tGroup.add(eastCurb, eastWalk);
+
+  // Wide granite steps ascending east into 새아침공원 (step_63.png)
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0xc2c6cc, roughness: 0.82 });
+  for (let st = 0; st < 5; st += 1) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.18, 9.5), stepMat);
+    step.position.set(halfW + curbW + walkW + 0.75 + st * 0.55, 0.18 + st * 0.16, 15.5);
+    step.castShadow = true;
+    step.receiveShadow = true;
+    tGroup.add(step);
+  }
+
+  // West (Apartment) curbs & reddish-brown brick sidewalks split cleanly clear of neLeg's sidewalks (-7.75..+7.75)
+  for (const [s0, s1] of [
+    [-22.0, -7.75],
+    [+7.75, +22.0],
+  ]) {
+    const sLen = s1 - s0;
+    const sMid = (s0 + s1) * 0.5;
+    const wCurb = new THREE.Mesh(new THREE.BoxGeometry(curbW, curbH, sLen), curbMat);
+    wCurb.position.set(-halfW - curbW * 0.5, curbH * 0.5 + 0.02, sMid);
+    const wWalk = new THREE.Mesh(new THREE.BoxGeometry(walkW, curbH, sLen), brickWalkMat);
+    wWalk.position.set(-halfW - curbW - walkW * 0.5, curbH * 0.5 + 0.02, sMid);
+    wWalk.receiveShadow = true;
+    tGroup.add(wCurb, wWalk);
+  }
+  // Short corner curb returns bridging Spot 2 west curb (-4.0) to neLeg's curb ends (-4.5) at s = ±4.87
+  for (const sSign of [-1, 1]) {
+    const cornerCurb = new THREE.Mesh(new THREE.BoxGeometry(0.8, curbH, curbW), curbMat);
+    cornerCurb.position.set(-halfW - 0.35, curbH * 0.5 + 0.02, sSign * 4.87);
+    const cornerPad = new THREE.Mesh(new THREE.BoxGeometry(1.7, curbH, 2.75), brickWalkMat);
+    cornerPad.position.set(-halfW - 0.9, curbH * 0.5 + 0.02, sSign * (4.99 + 1.38));
+    cornerPad.receiveShadow = true;
+    tGroup.add(cornerCurb, cornerPad);
+  }
+
+  // Yellow tactile paving strips at all 3 crosswalk curb ramps
+  for (const [txP, tzP, rot] of [
+    [halfW + 0.55, -7.8, Math.PI / 2],
+    [halfW + 0.55, +7.8, Math.PI / 2],
+    [-halfW - 0.55, -7.8, Math.PI / 2],
+    [-halfW - 0.55, +7.8, Math.PI / 2],
+    [-halfW - 1.6, -5.6, 0],
+    [-halfW - 1.6, +5.6, 0],
+  ]) {
+    const tac = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.45), tactileMat);
+    tac.rotation.order = 'YXZ';
+    tac.rotation.x = -Math.PI / 2;
+    tac.rotation.y = rot;
+    tac.position.set(txP, curbH + 0.024, tzP);
+    tGroup.add(tac);
+  }
+
+  // 3. Silver single-arm curved streetlights + circular "30" sign on park-side pole (step_65_shot_2.png, step_63.png)
+  tGroup.add(
+    buildSilverCurvedStreetlight(+halfW + 0.65, -11.5, Math.PI, false, true),
+    buildSilverCurvedStreetlight(+halfW + 0.65, +11.5, Math.PI, false, false),
+  );
+  void extGreeneryGroup;
 }
