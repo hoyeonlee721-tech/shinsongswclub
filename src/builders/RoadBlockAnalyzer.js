@@ -111,6 +111,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -472 && pLocalX <= -248 && pLocalZ >= -428 && pLocalZ <= -306) {
     return '송도푸르지오월드마크 7·8단지 (701~802동)';
   }
+  if (pLocalX >= -62 && pLocalX <= 22 && pLocalZ >= -574 && pLocalZ <= -494) {
+    return '대경스위트리아 · 해온프라자 더파크 · 카리스프라자';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
