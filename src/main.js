@@ -1,6 +1,6 @@
 import { SceneManager } from './engine/SceneManager.js';
 import { loadDistrict } from './builders/DistrictLoader.js';
-import { HudController } from './ui/HudController.js';
+import { HudController } from './ui/HudController.js?v=20261231-dock';
 
 function initTabTitlePlayground() {
   const form = document.getElementById('tab-title-form');
