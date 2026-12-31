@@ -31,7 +31,7 @@
             </div>
             <h2 class="service-card-title">송도 3D 도시 시뮬레이터</h2>
             <p class="service-card-desc">
-              풍림아이원 1·2단지, 인천먼우금초, 금호어울림 일대를 1:1 실측 스케일로 구현한 3D 공간 탐색 및 1인칭 도보·실내 체험
+              풍림아이원 1·2단지, 인천먼우금초, 금호어울림 일대를 1:1 실측 스케일로 구현한 3D 공간 탐색 시뮬레이터
             </p>
             <span class="service-cta">시뮬레이터 실행</span>
           </button>
@@ -101,21 +101,16 @@
 
   <div id="canvas-container"></div>
 
-  <aside id="hud-panel" class="glass-panel">
-    <header class="hud-header">
-      <div>
-        <span class="badge">1 unit = 1 meter</span>
-        <h1 id="district-title">1구역 (201~214동 아파트 단지)</h1>
-      </div>
-      <div class="hud-header-actions">
-        <button id="home-back-btn" type="button" title="홈 화면으로">홈</button>
-        <button id="toggle-hud-btn" type="button" title="패널 접기/펼치기">−</button>
-      </div>
-    </header>
-
-    <div id="hud-body">
-      <section class="hud-section">
-        <h2>구역 제원</h2>
+  <!-- Compact Bottom Dock UI (Walk mode disabled, menus minimized into upward popovers) -->
+  <nav id="hud-dock" class="glass-panel" aria-label="시뮬레이터 컨트롤 바">
+    <div id="hud-popovers">
+      <section id="popover-specs" class="dock-popover glass-panel" aria-label="구역 제원">
+        <div class="popover-header">
+          <div>
+            <span class="badge">1 unit = 1 meter</span>
+            <h2 id="district-title">1구역 (201~214동 아파트 단지)</h2>
+          </div>
+        </div>
         <div class="spec-grid">
           <div class="spec-item">
             <span class="spec-label">면적</span>
@@ -134,10 +129,11 @@
             <strong>(0, 0, 0)</strong>
           </div>
         </div>
+        <p class="dock-hint">좌클릭: 회전 · 우클릭: 이동 · 휠: 줌 · WASD / Q·E: 비행</p>
       </section>
 
-      <section class="hud-section">
-        <h2>카메라 시점</h2>
+      <section id="popover-presets" class="dock-popover glass-panel" aria-label="카메라 시점">
+        <div class="popover-title">카메라 시점</div>
         <div class="preset-grid">
           <button type="button" class="preset-btn active" data-preset="overview">전체 조감</button>
           <button type="button" class="preset-btn" data-preset="se-road">남동측 도로</button>
@@ -150,24 +146,8 @@
         </div>
       </section>
 
-      <section class="hud-section">
-        <h2>실제 크기 도보 · 엘리베이터</h2>
-        <button id="walk-mode-btn" type="button" class="walk-primary-btn">
-          🚶 1인칭 도보 모드 시작 (1.65m)
-        </button>
-        <div id="walk-controls-box" class="walk-controls-box">
-          <div class="spawn-grid">
-            <button type="button" class="spawn-btn" data-spawn="unit-1502">209동 1502호 앞</button>
-            <button type="button" class="spawn-btn" data-spawn="bldg-209">209동 1층 현관</button>
-            <button type="button" class="spawn-btn" data-spawn="tower-204">204동 타워 앞</button>
-            <button type="button" class="spawn-btn" data-spawn="central-plaza">중앙 광장</button>
-          </div>
-          <p class="walk-mini-tip">WASD 이동 · Shift 달리기 · 마우스 시점 · <b>E</b> 현관/엘베</p>
-        </div>
-      </section>
-
-      <section class="hud-section">
-        <h2>레이어 표시</h2>
+      <section id="popover-layers" class="dock-popover glass-panel" aria-label="레이어 표시">
+        <div class="popover-title">레이어 표시</div>
         <div class="toggle-list">
           <label class="toggle-item">
             <input type="checkbox" data-layer="satellite" />
@@ -215,10 +195,6 @@
             <input type="checkbox" data-layer="osm" checked />
             <span>OSM 주변 도시 배경</span>
           </label>
-          <label class="toggle-item">
-            <input id="dev-mode-toggle" type="checkbox" />
-            <span>🛠 개발자 모드 (건물 코드 보기)</span>
-          </label>
           <button id="load-osm-btn" type="button" class="osm-btn">
             🔄 OSM 주변 도시 새로고침 (1,100m)
           </button>
@@ -228,27 +204,55 @@
         </div>
       </section>
 
-      <section class="hud-section">
-        <h2>그래픽 품질 (성능 조절)</h2>
+      <section id="popover-quality" class="dock-popover glass-panel" aria-label="그래픽 품질 및 성능">
+        <div class="popover-title">그래픽 품질</div>
         <div class="quality-group">
           <button type="button" class="quality-btn" data-quality="low">저</button>
           <button type="button" class="quality-btn active" data-quality="medium">중</button>
           <button type="button" class="quality-btn" data-quality="high">고</button>
         </div>
-      </section>
-
-      <section class="hud-section stats-bar">
-        <div><span>FPS</span><strong id="stat-fps">--</strong></div>
-        <div><span>Draw Calls</span><strong id="stat-calls">--</strong></div>
-        <div><span>Triangles</span><strong id="stat-tris">--</strong></div>
+        <div class="stats-bar">
+          <div><span>FPS</span><strong id="stat-fps">--</strong></div>
+          <div><span>Draw Calls</span><strong id="stat-calls">--</strong></div>
+          <div><span>Triangles</span><strong id="stat-tris">--</strong></div>
+        </div>
       </section>
     </div>
-  </aside>
 
-  <div id="controls-hint" class="glass-panel">
-    좌클릭 드래그: 회전 · 우클릭 드래그: 이동 · 휠: 줌 · WASD / Q·E: 자유 비행
-  </div>
-  <div id="osm-credit" class="glass-panel">© OpenStreetMap contributors</div>
+    <div class="dock-bar">
+      <button id="home-back-btn" class="dock-btn" type="button" title="홈 화면으로">홈</button>
+      <button id="dock-specs-btn" class="dock-btn dock-trigger" data-popover="popover-specs" type="button" title="구역 제원 및 조작 안내">
+        <span class="dock-dot"></span>1구역 ▾
+      </button>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <button type="button" class="dock-btn dock-preset-quick active" data-preset="overview">전체</button>
+      <button type="button" class="dock-btn dock-preset-quick" data-preset="top-down">탑뷰</button>
+      <button id="dock-presets-btn" class="dock-btn dock-trigger" data-popover="popover-presets" type="button">
+        시점 ▾
+      </button>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <button id="dock-layers-btn" class="dock-btn dock-trigger" data-popover="popover-layers" type="button">
+        레이어 ▾
+      </button>
+      <button id="dock-quality-btn" class="dock-btn dock-trigger" data-popover="popover-quality" type="button">
+        성능 <span id="dock-fps-pill">--</span> ▾
+      </button>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <label class="dock-dev-chip" title="개발자 모드 (건물 코드 보기)">
+        <input id="dev-mode-toggle" type="checkbox" />
+        <span>🛠</span>
+      </label>
+      <button id="toggle-hud-btn" class="dock-btn dock-collapse-btn" type="button" title="하단 바 접기/펼치기">▾</button>
+    </div>
+  </nav>
+
+  <div id="osm-credit">© OpenStreetMap contributors</div>
 
   <aside id="dev-inspector" class="glass-panel">
     <div class="dev-inspector-header">
@@ -271,33 +275,6 @@
     <button id="dev-scan-blocks-btn" type="button">🛣 도로 둘러싸인 단지 전체 확인</button>
     <div id="dev-blocks-panel" class="dev-blocks-panel"></div>
   </aside>
-
-  <div id="walk-banner" class="glass-panel">
-    <strong id="walk-location-badge">단지 외부 (1.65m 도보 시점)</strong>
-    <span>WASD 이동 · 마우스 시점(클릭 잠금 / ESC 해제) · E 상호작용</span>
-  </div>
-
-  <div id="walk-crosshair"></div>
-
-  <div id="interact-prompt" class="glass-panel">
-    <button id="interact-btn" type="button">
-      <span id="interact-text">[E] 상호작용</span>
-    </button>
-  </div>
-
-  <div id="elevator-panel" class="glass-panel">
-    <div class="elev-header">
-      <h3 id="elevator-title">엘리베이터</h3>
-      <div id="elevator-display" class="elev-led">1F</div>
-    </div>
-    <div id="elevator-floor-grid" class="elev-grid"></div>
-    <div class="elev-footer">
-      <button id="elev-door-toggle-btn" type="button" class="preset-btn">문 열림/닫힘</button>
-      <button id="elev-close-btn" type="button" class="preset-btn">닫기</button>
-    </div>
-  </div>
-
-  <div id="portal-fade"></div>
 
   <div id="loading-overlay" class="hidden">
     <div class="spinner"></div>

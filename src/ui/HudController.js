@@ -35,16 +35,56 @@ export class HudController {
   }
 
   _bindCollapse() {
-    const panel = document.getElementById('hud-panel');
+    const dock = document.getElementById('hud-dock');
     const btn = document.getElementById('toggle-hud-btn');
-    btn.addEventListener('click', () => {
-      const collapsed = panel.classList.toggle('collapsed');
-      btn.textContent = collapsed ? '+' : '−';
+    const popovers = document.querySelectorAll('.dock-popover');
+    const triggers = document.querySelectorAll('.dock-trigger');
+    if (!dock || !btn) return;
+
+    const closePopovers = () => {
+      popovers.forEach((p) => p.classList.remove('open'));
+      triggers.forEach((t) => t.classList.remove('active'));
+    };
+
+    triggers.forEach((trigger) => {
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetId = trigger.dataset.popover;
+        const target = targetId ? document.getElementById(targetId) : null;
+        if (!target) return;
+        const wasOpen = target.classList.contains('open');
+        closePopovers();
+        if (!wasOpen) {
+          target.classList.add('open');
+          trigger.classList.add('active');
+        }
+      });
+    });
+
+    popovers.forEach((p) => {
+      p.addEventListener('click', (e) => e.stopPropagation());
+    });
+
+    document.addEventListener('click', () => closePopovers());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePopovers();
+    });
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePopovers();
+      const collapsed = dock.classList.toggle('collapsed');
+      btn.textContent = collapsed ? '메뉴 ▴' : '▾';
+      btn.title = collapsed ? '하단 바 펼치기' : '하단 바 접기';
     });
   }
 
   _bindCameraPresets() {
-    const buttons = document.querySelectorAll('.preset-btn');
+    const buttons = document.querySelectorAll('.preset-btn, .dock-preset-quick');
+    const syncActive = (key) => {
+      buttons.forEach((b) => b.classList.toggle('active', b.dataset.preset === key));
+    };
+
     buttons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.preset;
@@ -56,8 +96,7 @@ export class HudController {
           this._syncWalkToggleBtn(false);
         }
 
-        buttons.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
+        syncActive(key);
         this.sceneManager.flyTo(preset.position, preset.target);
       });
     });
@@ -476,11 +515,13 @@ export class HudController {
     const fpsEl = document.getElementById('stat-fps');
     const callsEl = document.getElementById('stat-calls');
     const trisEl = document.getElementById('stat-tris');
+    const dockFpsEl = document.getElementById('dock-fps-pill');
 
     this.sceneManager.setStatsCallback(({ fps, calls, triangles }) => {
-      fpsEl.textContent = `${fps}`;
-      callsEl.textContent = `${calls}`;
-      trisEl.textContent = triangles > 999 ? `${(triangles / 1000).toFixed(1)}k` : `${triangles}`;
+      if (fpsEl) fpsEl.textContent = `${fps}`;
+      if (dockFpsEl) dockFpsEl.textContent = `${fps}`;
+      if (callsEl) callsEl.textContent = `${calls}`;
+      if (trisEl) trisEl.textContent = triangles > 999 ? `${(triangles / 1000).toFixed(1)}k` : `${triangles}`;
     });
   }
 }
