@@ -347,14 +347,14 @@ export function buildImmediateSurroundings() {
   const complexGroup = new THREE.Group();
   complexGroup.name = 'Complex1Silhouettes';
 
-  // Grass pad shaped to fill the exact Complex 1 interior bounded by neRoad, neLeg, and the curved outer OSM road
+  // Grass pad shaped to fill the exact Complex 1 interior bounded by neRoad, neLeg, and 신송로118번길
   const padShape = new THREE.Shape();
-  const xMin = 189;
-  const xMax = 424;
-  const zMin = -64;
+  const xMin = 186;
+  const xMax = 436;
+  const zMin = -85.5;
   const zMax = 244;
-  const rNW = 36;
-  const rNE = 16;
+  const rNW = 56;
+  const rNE = 18;
 
   padShape.moveTo(xMin, -zMax);
   padShape.lineTo(xMin, -zMin);

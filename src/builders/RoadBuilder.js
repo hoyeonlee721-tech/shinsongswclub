@@ -2291,35 +2291,43 @@ function buildNwScrambleJunction(nwJ, neRoad, junctionRoadGroup, junctionGreener
   apron.receiveShadow = true;
   jGroup.add(apron);
 
-  // 2. NW 신송로 Leg (local z = -7.5 .. -33.5, 5-lane + black median barrier fence, meeting OSM 신송로 at z=-124)
-  const nwLen = 26.0;
+  // 2. NW 신송로 Leg: full standalone arterial from nwJunction (196.7, -90.7) to 신송로×신송로125번길 (202.9, -187.3)
+  const nwTargetX = 202.9;
+  const nwTargetZ = -187.3;
+  const nwFullLen = Math.hypot(nwTargetX - jx, nwTargetZ - jz) - halfBoxH; // ~89.3m
   const nwc = document.createElement('canvas');
-  nwc.width = 1024;
+  nwc.width = 2048;
   nwc.height = 256;
   const nCtx = nwc.getContext('2d');
   nCtx.fillStyle = '#363b42';
-  nCtx.fillRect(0, 0, 1024, 256);
+  nCtx.fillRect(0, 0, 2048, 256);
+  const nwRand = seededRandom(1967);
+  for (let i = 0; i < 2400; i += 1) {
+    nCtx.fillStyle = nwRand() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+    nCtx.fillRect(nwRand() * 2048, nwRand() * 256, 3, 2);
+  }
   nCtx.fillStyle = '#e5eaef';
-  nCtx.fillRect(0, 5, 1024, 3.5);
-  nCtx.fillRect(0, 247.5, 1024, 3.5);
+  nCtx.fillRect(0, 5, 2048, 3.5);
+  nCtx.fillRect(0, 247.5, 2048, 3.5);
   nCtx.fillStyle = '#dde4eb';
   for (const ly of [56, 102, 194]) {
-    for (let px = 40; px < 1024; px += 82) {
+    for (let px = 40; px < 2048; px += 82) {
       nCtx.fillRect(px, ly - 1.5, 36, 3);
     }
   }
   nCtx.fillStyle = '#f0b41d';
-  nCtx.fillRect(0, 144, 1024, 2.8);
-  nCtx.fillRect(0, 151, 1024, 2.8);
+  nCtx.fillRect(0, 144, 2048, 2.8);
+  nCtx.fillRect(0, 151, 2048, 2.8);
   nCtx.fillStyle = '#eef2f6';
-  nCtx.fillRect(920, 6, 6, 134);
+  nCtx.fillRect(1940, 6, 6, 134);
+  nCtx.fillRect(100, 156, 6, 90);
 
   const nwTex = new THREE.CanvasTexture(nwc);
   nwTex.colorSpace = THREE.SRGBColorSpace;
   nwTex.anisotropy = 8;
 
   const nwRoadMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(nwLen, mainW),
+    new THREE.PlaneGeometry(nwFullLen, mainW),
     new THREE.MeshStandardMaterial({
       map: nwTex,
       roughness: 0.85,
@@ -2331,15 +2339,31 @@ function buildNwScrambleJunction(nwJ, neRoad, junctionRoadGroup, junctionGreener
   nwRoadMesh.rotation.order = 'YXZ';
   nwRoadMesh.rotation.x = -Math.PI / 2;
   nwRoadMesh.rotation.y = -Math.PI / 2;
-  nwRoadMesh.position.set(0, 0.08, -halfBoxH - nwLen * 0.5);
+  nwRoadMesh.position.set(0, 0.08, -halfBoxH - nwFullLen * 0.5);
   nwRoadMesh.receiveShadow = true;
   jGroup.add(nwRoadMesh);
 
+  // North junction apron at (202.9, -187.3) where 신송로 meets 신송로125번길
+  const northJuncBox = new THREE.Mesh(
+    new THREE.PlaneGeometry(mainW, 12.0),
+    new THREE.MeshStandardMaterial({
+      color: 0x363b42,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  northJuncBox.rotation.x = -Math.PI / 2;
+  northJuncBox.position.set(0, 0.083, -halfBoxH - nwFullLen - 4.0);
+  northJuncBox.receiveShadow = true;
+  jGroup.add(northJuncBox);
+
   const walkW = 3.5 - curbW;
-  const nwWalkLen = nwLen - 3.5;
+  const nwWalkLen = nwFullLen - 3.5;
   for (const sSign of [-1, 1]) {
-    const cMesh = new THREE.Mesh(new THREE.BoxGeometry(curbW, curbH, nwLen), curbMat);
-    cMesh.position.set(sSign * (halfMain + curbW * 0.5), curbH * 0.5 + 0.02, -halfBoxH - nwLen * 0.5);
+    const cMesh = new THREE.Mesh(new THREE.BoxGeometry(curbW, curbH, nwFullLen), curbMat);
+    cMesh.position.set(sSign * (halfMain + curbW * 0.5), curbH * 0.5 + 0.02, -halfBoxH - nwFullLen * 0.5);
     const wMesh = new THREE.Mesh(new THREE.BoxGeometry(walkW, curbH, nwWalkLen), walkMat);
     wMesh.position.set(sSign * (halfMain + curbW + walkW * 0.5), curbH * 0.5 + 0.02, -halfBoxH - 3.5 - nwWalkLen * 0.5);
     wMesh.receiveShadow = true;
@@ -2349,44 +2373,65 @@ function buildNwScrambleJunction(nwJ, neRoad, junctionRoadGroup, junctionGreener
   jGroup.add(
     buildSafetyFence({
       x1: -0.9,
-      z1: -halfBoxH - 3.5,
+      z1: -halfBoxH - 4.0,
       x2: -0.9,
-      z2: -halfBoxH - nwLen + 1.5,
+      z2: -halfBoxH - nwFullLen + 4.0,
       color: 0x1f2937,
       isSchoolZone: false,
     }),
+    buildSilverCurvedStreetlight(-halfMain - 0.8, -halfBoxH - 28, 0, false, false),
+    buildSilverCurvedStreetlight(+halfMain + 0.8, -halfBoxH - 48, Math.PI, false, false),
+    buildSilverCurvedStreetlight(-halfMain - 0.8, -halfBoxH - 70, 0, false, false),
   );
 
-  // 3. SW (해돋이로120번길) & NE (신송로118번길) 2-lane tapered legs (12m -> 8.0m)
+  // 3. Full standalone SW (해돋이로120번길 -> (-30.0, -96.4)) & NE (신송로118번길 -> (329.6, -90.9)) 2-lane legs
   for (const isWest of [true, false]) {
     const startX = isWest ? -halfMain : +halfMain;
-    const endX = isWest ? -30.7 : +31.3;
-    const endZ = isWest ? -0.8 : -0.1;
+    const targetWorldX = isWest ? -30.0 : 329.6;
+    const targetWorldZ = isWest ? -96.4 : -90.9;
+    // Transform world target into jGroup local coordinates
+    const dWx = targetWorldX - jx;
+    const dWz = targetWorldZ - jz;
+    const cosY = Math.cos(-yaw);
+    const sinY = Math.sin(-yaw);
+    const endX = dWx * cosY + dWz * sinY;
+    const endZ = -dWx * sinY + dWz * cosY;
+
     const dx = endX - startX;
     const dz = endZ;
     const len = Math.hypot(dx, dz);
     const rotY = -Math.atan2(dz, dx);
 
     const wStart = 11.2;
-    const wEnd = 8.0;
+    const wEnd = 8.4;
     const swStart = 2.4;
-    const swEnd = 1.9;
+    const swEnd = 2.0;
 
     const lc = document.createElement('canvas');
-    lc.width = 512;
+    lc.width = 2048;
     lc.height = 128;
     const lCtx = lc.getContext('2d');
     lCtx.fillStyle = '#363b42';
-    lCtx.fillRect(0, 0, 512, 128);
+    lCtx.fillRect(0, 0, 2048, 128);
     lCtx.fillStyle = '#e5eaef';
-    lCtx.fillRect(0, 4, 512, 3);
-    lCtx.fillRect(0, 121, 512, 3);
+    lCtx.fillRect(0, 4, 2048, 3);
+    lCtx.fillRect(0, 121, 2048, 3);
     lCtx.fillStyle = '#f0b41d';
-    lCtx.fillRect(0, 60, 512, 2.5);
-    lCtx.fillRect(0, 65.5, 512, 2.5);
+    lCtx.fillRect(0, 60, 2048, 2.5);
+    lCtx.fillRect(0, 65.5, 2048, 2.5);
     lCtx.fillStyle = '#eef2f6';
-    if (isWest) lCtx.fillRect(42, 64, 5, 58);
-    else lCtx.fillRect(42, 6, 5, 58);
+    if (isWest) lCtx.fillRect(28, 64, 5, 58);
+    else lCtx.fillRect(28, 6, 5, 58);
+    // Mid-block white crosswalks along 해돋이로120번길 (near 센타/이리옴) & 신송로118번길 (near 프리상뜨)
+    const cwPosPx = isWest ? [520, 1340] : [920];
+    for (const cpx of cwPosPx) {
+      lCtx.fillStyle = '#363b42';
+      lCtx.fillRect(cpx - 22, 6, 44, 116);
+      lCtx.fillStyle = '#eef2f6';
+      for (let b = 0; b < 8; b += 1) {
+        lCtx.fillRect(cpx - 16, 10 + b * 14, 32, 9);
+      }
+    }
 
     const lTex = new THREE.CanvasTexture(lc);
     lTex.colorSpace = THREE.SRGBColorSpace;
@@ -2430,7 +2475,43 @@ function buildNwScrambleJunction(nwJ, neRoad, junctionRoadGroup, junctionGreener
       cMesh.rotation.y = -Math.atan2(cz1 - cz0, len);
       fGroup.add(cMesh);
     }
+
+    for (let sx = 28; sx <= len - 20; sx += 36) {
+      fGroup.add(buildSilverCurvedStreetlight(sx, -wEnd * 0.5 - 0.7, -Math.PI / 2, false, false));
+    }
+
+    // Junction apron at outer endpoint (-30.0, -96.4) & (329.6, -90.9) so cross streets connect seamlessly
+    const endApron = new THREE.Mesh(
+      new THREE.PlaneGeometry(10.0, 10.0),
+      new THREE.MeshStandardMaterial({
+        color: 0x363b42,
+        roughness: 0.85,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+    );
+    endApron.rotation.x = -Math.PI / 2;
+    endApron.position.set(len, 0.081, 0);
+    endApron.receiveShadow = true;
+    fGroup.add(endApron);
   }
+
+  // Green ground fill between 1구역 parcel edge (x=170) and angled nwLeg (x=173..188) so zero dark void shows
+  const vergeShape = new THREE.Shape();
+  vergeShape.moveTo(168, 90);
+  vergeShape.lineTo(189, 82);
+  vergeShape.lineTo(175, -90);
+  vergeShape.lineTo(168, -90);
+  vergeShape.closePath();
+  const vergeMesh = new THREE.Mesh(
+    new THREE.ShapeGeometry(vergeShape),
+    new THREE.MeshStandardMaterial({ color: 0x455c42, roughness: 0.95 }),
+  );
+  vergeMesh.rotation.x = -Math.PI / 2;
+  vergeMesh.position.y = 0.025;
+  vergeMesh.receiveShadow = true;
+  junctionGreeneryGroup.add(vergeMesh);
 
   // 4. Corner sidewalk pads, tactile paving, bollards, coral shade parasol, and 4 yellow School Zone traffic signals
   const bollardMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.4 });

@@ -1116,12 +1116,13 @@ export class OsmCityLoader {
   _isOnCustomRoad(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude custom seRoad, 하모니로 west extension + 해돋이로×하모니로 octagon (Spot B),
-    // extended neRoad + nwJunction (Spot A), Spot 1 (신송로×해돋이로56번길), swLeg/neLeg, and Spot 2
+    // extended neRoad + nwJunction + standalone 신송로(to -190)/해돋이로120번길(to -30)/신송로118번길(to 332),
+    // Spot 1 (신송로×해돋이로56번길), swLeg/neLeg, and Spot 2
     if (p.x >= -178 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
     if (p.x >= -268 && p.x <= -177 && p.z >= 95 && p.z <= 126) return true;
     if (p.x >= -259 && p.x <= -236 && p.z >= 87 && p.z <= 135) return true;
-    if (p.x >= 169 && p.x <= 208 && p.z >= -124 && p.z <= 520) return true;
-    if (p.x >= 166 && p.x <= 228 && p.z >= -99 && p.z <= -82.5) return true;
+    if (p.x >= 169 && p.x <= 211 && p.z >= -190 && p.z <= 520) return true;
+    if (p.x >= -31 && p.x <= 332 && p.z >= -101.5 && p.z <= -85.5) return true;
     if (p.x >= 182 && p.x <= 215 && p.z >= 518 && p.z <= 576) return true;
     if (p.x >= 171 && p.x <= 228 && p.z >= 520 && p.z <= 536) return true;
     if (p.x >= 20 && p.x <= 415 && p.z >= 241 && p.z <= 265) return true;
@@ -1131,8 +1132,13 @@ export class OsmCityLoader {
 
   _isNearCustomJunction(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
-    // Spot A: nwJunction (신송로 × 해돋이로120번길 / 신송로118번길)
-    if (p.x >= 165.5 && p.x <= 228.5 && p.z >= -124.5 && p.z <= -80) return true;
+    // Spot A & extended standalone 신송로 / 해돋이로120번길 / 신송로118번길
+    if (
+      (p.x >= 168 && p.x <= 213 && p.z >= -191 && p.z <= -80) ||
+      (p.x >= -32 && p.x <= 333 && p.z >= -102 && p.z <= -85)
+    ) {
+      return true;
+    }
     // Spot B: 하모니로 west extension & 해돋이로 × 하모니로 intersection
     if (
       (p.x >= -268.5 && p.x <= -176.5 && p.z >= 94.5 && p.z <= 126.5) ||
@@ -1962,7 +1968,7 @@ out skel qt;
           const nearCustomArea =
             Math.max(la.x, lb.x) >= -275 &&
             Math.min(la.x, lb.x) <= 445 &&
-            Math.max(la.z, lb.z) >= -130 &&
+            Math.max(la.z, lb.z) >= -200 &&
             Math.min(la.z, lb.z) <= 590;
           const steps = nearCustomArea && segL > 8 ? Math.ceil(segL / 5) : 1;
           for (let s = 1; s < steps; s += 1) {
@@ -2077,9 +2083,9 @@ out skel qt;
             const pB = this.worldToParcelLocal(p0.x + fx * tB + nx * off, p0.z + fz * tB + nz * off);
             const nearNwJunction =
               Math.min(pA.z, pB.z) <= -76 &&
-              Math.max(pA.z, pB.z) >= -130 &&
-              Math.min(pA.x, pB.x) <= 234 &&
-              Math.max(pA.x, pB.x) >= 160;
+              Math.max(pA.z, pB.z) >= -196 &&
+              Math.min(pA.x, pB.x) <= 338 &&
+              Math.max(pA.x, pB.x) >= -36;
             const nearSpotB =
               Math.min(pA.z, pB.z) <= 140 &&
               Math.max(pA.z, pB.z) >= 82 &&
