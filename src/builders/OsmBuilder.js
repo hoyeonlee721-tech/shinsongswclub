@@ -66,6 +66,11 @@ import {
   buildAAA027BuildingFromFootprint,
   buildAAA027Landscaping,
 } from './WorldMeridianHeightsBuilder.js';
+import {
+  buildAAA028BuildingFromFootprint,
+  buildAAA028InfillBuildings,
+  buildAAA028Landscaping,
+} from './ZenithNexusBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -1090,6 +1095,11 @@ export class OsmCityLoader {
     return p.x >= 22 && p.x <= 203 && p.z >= -572 && p.z <= -497;
   }
 
+  _isInAAA028Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= 208 && p.x <= 316 && p.z >= -566 && p.z <= -415;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1357,6 +1367,7 @@ out skel qt;
     const aaa024Footprints = [];
     const aaa026Footprints = [];
     const aaa027Footprints = [];
+    const aaa028Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1623,6 +1634,35 @@ out skel qt;
               built27.heightM,
               built27.name,
               built27.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+        const isAAA028Way =
+          w.id === 1533534901 ||
+          w.id === 776675783 ||
+          w.id === 700635104;
+        if (
+          isAAA028Way ||
+          (pLocal.x >= 208 && pLocal.x <= 316 && pLocal.z >= -566 && pLocal.z <= -415)
+        ) {
+          aaa028Footprints.push(pts);
+          const built28 = buildAAA028BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built28.group,
+              `AAA028-OSM-${w.id}`,
+              built28.heightM,
+              built28.name,
+              built28.floors,
             ),
           );
           bldgCount += 1;
@@ -1945,7 +1985,8 @@ out skel qt;
               this._isInAAA022Zone(midX, midZ) ||
               this._isInAAA024Zone(midX, midZ) ||
               this._isInAAA026Zone(midX, midZ) ||
-              this._isInAAA027Zone(midX, midZ)
+              this._isInAAA027Zone(midX, midZ) ||
+              this._isInAAA028Zone(midX, midZ)
             ) {
               continue;
             }
@@ -2487,6 +2528,34 @@ out skel qt;
       buildingFootprints: aaa027Footprints,
     });
     aaa027Chunk.group.add(aaa027Landscaping);
+
+    const blk028 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA028' ||
+        (b.pLocal.x >= 208 && b.pLocal.x <= 316 && b.pLocal.z >= -566 && b.pLocal.z <= -415),
+    );
+    const aaa028CenterW = this.parcelLocalToWorld(260.8, -489.0);
+    const aaa028Chunk = getChunk(aaa028CenterW.x, aaa028CenterW.z);
+    const aaa028Infill = buildAAA028InfillBuildings((px, pz) => this.parcelLocalToWorld(px, pz));
+    aaa028Infill.group.userData.devInfo = {
+      code: 'AAA028-INFILL-DODAM',
+      name: aaa028Infill.name,
+      osmId: 'custom/dodam-20-15',
+      pLocalX: aaa028Infill.pLocalX,
+      pLocalZ: aaa028Infill.pLocalZ,
+      heightM: aaa028Infill.heightM,
+      floors: aaa028Infill.floors,
+    };
+    aaa028Footprints.push(aaa028Infill.footprint);
+    aaa028Chunk.group.add(aaa028Infill.group);
+    bldgCount += 1;
+
+    const aaa028Landscaping = buildAAA028Landscaping({
+      blockPolygon: blk028?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa028Footprints,
+    });
+    aaa028Chunk.group.add(aaa028Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };
