@@ -47,10 +47,12 @@
       "neSidewalkWidthM": 3.5,
       "curbHeightM": 0.16,
       "streetlightSpacingM": 28,
-      "nwJunction": { "zMin": -108.0, "zMax": -93.0, "widthM": 18.0 },
+      "nwJunction": { "centerX": 196.7, "centerZ": -90.7, "zMin": -98.2, "zMax": -83.2, "widthM": 18.0 },
       "nwLeg": {
-        "zMin": -93.0,
+        "zMin": -83.2,
         "zMax": 93.25,
+        "startX": 196.06,
+        "endX": 181.0,
         "crosswalkZ": 89.6,
         "crosswalkWidthM": 5.0,
         "redZone": { "zStart": 30, "zEnd": 82 }

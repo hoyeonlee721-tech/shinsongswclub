@@ -1115,21 +1115,31 @@ export class OsmCityLoader {
 
   _isOnCustomRoad(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
-    // Exclude custom seRoad (east of Harmony-ro 36beon-gil), extended neRoad + nwJunction, Spot 1 (신송로 × 해돋이로56번길), swLeg/neLeg, Spot 2 (신송로82번길 동단), and true Haedoji-ro x Harmony-ro scramble apron
+    // Exclude custom seRoad, 하모니로 west extension + 해돋이로×하모니로 octagon (Spot B),
+    // extended neRoad + nwJunction (Spot A), Spot 1 (신송로×해돋이로56번길), swLeg/neLeg, and Spot 2
     if (p.x >= -178 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
-    if (p.x >= 169 && p.x <= 207 && p.z >= -112 && p.z <= 520) return true;
+    if (p.x >= -268 && p.x <= -177 && p.z >= 95 && p.z <= 126) return true;
+    if (p.x >= -259 && p.x <= -236 && p.z >= 87 && p.z <= 135) return true;
+    if (p.x >= 169 && p.x <= 208 && p.z >= -124 && p.z <= 520) return true;
+    if (p.x >= 166 && p.x <= 228 && p.z >= -99 && p.z <= -82.5) return true;
     if (p.x >= 182 && p.x <= 215 && p.z >= 518 && p.z <= 576) return true;
     if (p.x >= 171 && p.x <= 228 && p.z >= 520 && p.z <= 536) return true;
     if (p.x >= 20 && p.x <= 415 && p.z >= 241 && p.z <= 265) return true;
     if (p.x >= 411 && p.x <= 428 && p.z >= 226.5 && p.z <= 270) return true;
-    if (p.x >= -257 && p.x <= -237 && p.z >= 100 && p.z <= 122) return true;
     return false;
   }
 
   _isNearCustomJunction(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
-    // Mouth where neRoad (nwLeg) joins E-W commercial street
-    if (p.x >= 170.5 && p.x <= 191.5 && p.z >= -114 && p.z <= -88) return true;
+    // Spot A: nwJunction (신송로 × 해돋이로120번길 / 신송로118번길)
+    if (p.x >= 165.5 && p.x <= 228.5 && p.z >= -124.5 && p.z <= -80) return true;
+    // Spot B: 하모니로 west extension & 해돋이로 × 하모니로 intersection
+    if (
+      (p.x >= -268.5 && p.x <= -176.5 && p.z >= 94.5 && p.z <= 126.5) ||
+      (p.x >= -259.5 && p.x <= -235.5 && p.z >= 86.5 && p.z <= 135.5)
+    ) {
+      return true;
+    }
     // Spot 1 (신송로 × 해돋이로56번길 + 생태보도육교)
     if (
       (p.x >= 170.5 && p.x <= 228.5 && p.z >= 517 && p.z <= 539) ||
@@ -1925,8 +1935,16 @@ out skel qt;
         getChunk(cx, cz).group.add(attachDevInfo(mesh, `OSM-${w.id}`, heightM));
         bldgCount += 1;
       } else if (w.tags.highway) {
-        // Skip Spot 1 OSM crosswalk-cycleway loop & flat eco-bridge path replaced by custom 3D structures
-        if (w.id === 1304980448 || w.id === 1304980449 || w.id === 1304962620) continue;
+        // Skip Spot 1 OSM crosswalk-cycleway loop & eco-bridge path, and Spot B orphan cycleway/corner footway replaced by custom 3D structures
+        if (
+          w.id === 1304980448 ||
+          w.id === 1304980449 ||
+          w.id === 1304962620 ||
+          w.id === 315117775 ||
+          w.id === 1462262730
+        ) {
+          continue;
+        }
         const spec = classifyOsmHighway(w.tags);
         if (!spec) continue;
 
@@ -1942,9 +1960,9 @@ out skel qt;
           const la = this.worldToParcelLocal(a.x, a.z);
           const lb = this.worldToParcelLocal(b.x, b.z);
           const nearCustomArea =
-            Math.max(la.x, lb.x) >= -265 &&
+            Math.max(la.x, lb.x) >= -275 &&
             Math.min(la.x, lb.x) <= 445 &&
-            Math.max(la.z, lb.z) >= -120 &&
+            Math.max(la.z, lb.z) >= -130 &&
             Math.min(la.z, lb.z) <= 590;
           const steps = nearCustomArea && segL > 8 ? Math.ceil(segL / 5) : 1;
           for (let s = 1; s < steps; s += 1) {
@@ -2058,10 +2076,15 @@ out skel qt;
             const pA = this.worldToParcelLocal(p0.x + fx * tA + nx * off, p0.z + fz * tA + nz * off);
             const pB = this.worldToParcelLocal(p0.x + fx * tB + nx * off, p0.z + fz * tB + nz * off);
             const nearNwJunction =
-              Math.min(pA.z, pB.z) <= -85 &&
-              Math.max(pA.z, pB.z) >= -118 &&
-              Math.min(pA.x, pB.x) <= 200 &&
-              Math.max(pA.x, pB.x) >= 162;
+              Math.min(pA.z, pB.z) <= -76 &&
+              Math.max(pA.z, pB.z) >= -130 &&
+              Math.min(pA.x, pB.x) <= 234 &&
+              Math.max(pA.x, pB.x) >= 160;
+            const nearSpotB =
+              Math.min(pA.z, pB.z) <= 140 &&
+              Math.max(pA.z, pB.z) >= 82 &&
+              Math.min(pA.x, pB.x) <= -172 &&
+              Math.max(pA.x, pB.x) >= -274;
             const nearSpot1 =
               Math.min(pA.z, pB.z) <= 582 &&
               Math.max(pA.z, pB.z) >= 510 &&
@@ -2073,7 +2096,7 @@ out skel qt;
               Math.min(pA.x, pB.x) <= 434 &&
               Math.max(pA.x, pB.x) >= 406;
 
-            if (!nearNwJunction && !nearSpot1 && !nearSpot2) {
+            if (!nearNwJunction && !nearSpotB && !nearSpot1 && !nearSpot2) {
               const centerOffset = (tA + tB) * 0.5;
               const ix = p0.x + fx * centerOffset + nx * off;
               const iz = p0.z + fz * centerOffset + nz * off;
