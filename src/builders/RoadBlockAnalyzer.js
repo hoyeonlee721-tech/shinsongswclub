@@ -114,6 +114,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -62 && pLocalX <= 22 && pLocalZ >= -574 && pLocalZ <= -494) {
     return '대경스위트리아 · 해온프라자 더파크 · 카리스프라자';
   }
+  if (pLocalX >= 22 && pLocalX <= 204 && pLocalZ >= -574 && pLocalZ <= -494) {
+    return '월드메르디앙 송도 (101~104동) · 송도 더하이츠';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
