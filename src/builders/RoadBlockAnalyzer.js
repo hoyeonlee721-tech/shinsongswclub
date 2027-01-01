@@ -120,6 +120,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= 208 && pLocalX <= 316 && pLocalZ >= -568 && pLocalZ <= -415) {
     return '더 제니스 · 송도넥서스 · 아데니움플라자 · 도담프라자';
   }
+  if (pLocalX >= -246 && pLocalX <= -62 && pLocalZ >= -579 && pLocalZ <= -506) {
+    return '에스원타워 · 송도대경스위트리아파크뷰 · 더퍼스트시티송도';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {

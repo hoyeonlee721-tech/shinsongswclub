@@ -71,6 +71,10 @@ import {
   buildAAA028InfillBuildings,
   buildAAA028Landscaping,
 } from './ZenithNexusBuilder.js';
+import {
+  buildAAA029BuildingFromFootprint,
+  buildAAA029Landscaping,
+} from './S1TowerSweetriaFirstCityBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -1100,6 +1104,11 @@ export class OsmCityLoader {
     return p.x >= 208 && p.x <= 316 && p.z >= -566 && p.z <= -415;
   }
 
+  _isInAAA029Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -244 && p.x <= -59 && p.z >= -577 && p.z <= -500;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1384,6 +1393,7 @@ out skel qt;
     const aaa026Footprints = [];
     const aaa027Footprints = [];
     const aaa028Footprints = [];
+    const aaa029Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1679,6 +1689,39 @@ out skel qt;
               built28.heightM,
               built28.name,
               built28.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+        const isAAA029Way =
+          w.id === 1041122345 ||
+          w.id === 1041122346 ||
+          w.id === 1533551082;
+        if (
+          isAAA029Way ||
+          (pLocal.x >= -244 && pLocal.x <= -59 && pLocal.z >= -577 && pLocal.z <= -500)
+        ) {
+          const built29 = buildAAA029BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          if (built29.footprints) {
+            aaa029Footprints.push(...built29.footprints);
+          } else {
+            aaa029Footprints.push(pts);
+          }
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built29.group,
+              `AAA029-OSM-${w.id}`,
+              built29.heightM,
+              built29.name,
+              built29.floors,
             ),
           );
           bldgCount += 1;
@@ -2010,7 +2053,8 @@ out skel qt;
               this._isInAAA024Zone(midX, midZ) ||
               this._isInAAA026Zone(midX, midZ) ||
               this._isInAAA027Zone(midX, midZ) ||
-              this._isInAAA028Zone(midX, midZ)
+              this._isInAAA028Zone(midX, midZ) ||
+              this._isInAAA029Zone(midX, midZ)
             ) {
               continue;
             }
@@ -2585,6 +2629,20 @@ out skel qt;
       buildingFootprints: aaa028Footprints,
     });
     aaa028Chunk.group.add(aaa028Landscaping);
+
+    const blk029 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA029' ||
+        (b.pLocal.x >= -246 && b.pLocal.x <= -62 && b.pLocal.z >= -579 && b.pLocal.z <= -506),
+    );
+    const aaa029CenterW = this.parcelLocalToWorld(-150.9, -537.8);
+    const aaa029Chunk = getChunk(aaa029CenterW.x, aaa029CenterW.z);
+    const aaa029Landscaping = buildAAA029Landscaping({
+      blockPolygon: blk029?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa029Footprints,
+    });
+    aaa029Chunk.group.add(aaa029Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };
