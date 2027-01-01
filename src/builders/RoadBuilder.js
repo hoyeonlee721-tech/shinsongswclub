@@ -106,7 +106,7 @@ function createCarriagewayTexture(road) {
     ctx.fillText('비보호', px - dirSign * 28, py);
     ctx.restore();
   };
-  drawTurnArrow(-182, -(road.medianWidthM * 0.5 + road.laneWidthM * 0.52), -1);
+  drawTurnArrow(-156, -(road.medianWidthM * 0.5 + road.laneWidthM * 0.52), -1);
   drawTurnArrow(155, +(road.medianWidthM * 0.5 + road.laneWidthM * 0.52), +1);
 
   // White edge lines (NW & SE edges of carriageway)
@@ -764,7 +764,7 @@ export function buildSoutheastRoad(road) {
   if (road.swMedianRoad) {
     buildSwMedianExtension(road.swMedianRoad, roadGroup, greeneryGroup);
   }
-  buildTrueHaedojiJunctionAndConnector(road, roadGroup, greeneryGroup);
+  buildWestCorridorAndHaedojiJunctions(road, roadGroup, greeneryGroup);
 
   // 4. Real-world Songdo roadside details along 하모니로 (seRoad):
   // - Sidewalk terracotta bicycle lanes (인도 측 적갈색 자전거도로 띠)
@@ -1805,27 +1805,25 @@ export function buildSeRoadExtension(seJunction, tJunction) {
   }
 
   // School-zone yellow fence, speed bumps on 해돋이로84번길 (swLeg) & 신송로82번길 (neLeg), and bus shelter on 신송로 (seExtLeg)
+  const swYaw = -Math.atan2(
+    (seJunction.swLeg.zEnd ?? cz) - (seJunction.swLeg.zStart ?? cz),
+    seJunction.swLeg.xMax - seJunction.swLeg.xMin,
+  );
+  const swFenceStartZ = evalLegZ(seJunction.swLeg, 74) - crossW * 0.5 - 0.28;
+  const swFenceEndZ = evalLegZ(seJunction.swLeg, 164) - crossW * 0.5 - 0.28;
   extRoadGroup.add(
-    buildSafetyFence({ x1: 68, z1: nwCrossZ - 0.28, x2: 164, z2: nwCrossZ - 0.28, color: 0xeab308, isSchoolZone: true }),
-    buildSpeedBump(102, cz, crossW - 1.2, 0),
-    buildSpeedBump(148, cz, crossW - 1.2, 0),
+    buildSafetyFence({ x1: 74, z1: swFenceStartZ, x2: 164, z2: swFenceEndZ, color: 0xeab308, isSchoolZone: true }),
+    buildSpeedBump(102, evalLegZ(seJunction.swLeg, 102), crossW - 1.2, swYaw),
+    buildSpeedBump(148, evalLegZ(seJunction.swLeg, 148), crossW - 1.2, swYaw),
     buildSpeedBump(232, evalLegZ(seJunction.neLeg, 232), crossW - 1.2, 0),
     buildSpeedBump(365, evalLegZ(seJunction.neLeg, 365), crossW - 1.2, 0),
-    // Smooth 2-lane transition connecting swLeg west end (45, 251.5) to OSM 해돋이로84번길 (18, 262.1)
-    buildCurvedRoadConnector({
-      x0: seJunction.swLeg.xMin,
-      z0: cz,
-      x1: 18.0,
-      z1: 262.1,
-      widthM: crossW,
-      twoLane: true,
-    }),
   );
   seExtGroup.add(
     buildBusBayAndShelter(swEdgeX, 28, -1, Math.PI * 0.5, true),
   );
 
-  // Build standalone Spot 1 (신송로 × 해돋이로56번길 / 신송로56번길 + 생태보도육교) & Spot 2 (신송로82번길 동단 T자 교차로)
+  // Standalone Spot 1 (해돋이로84번길 full corridor aligned on real axis) & south/east standalone junctions
+  buildHaedoji84Corridor(seJunction, tJunction, extRoadGroup, extGreeneryGroup);
   buildShinsongSouthJunction(seJunction, tJunction, extRoadGroup, extGreeneryGroup);
   buildEastPerimeterTJunction(seJunction, extRoadGroup, extGreeneryGroup);
 
@@ -1950,13 +1948,14 @@ export function buildSeRoadExtension(seJunction, tJunction) {
 /**
  * Songdo-style yellow cantilever traffic signal assembly (노란색 ㄱ자형 내민식 신호등 + 4구 검정 하우징 + 은회색 보행자 폴대).
  */
-function buildSongdoTrafficSignal(x, z, rotY = 0, active = 'green') {
+function buildSongdoTrafficSignal(x, z, rotY = 0, active = 'green', isSchoolZone = true) {
   const assembly = new THREE.Group();
   assembly.position.set(x, 0, z);
   assembly.rotation.y = rotY;
 
   const yellowPoleMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.42, roughness: 0.42 });
   const silverPoleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.6, roughness: 0.38 });
+  const mainPoleMat = isSchoolZone ? yellowPoleMat : silverPoleMat;
   const boxMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.5 });
   const redMat = new THREE.MeshStandardMaterial({
     color: 0xef4444,
@@ -1970,11 +1969,11 @@ function buildSongdoTrafficSignal(x, z, rotY = 0, active = 'green') {
     emissiveIntensity: active === 'green' ? 0.65 : 0.15,
   });
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 6.4, 10), yellowPoleMat);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 6.4, 10), mainPoleMat);
   pole.position.y = 3.2;
   pole.castShadow = true;
 
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.16, 0.16), yellowPoleMat);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.16, 0.16), mainPoleMat);
   arm.position.set(3.0, 6.1, 0);
   arm.castShadow = true;
 
@@ -2555,210 +2554,575 @@ function buildNwScrambleJunction(nwJ, neRoad, junctionRoadGroup, junctionGreener
 }
 
 /**
- * Spot B: Standalone reconstruction of 해돋이로 × 하모니로 octagonal 4-way intersection (-247.2, 111.1)
- * and the 하모니로 west extension from seRoad.xMin (-178, 100.5) past 센트럴프라자 into the intersection.
- * Verified against Kakao Map Skyview & Aug 2026 multi-angle Roadview:
- * - 4 standard white zebra crosswalks + red bicycle crossing strips + white curved turning guide lines (no X-crosswalk)
- * - 4~5 lane 하모니로 west extension with black median barrier fence, curved tubular fences, and T-mouths for 하모니로36/35번길
+ * Creates a procedural asphalt texture for arbitrary straight road segments (2/4/6 lanes,
+ * single or double yellow center line, red school-zone surfacing, zebra crosswalks, road text).
  */
-function buildTrueHaedojiJunctionAndConnector(seRoad, roadGroup, greeneryGroup = null) {
+function createRoadSegmentTexture({
+  widthPx = 1024,
+  heightPx = 256,
+  seed = 101,
+  lengthM,
+  widthM,
+  laneDividers = [],
+  yellowMode = 'double',
+  yellowEdge = false,
+  roadText = '',
+  roadTextPos = 0.45,
+  redZones = [],
+  crosswalks = [],
+  stopLines = [],
+}) {
+  const c = document.createElement('canvas');
+  c.width = widthPx;
+  c.height = heightPx;
+  const ctx = c.getContext('2d');
+
+  const toPxX = (s) => (s / lengthM) * widthPx;
+  const toPxW = (m) => (m / lengthM) * widthPx;
+  const toPxY = (zOff) => (0.5 + zOff / widthM) * heightPx;
+
+  ctx.fillStyle = '#363b42';
+  ctx.fillRect(0, 0, widthPx, heightPx);
+
+  const rand = seededRandom(seed);
+  for (let i = 0; i < Math.floor(widthPx * 1.6); i += 1) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.055)';
+    ctx.fillRect(rand() * widthPx, rand() * heightPx, 3, 2);
+  }
+
+  for (const rz of redZones) {
+    const x0 = toPxX(rz.s0);
+    const w = toPxW(rz.s1 - rz.s0);
+    ctx.fillStyle = '#8b3e3b';
+    ctx.fillRect(x0, 6, w, heightPx - 12);
+
+    ctx.fillStyle = 'rgba(38, 18, 18, 0.16)';
+    ctx.fillRect(x0, heightPx * 0.2, w, heightPx * 0.14);
+    ctx.fillRect(x0, heightPx * 0.66, w, heightPx * 0.14);
+
+    // Diamond warning symbols and speed-limit 30 markings
+    const midS = (rz.s0 + rz.s1) * 0.5;
+    for (const dS of [midS - Math.min(18, (rz.s1 - rz.s0) * 0.25), midS + Math.min(18, (rz.s1 - rz.s0) * 0.25)]) {
+      const dxPx = toPxX(dS);
+      for (const yFrac of [0.27, 0.73]) {
+        const dyPx = heightPx * yFrac;
+        ctx.strokeStyle = 'rgba(242, 246, 250, 0.86)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(dxPx - 14, dyPx);
+        ctx.lineTo(dxPx, dyPx - 8);
+        ctx.lineTo(dxPx + 14, dyPx);
+        ctx.lineTo(dxPx, dyPx + 8);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(244, 247, 250, 0.88)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const labelPx = toPxX(midS);
+    ctx.font = 'bold 15px "Malgun Gothic", sans-serif';
+    ctx.fillText('어린이보호구역', labelPx, heightPx * 0.26);
+    ctx.fillText('학교앞  30', labelPx, heightPx * 0.74);
+    ctx.restore();
+  }
+
+  // Outer edge lines (white or solid yellow no-parking)
+  ctx.fillStyle = yellowEdge ? '#e8af1b' : '#e5eaef';
+  ctx.fillRect(0, 5, widthPx, 3.5);
+  ctx.fillRect(0, heightPx - 8.5, widthPx, 3.5);
+  if (yellowEdge) {
+    ctx.fillRect(0, 10, widthPx, 2);
+    ctx.fillRect(0, heightPx - 12, widthPx, 2);
+  }
+
+  // Dashed white lane dividers
+  if (laneDividers.length > 0) {
+    const dashLen = toPxW(4.0);
+    const gapLen = toPxW(6.0);
+    ctx.fillStyle = '#dde4eb';
+    for (const frac of laneDividers) {
+      const py = heightPx * (0.5 + frac) - 1.5;
+      for (let px = 0; px < widthPx; px += dashLen + gapLen) {
+        ctx.fillRect(px, py, dashLen, 3);
+      }
+    }
+  }
+
+  // Crosswalk exclusion test so centerlines break cleanly across crosswalks
+  const inCw = (s) => crosswalks.some((cw) => Math.abs(s - cw.s) <= cw.widthM * 0.65);
+
+  if (yellowMode !== 'none') {
+    ctx.fillStyle = '#f0b41d';
+    const stepM = 0.5;
+    for (let s = 0; s < lengthM; s += stepM) {
+      if (inCw(s + stepM * 0.5)) continue;
+      const px = toPxX(s);
+      const pw = toPxW(stepM) + 0.6;
+      if (yellowMode === 'double') {
+        ctx.fillRect(px, toPxY(-0.22) - 1.2, pw, 2.4);
+        ctx.fillRect(px, toPxY(+0.22) - 1.2, pw, 2.4);
+      } else {
+        ctx.fillRect(px, heightPx * 0.5 - 1.6, pw, 3.2);
+      }
+    }
+  }
+
+  if (roadText) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(240, 244, 248, 0.86)';
+    ctx.strokeStyle = 'rgba(30, 36, 44, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.font = 'bold 18px "Malgun Gothic", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const txPx = toPxX(lengthM * roadTextPos);
+    const tyPx = heightPx * 0.73;
+    ctx.strokeText(roadText, txPx, tyPx);
+    ctx.fillText(roadText, txPx, tyPx);
+    ctx.restore();
+  }
+
+  for (const cw of crosswalks) {
+    const cwLeft = toPxX(cw.s - cw.widthM * 0.5);
+    const cwPx = toPxW(cw.widthM);
+    if (cw.redBikeBand) {
+      const bandW = toPxW(1.8);
+      const bx = cw.redBikeSide > 0 ? cwLeft + cwPx : cwLeft - bandW;
+      ctx.fillStyle = '#993d3a';
+      ctx.fillRect(bx, 6, bandW, heightPx - 12);
+    }
+    ctx.fillStyle = cw.color || '#eef2f6';
+    const bars = 10;
+    const slot = (heightPx - 16) / bars;
+    for (let i = 0; i < bars; i += 1) {
+      ctx.fillRect(cwLeft, 8 + i * slot + slot * 0.18, cwPx, slot * 0.64);
+    }
+  }
+
+  for (const sl of stopLines) {
+    const sx = toPxX(sl.s);
+    ctx.fillStyle = '#eef2f6';
+    if (sl.laneHalf === 'pos') {
+      ctx.fillRect(sx, heightPx * 0.5 + 3, 4.5, heightPx * 0.5 - 10);
+    } else if (sl.laneHalf === 'neg') {
+      ctx.fillRect(sx, 7, 4.5, heightPx * 0.5 - 10);
+    } else {
+      ctx.fillRect(sx, 7, 4.5, heightPx - 14);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Builds a T- or 4-way intersection box texture with optional red bike crossing bands,
+ * white/yellow zebra crosswalks, and dashed white turn guide arcs.
+ */
+function createJunctionApronTexture({
+  size = 512,
+  seed = 202,
+  crosswalkSides = [],
+  crosswalkColors = {},
+  redAsphalt = false,
+  redBikeBorder = true,
+  turnGuides = true,
+}) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = redAsphalt ? '#8b3e3b' : '#363b42';
+  ctx.fillRect(0, 0, size, size);
+
+  const rand = seededRandom(seed);
+  for (let i = 0; i < 1600; i += 1) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.055)';
+    ctx.fillRect(rand() * size, rand() * size, 3, 3);
+  }
+
+  if (redBikeBorder && crosswalkSides.length > 0) {
+    ctx.fillStyle = '#9b3f3c';
+    for (const side of crosswalkSides) {
+      if (side === 'N') ctx.fillRect(0, 82, size, 22);
+      if (side === 'S') ctx.fillRect(0, size - 104, size, 22);
+      if (side === 'W') ctx.fillRect(82, 0, 22, size);
+      if (side === 'E') ctx.fillRect(size - 104, 0, 22, size);
+    }
+  }
+
+  const bars = 12;
+  const span = size - 152;
+  const step = span / bars;
+  for (const side of crosswalkSides) {
+    ctx.fillStyle = crosswalkColors[side] || '#eef2f6';
+    for (let i = 0; i < bars; i += 1) {
+      const pos = 76 + i * step + step * 0.18;
+      const bw = step * 0.62;
+      if (side === 'N') ctx.fillRect(pos, 18, bw, 58);
+      if (side === 'S') ctx.fillRect(pos, size - 76, bw, 58);
+      if (side === 'W') ctx.fillRect(18, pos, 58, bw);
+      if (side === 'E') ctx.fillRect(size - 76, pos, 58, bw);
+    }
+  }
+
+  if (turnGuides) {
+    ctx.strokeStyle = 'rgba(232, 238, 245, 0.78)';
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([14, 14]);
+    for (const [sx, sy, cx1, cy1, ex, ey] of [
+      [size * 0.35, 108, size * 0.35, size * 0.35, 108, size * 0.35],
+      [size * 0.65, 108, size * 0.65, size * 0.35, size - 108, size * 0.35],
+      [size * 0.35, size - 108, size * 0.35, size * 0.65, 108, size * 0.65],
+      [size * 0.65, size - 108, size * 0.65, size * 0.65, size - 108, size * 0.65],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Builds an oriented corridor segment from (x0, z0) to (x1, z1) with asphalt, curbs,
+ * trimmed sidewalks, optional terracotta bike paths, guardrails, streetlights, and trees.
+ */
+function buildCorridorSegment({
+  roadGroup,
+  greeneryGroup = null,
+  x0,
+  z0,
+  x1,
+  z1,
+  widthM,
+  swL = 2.6,
+  swR = 2.6,
+  curbH = 0.14,
+  curbW = 0.22,
+  texOptions = {},
+  walkMatL = null,
+  walkMatR = null,
+  bikeL = false,
+  bikeR = false,
+  fenceL = null,
+  fenceR = null,
+  lightStep = 36,
+  treeStep = 14,
+  trimStartL = 0,
+  trimEndL = 0,
+  trimStartR = 0,
+  trimEndR = 0,
+  extendStart = 0,
+  extendEnd = 0,
+}) {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dz);
+  if (len < 1) return null;
+
+  const rotY = -Math.atan2(dz, dx);
+  const segGroup = new THREE.Group();
+  segGroup.position.set(x0, 0, z0);
+  segGroup.rotation.y = rotY;
+  roadGroup.add(segGroup);
+
+  const greenGroup = new THREE.Group();
+  greenGroup.position.set(x0, 0, z0);
+  greenGroup.rotation.y = rotY;
+  if (greeneryGroup) greeneryGroup.add(greenGroup);
+
+  const tex = createRoadSegmentTexture({ lengthM: len, widthM, ...texOptions });
+  const roadLen = len + extendStart + extendEnd;
+  const roadMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(roadLen, widthM),
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.85,
+      metalness: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  );
+  roadMesh.rotation.x = -Math.PI / 2;
+  roadMesh.position.set((len + extendEnd - extendStart) * 0.5, 0.08, 0);
+  roadMesh.receiveShadow = true;
+  segGroup.add(roadMesh);
+
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xb6bcc2, roughness: 0.88 });
+  const bikeMat = new THREE.MeshStandardMaterial({ color: 0x8e4a44, roughness: 0.88 });
+  const halfW = widthM * 0.5;
+
+  const sides = [
+    { sign: -1, swW: swL, t0: trimStartL, t1: trimEndL, walkMat: walkMatL, hasBike: bikeL, fence: fenceL },
+    { sign: 1, swW: swR, t0: trimStartR, t1: trimEndR, walkMat: walkMatR, hasBike: bikeR, fence: fenceR },
+  ];
+
+  for (const s of sides) {
+    if (s.swW <= 0) continue;
+    const swLen = len - s.t0 - s.t1;
+    if (swLen < 1.2) continue;
+    const sMid = s.t0 + swLen * 0.5;
+    const walkW = Math.max(0.5, s.swW - curbW);
+    const wMat = s.walkMat || new THREE.MeshStandardMaterial({ map: createSidewalkTexture(Math.max(1, Math.round(swLen / 3)), 2), roughness: 0.9 });
+
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(swLen, curbH, curbW), curbMat);
+    curb.position.set(sMid, curbH * 0.5 + 0.02, s.sign * (halfW + curbW * 0.5));
+    curb.receiveShadow = true;
+
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(swLen, curbH, walkW), wMat);
+    walk.position.set(sMid, curbH * 0.5 + 0.02, s.sign * (halfW + curbW + walkW * 0.5));
+    walk.receiveShadow = true;
+    segGroup.add(curb, walk);
+
+    if (s.hasBike) {
+      const bikeW = Math.min(1.2, walkW * 0.55);
+      const bStrip = new THREE.Mesh(new THREE.PlaneGeometry(swLen, bikeW), bikeMat);
+      bStrip.rotation.x = -Math.PI / 2;
+      bStrip.position.set(sMid, curbH + 0.024, s.sign * (halfW + curbW + bikeW * 0.5 + 0.12));
+      bStrip.receiveShadow = true;
+      segGroup.add(bStrip);
+    }
+
+    if (s.fence) {
+      segGroup.add(
+        buildSafetyFence({
+          x1: Math.max(s.t0 + 1.5, s.fence.s0 ?? s.t0 + 1.5),
+          z1: s.sign * (halfW + 0.3),
+          x2: Math.min(len - s.t1 - 1.5, s.fence.s1 ?? len - s.t1 - 1.5),
+          z2: s.sign * (halfW + 0.3),
+          color: s.fence.color ?? 0x3b2f2a,
+          isSchoolZone: false,
+        }),
+      );
+    }
+  }
+
+  if (lightStep > 0 && len >= 18) {
+    for (let sx = 14; sx <= len - 12; sx += lightStep) {
+      const side = Math.round(sx / lightStep) % 2 === 0 ? -1 : 1;
+      const inTrim = side < 0 ? sx < trimStartL + 4 || sx > len - trimEndL - 4 : sx < trimStartR + 4 || sx > len - trimEndR - 4;
+      if (inTrim) continue;
+      segGroup.add(
+        buildSilverCurvedStreetlight(sx, side * (halfW + 0.65), side < 0 ? -Math.PI / 2 : Math.PI / 2, false, false),
+      );
+    }
+  }
+
+  if (greeneryGroup && treeStep > 0 && len >= 18) {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.92 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3c6b39, roughness: 0.86 });
+    for (let sx = 10; sx <= len - 8; sx += treeStep) {
+      for (const s of sides) {
+        if (s.swW < 2.2) continue;
+        if (sx < s.t0 + 5 || sx > len - s.t1 - 5) continue;
+        const tz = s.sign * (halfW + s.swW - 0.75);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.23, 2.5, 6), trunkMat);
+        trunk.position.set(sx, 1.25, tz);
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.95, 1), leafMat);
+        crown.position.set(sx, 3.55, tz);
+        crown.castShadow = true;
+        greenGroup.add(trunk, crown);
+      }
+    }
+  }
+
+  return segGroup;
+}
+
+/**
+ * Builds a low seamless green grass/verge fill polygon at y = 0.012 so no black void appears.
+ */
+function buildGreenVergePolygon(pts, y = 0.012, color = 0x455c42) {
+  const shape = new THREE.Shape();
+  pts.forEach(([x, z], idx) => {
+    if (idx === 0) shape.moveTo(x, -z);
+    else shape.lineTo(x, -z);
+  });
+  shape.closePath();
+  const mesh = new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.95,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
+    }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Builds white ornate Songdo apartment perimeter fences on stacked-stone low retaining walls.
+ */
+function buildOrnateWhiteFenceAndWall(x0, z0, x1, z1) {
+  const group = new THREE.Group();
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dz);
+  if (len < 2) return group;
+  group.position.set(x0, 0, z0);
+  group.rotation.y = -Math.atan2(dz, dx);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x7c828a, roughness: 0.92 });
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.25, roughness: 0.55 });
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(len, 0.48, 0.35), wallMat);
+  wall.position.set(len * 0.5, 0.24, 0);
+  group.add(wall);
+
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.08), fenceMat);
+  topRail.position.set(len * 0.5, 1.52, 0);
+  const botRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.08), fenceMat);
+  botRail.position.set(len * 0.5, 0.62, 0);
+  group.add(topRail, botRail);
+
+  for (let x = 0; x <= len; x += 4.0) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 0.14), fenceMat);
+    post.position.set(x, 1.05, 0);
+    group.add(post);
+  }
+  return group;
+}
+
+/**
+ * Spot 2 (West Corridor): Standalone reconstruction of:
+ * - 하모니로 × 하모니로36/35번길 4-way junction (-178, 100.5) & smooth SW 하모니로 extension (no median fence)
+ * - 해돋이로 × 하모니로 4-way junction (-247.2, 111.07) + SW 하모니로 continuation
+ * - Full 6-lane 해돋이로 boulevard (-256.2, -138) -> (-237.6, 305) including 해돋이로120번길 T-junction & 해돋이로84번길 4-way junction
+ * - Standalone 하모니로36번길, 하모니로35번길, and 해돋이로120번길 West + green buffers eliminating all black voids
+ */
+function buildWestCorridorAndHaedojiJunctions(seRoad, roadGroup, greeneryGroup = null) {
   const jx = -247.2;
-  const jz = 111.1;
-  const jw = 22.4;
-  const jd = 21.2;
-  const halfJw = jw * 0.5;
-  const halfJd = jd * 0.5;
+  const jz = 111.07;
   const curbH = seRoad.curbHeightM || 0.16;
   const curbW = 0.24;
   const curbMat = new THREE.MeshStandardMaterial({ color: 0xb6bcc2, roughness: 0.88 });
-  const walkMat = new THREE.MeshStandardMaterial({ map: createSidewalkTexture(10, 2), roughness: 0.9 });
+  const brickWalkMat = new THREE.MeshStandardMaterial({ map: createBrickSidewalkTexture(10, 2), roughness: 0.9 });
+  const grayWalkMat = new THREE.MeshStandardMaterial({ map: createSidewalkTexture(10, 2), roughness: 0.9 });
 
-  // 1. Octagonal Intersection Box with 4 standard white zebra crosswalks + red bicycle crossing bands + dashed turn guides
-  const size = 512;
-  const oc = document.createElement('canvas');
-  oc.width = size;
-  oc.height = size;
-  const ctx = oc.getContext('2d');
-  ctx.fillStyle = '#363b42';
-  ctx.fillRect(0, 0, size, size);
-  const rand = seededRandom(2472);
-  for (let i = 0; i < 1800; i += 1) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
-    ctx.fillRect(rand() * size, rand() * size, 3, 3);
-  }
-  // Red bicycle crossing strips along outer perimeter
-  ctx.fillStyle = '#9b3f3c';
-  ctx.fillRect(0, 0, size, 22);
-  ctx.fillRect(0, size - 22, size, 22);
-  ctx.fillRect(0, 0, 22, size);
-  ctx.fillRect(size - 22, 0, 22, size);
-
-  // 4 standard WHITE zebra crosswalks (step_65, step_82, step_129)
-  ctx.fillStyle = '#eef2f6';
-  const bars = 12;
-  const span = size - 144;
-  const step = span / bars;
-  for (let i = 0; i < bars; i += 1) {
-    const pos = 72 + i * step + step * 0.18;
-    const bw = step * 0.62;
-    ctx.fillRect(pos, 26, bw, 54);
-    ctx.fillRect(pos, size - 80, bw, 54);
-    ctx.fillRect(26, pos, 54, bw);
-    ctx.fillRect(size - 80, pos, 54, bw);
+  // 0. Continuous green verge & plaza underlay around 2단지 SW/NW edges (no black gaps with OSM OFF)
+  if (greeneryGroup) {
+    greeneryGroup.add(
+      buildGreenVergePolygon([[-186, -104], [-167, -104], [-167, 104], [-186, 104]], 0.012, 0x455c42),
+      buildGreenVergePolygon([[-262, -110], [-168, -110], [-168, -88], [-262, -88]], 0.012, 0x455c42),
+      buildGreenVergePolygon([[-256, 86], [-174, 86], [-174, 134], [-256, 134]], 0.012, 0x4b5550),
+      buildGreenVergePolygon([[-184, 108], [-164, 108], [-164, 272], [-184, 272]], 0.012, 0x455c42),
+      buildGreenVergePolygon([[-268, -140], [-232, -140], [-222, 306], [-268, 306]], 0.012, 0x455c42),
+    );
   }
 
-  // White dashed curved turning guide lines inside intersection octagon (step_65, step_129)
-  ctx.strokeStyle = 'rgba(232, 238, 245, 0.78)';
-  ctx.lineWidth = 3.5;
-  ctx.setLineDash([14, 14]);
-  for (const [sx, sy, cx1, cy1, ex, ey] of [
-    [size * 0.35, 95, size * 0.35, size * 0.35, 95, size * 0.35],
-    [size * 0.65, 95, size * 0.65, size * 0.35, size - 95, size * 0.35],
-    [size * 0.35, size - 95, size * 0.35, size * 0.65, 95, size * 0.65],
-    [size * 0.65, size - 95, size * 0.65, size * 0.65, size - 95, size * 0.65],
-  ]) {
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.quadraticCurveTo(cx1, cy1, ex, ey);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
-  const octTex = new THREE.CanvasTexture(oc);
-  octTex.colorSpace = THREE.SRGBColorSpace;
-  octTex.anisotropy = 8;
-
-  const apron = new THREE.Mesh(
+  // 1. Central 해돋이로 × 하모니로 4-Way Orthogonal Junction (-247.2, 111.07)
+  // Matches Aug 2025 Kakao Roadview: 4 standard white zebra crosswalks + inner red bike bands + dashed turn guides + silver signals
+  const jw = 21.0;
+  const jd = 21.0;
+  const haedojiMainApron = new THREE.Mesh(
     new THREE.PlaneGeometry(jw, jd),
     new THREE.MeshStandardMaterial({
-      map: octTex,
+      map: createJunctionApronTexture({
+        seed: 2472,
+        crosswalkSides: ['N', 'S', 'E', 'W'],
+        redBikeBorder: true,
+        turnGuides: true,
+      }),
       roughness: 0.85,
       polygonOffset: true,
       polygonOffsetFactor: -3,
       polygonOffsetUnits: -3,
     }),
   );
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.set(jx, 0.084, jz);
-  apron.receiveShadow = true;
-  roadGroup.add(apron);
+  haedojiMainApron.rotation.x = -Math.PI / 2;
+  haedojiMainApron.position.set(jx, 0.084, jz);
+  haedojiMainApron.receiveShadow = true;
+  roadGroup.add(haedojiMainApron);
 
-  // 2. Clean NW & SE 해돋이로 stubs (z = 87..100.5 & z = 121.7..135) and SW 하모니로 stub (x = -258.5..-268)
-  const buildOctagonStub = (x0, z0, x1, z1, w0, w1, withMedianGap = false) => {
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
-    const rotY = -Math.atan2(dz, dx);
-    const sc = document.createElement('canvas');
-    sc.width = 512;
-    sc.height = 256;
-    const sCtx = sc.getContext('2d');
-    sCtx.fillStyle = '#363b42';
-    sCtx.fillRect(0, 0, 512, 256);
-    sCtx.fillStyle = '#e5eaef';
-    sCtx.fillRect(0, 5, 512, 3.5);
-    sCtx.fillRect(0, 247.5, 512, 3.5);
-    sCtx.fillStyle = '#dde4eb';
-    for (const ly of [64, 192]) {
-      for (let px = 20; px < 512; px += 64) sCtx.fillRect(px, ly - 1.5, 28, 3);
-    }
-    if (withMedianGap) {
-      sCtx.fillStyle = '#3d6c3d';
-      sCtx.fillRect(140, 114, 372, 28);
-      sCtx.fillStyle = '#f0b41d';
-      sCtx.fillRect(0, 108, 512, 3);
-      sCtx.fillRect(0, 145, 512, 3);
-    } else {
-      sCtx.fillStyle = '#f0b41d';
-      sCtx.fillRect(0, 123, 512, 3);
-      sCtx.fillRect(0, 130, 512, 3);
-    }
-    sCtx.fillStyle = '#eef2f6';
-    sCtx.fillRect(46, 132, 6, 114);
-    const sTex = new THREE.CanvasTexture(sc);
-    sTex.colorSpace = THREE.SRGBColorSpace;
-    const sg = new THREE.Group();
-    sg.position.set(x0, 0, z0);
-    sg.rotation.y = rotY;
-    sg.add(
-      createTaperedQuadMesh(
-        len,
-        w0,
-        w1,
-        new THREE.MeshStandardMaterial({
-          map: sTex,
-          roughness: 0.85,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
-          polygonOffsetUnits: -2,
-        }),
-        0.08,
-      ),
-    );
-    for (const sSign of [-1, 1]) {
-      sg.add(createTaperedSidewalkBox(len, 2.8, 2.6, curbH, walkMat, sSign, w0 * 0.5, w1 * 0.5));
-    }
-    roadGroup.add(sg);
-  };
-  buildOctagonStub(jx, jz - halfJd, -247.8, 87.0, 18.0, 15.0, false); // NW 해돋이로
-  buildOctagonStub(jx, jz + halfJd, -246.7, 135.0, 18.0, 15.0, false); // SE 해돋이로
-  buildOctagonStub(jx - halfJw, jz, -268.0, 111.5, 19.0, 21.0, true); // SW 하모니로
+  for (const scCorner of [
+    { x: jx - jw * 0.5 - 1.2, z: jz - jd * 0.5 - 1.2, rotY: 0, active: 'green' },
+    { x: jx - jw * 0.5 - 1.2, z: jz + jd * 0.5 + 1.2, rotY: Math.PI * 0.5, active: 'red' },
+    { x: jx + jw * 0.5 + 1.2, z: jz + jd * 0.5 + 1.2, rotY: Math.PI, active: 'green' },
+    { x: jx + jw * 0.5 + 1.2, z: jz - jd * 0.5 - 1.2, rotY: -Math.PI * 0.5, active: 'red' },
+  ]) {
+    roadGroup.add(buildSongdoTrafficSignal(scCorner.x, scCorner.z, scCorner.rotY, scCorner.active, false));
+  }
+  roadGroup.add(
+    buildShadeParasol(jx + jw * 0.5 + 2.4, jz - jd * 0.5 - 2.4),
+    buildShadeParasol(jx - jw * 0.5 - 2.4, jz + jd * 0.5 + 2.4),
+  );
 
-  // 3. 하모니로 West Extension: (-178.0, 100.5) -> (-236.0, 111.1), tapering 14.5m -> 17.5m
-  const hStartX = seRoad.xMin; // -178.0
-  const hStartZ = seRoad.centerZ; // 100.5
-  const hEndX = jx - halfJw + 0.2; // -235.8 (meets east edge of octagon flush)
-  const hEndZ = jz; // 111.1
-  const hDx = hEndX - hStartX;
-  const hDz = hEndZ - hStartZ;
+  // 2. 하모니로 × 하모니로36/35번길 4-way Junction (-178.0, 100.5) & Seamless SW Extension to (-236.7, 109.5)
+  const hMouthX = seRoad.xMin; // -178.0
+  const hMouthZ = seRoad.centerZ; // 100.5
+  const hMouthApron = new THREE.Mesh(
+    new THREE.PlaneGeometry(16.0, seRoad.carriagewayWidthM + 0.6),
+    new THREE.MeshStandardMaterial({
+      color: 0x363b42,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  );
+  hMouthApron.rotation.x = -Math.PI / 2;
+  hMouthApron.position.set(hMouthX, 0.081, hMouthZ);
+  hMouthApron.receiveShadow = true;
+  roadGroup.add(hMouthApron);
+  roadGroup.add(
+    buildSongdoTrafficSignal(hMouthX - 8.5, hMouthZ - 9.0, 0, 'green', false),
+    buildSongdoTrafficSignal(hMouthX + 8.5, hMouthZ + 9.0, Math.PI, 'red', false),
+    buildShadeParasol(hMouthX - 8.8, hMouthZ + 9.2),
+  );
+
+  // Tapered 하모니로 SW Extension (-178.0, 100.5) -> (-236.7, 109.5), NO median fence (Roadview verified)
+  const hEndX = jx - jw * 0.5 + 0.2; // -236.5
+  const hEndZ = jz - 1.5;
+  const hDx = hEndX - hMouthX;
+  const hDz = hEndZ - hMouthZ;
   const hLen = Math.hypot(hDx, hDz);
   const hRotY = -Math.atan2(hDz, hDx);
-  const w0 = seRoad.carriagewayWidthM; // 14.5
-  const w1 = 17.5;
+  const hw0 = seRoad.carriagewayWidthM;
+  const hw1 = 17.5;
 
-  const hc = document.createElement('canvas');
-  hc.width = 1024;
-  hc.height = 256;
-  const hCtx = hc.getContext('2d');
-  hCtx.fillStyle = '#363b42';
-  hCtx.fillRect(0, 0, 1024, 256);
-  const hRand = seededRandom(1780);
-  for (let i = 0; i < 1800; i += 1) {
-    hCtx.fillStyle = hRand() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
-    hCtx.fillRect(hRand() * 1024, hRand() * 256, 3, 2);
-  }
-  // White edge lines (skip T-mouths at x = -183..-178 near s = 0..8m -> px 0..140)
-  hCtx.fillStyle = '#e5eaef';
-  hCtx.fillRect(145, 5, 879, 3.5);
-  hCtx.fillRect(145, 247.5, 879, 3.5);
-  // Dashed lane lines
-  hCtx.fillStyle = '#dde4eb';
-  for (const ly of [64, 192]) {
-    for (let px = 20; px < 1024; px += 64) hCtx.fillRect(px, ly - 1.5, 28, 3);
-  }
-  // Double yellow solid centerline (broken briefly at 하모니로36/35번길 mouth)
-  hCtx.fillStyle = '#f0b41d';
-  hCtx.fillRect(130, 122, 894, 3);
-  hCtx.fillRect(130, 130, 894, 3);
-  // White stop line approaching 해돋이로 × 하모니로
-  hCtx.fillStyle = '#eef2f6';
-  hCtx.fillRect(930, 6, 6, 114);
-
-  const hTex = new THREE.CanvasTexture(hc);
-  hTex.colorSpace = THREE.SRGBColorSpace;
-  hTex.anisotropy = 8;
-
+  const hTex = createRoadSegmentTexture({
+    widthPx: 1024,
+    heightPx: 256,
+    seed: 1780,
+    lengthM: hLen,
+    widthM: 16.0,
+    laneDividers: [-0.26, +0.26],
+    yellowMode: 'double',
+    roadText: '하모니로',
+    roadTextPos: 0.52,
+    stopLines: [
+      { s: 5.5, laneHalf: 'neg' },
+      { s: hLen - 5.0, laneHalf: 'pos' },
+    ],
+  });
   const hGroup = new THREE.Group();
   hGroup.name = 'HarmonyWestConnectorGroup';
-  hGroup.position.set(hStartX, 0, hStartZ);
+  hGroup.position.set(hMouthX, 0, hMouthZ);
   hGroup.rotation.y = hRotY;
   roadGroup.add(hGroup);
-
   hGroup.add(
     createTaperedQuadMesh(
       hLen,
-      w0,
-      w1,
+      hw0,
+      hw1,
       new THREE.MeshStandardMaterial({
         map: hTex,
         roughness: 0.85,
@@ -2770,114 +3134,561 @@ function buildTrueHaedojiJunctionAndConnector(seRoad, roadGroup, greeneryGroup =
     ),
   );
 
-  // Sidewalks & curbs starting after s = 8.5m so 하모니로36번길 & 하모니로35번길 enter unobstructed
-  const swStartS = 8.5;
+  const swStartS = 7.5;
   const swLen = hLen - swStartS;
-  const wAtStart = w0 + (w1 - w0) * (swStartS / hLen);
+  const wAtStart = hw0 + (hw1 - hw0) * (swStartS / hLen);
   const swSubGroup = new THREE.Group();
   swSubGroup.position.set(swStartS, 0, 0);
   hGroup.add(swSubGroup);
-
+  const bikeMat = new THREE.MeshStandardMaterial({ color: 0x8e4a44, roughness: 0.88 });
   for (const sSign of [-1, 1]) {
-    swSubGroup.add(
-      createTaperedSidewalkBox(swLen, 3.0, 3.0, curbH, walkMat, sSign, wAtStart * 0.5, w1 * 0.5),
-    );
+    swSubGroup.add(createTaperedSidewalkBox(swLen, 3.2, 3.2, curbH, brickWalkMat, sSign, wAtStart * 0.5, hw1 * 0.5));
     const cz0 = sSign * (wAtStart * 0.5 + curbW * 0.5);
-    const cz1 = sSign * (w1 * 0.5 + curbW * 0.5);
+    const cz1 = sSign * (hw1 * 0.5 + curbW * 0.5);
     const cLen = Math.hypot(swLen, cz1 - cz0);
     const cMesh = new THREE.Mesh(new THREE.BoxGeometry(cLen, curbH, curbW), curbMat);
     cMesh.position.set(swLen * 0.5, curbH * 0.5 + 0.02, (cz0 + cz1) * 0.5);
     cMesh.rotation.y = -Math.atan2(cz1 - cz0, swLen);
     swSubGroup.add(cMesh);
 
-    // Low dark tubular pedestrian guardrail along sidewalk (step_86, step_100)
+    const bikePlane = new THREE.Mesh(new THREE.PlaneGeometry(cLen - 2, 1.2), bikeMat);
+    bikePlane.rotation.order = 'YXZ';
+    bikePlane.rotation.x = -Math.PI / 2;
+    bikePlane.rotation.y = -Math.atan2(cz1 - cz0, swLen);
+    bikePlane.position.set(swLen * 0.5, curbH + 0.024, (cz0 + cz1) * 0.5 + sSign * 0.85);
+    swSubGroup.add(bikePlane);
+
     swSubGroup.add(
       buildSafetyFence({
         x1: 2.0,
-        z1: sSign * (wAtStart * 0.5 + 0.35),
-        x2: swLen - 3.0,
-        z2: sSign * (w1 * 0.5 + 0.35),
-        color: 0x334155,
+        z1: sSign * (wAtStart * 0.5 + 0.32),
+        x2: swLen - 2.0,
+        z2: sSign * (hw1 * 0.5 + 0.32),
+        color: 0x3b2f2a,
       }),
     );
   }
-
-  // Black metal median barrier fence past 센트럴프라자 (step_86)
   hGroup.add(
-    buildSafetyFence({ x1: 12.0, z1: 0, x2: hLen - 5.0, z2: 0, color: 0x1f2937 }),
+    buildSilverCurvedStreetlight(24, -hw0 * 0.5 - 0.7, -Math.PI / 2, false, false),
+    buildSilverCurvedStreetlight(48, +hw1 * 0.5 + 0.7, Math.PI / 2, false, false),
   );
 
-  // Corner sidewalk pads, 4 traffic signals, and 2 green shade parasols around 해돋이로 × 하모니로 octagon
-  const signals = [
-    { x: jx - halfJw - 1.2, z: jz - halfJd - 1.2, rotY: 0, active: 'green' },
-    { x: jx - halfJw - 1.2, z: jz + halfJd + 1.2, rotY: Math.PI * 0.5, active: 'red' },
-    { x: jx + halfJw + 1.2, z: jz + halfJd + 1.2, rotY: Math.PI, active: 'green' },
-    { x: jx + halfJw + 1.2, z: jz - halfJd - 1.2, rotY: -Math.PI * 0.5, active: 'red' },
+  // SW 하모니로 continuation (-257.7, 111.3) -> (-284.0, 112.0) meeting OSM flush
+  buildCorridorSegment({
+    roadGroup,
+    greeneryGroup,
+    x0: jx - jw * 0.5 + 0.2,
+    z0: jz + 0.2,
+    x1: -284.0,
+    z1: 112.0,
+    widthM: 19.5,
+    swL: 3.2,
+    swR: 3.2,
+    walkMatL: grayWalkMat,
+    walkMatR: grayWalkMat,
+    bikeL: true,
+    bikeR: true,
+    texOptions: { seed: 2580, laneDividers: [-0.26, +0.26], yellowMode: 'double', stopLines: [{ s: 4.0, laneHalf: 'neg' }] },
+    lightStep: 24,
+    treeStep: 14,
+  });
+
+  // 3. Full Standalone 6-Lane 해돋이로 Boulevard (-256.2, -138.0) -> (-254.91, -101.27) -> (-247.2, 111.07) -> (-239.36, 268.55) -> (-237.6, 305.0)
+  // Built cleanly with 3 intersections: 해돋이로120번길 T (-254.91, -101.27), 하모니로 4-way (-247.2, 111.07), 해돋이로84번길 4-way (-239.36, 268.55)
+  const h120X = -254.91;
+  const h120Z = -101.27;
+  const h84X = -239.36;
+  const h84Z = 268.55;
+  const haedojiW = 18.0;
+
+  // Junction box 1: 해돋이로 × 해돋이로120번길 3-way signalized T-junction (matched to 2025 Roadview)
+  const j120Apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(haedojiW, 18.0),
+    new THREE.MeshStandardMaterial({
+      map: createJunctionApronTexture({
+        seed: 2549,
+        crosswalkSides: ['N', 'S', 'E'],
+        redBikeBorder: true,
+        turnGuides: false,
+      }),
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  j120Apron.rotation.x = -Math.PI / 2;
+  j120Apron.position.set(h120X, 0.084, h120Z);
+  j120Apron.receiveShadow = true;
+  roadGroup.add(j120Apron);
+  roadGroup.add(
+    buildSongdoTrafficSignal(h120X - haedojiW * 0.5 - 1.2, h120Z - 10.2, 0, 'green', false),
+    buildSongdoTrafficSignal(h120X + haedojiW * 0.5 + 1.2, h120Z + 10.2, Math.PI, 'red', false),
+    buildSongdoTrafficSignal(h120X + haedojiW * 0.5 + 1.2, h120Z - 10.2, -Math.PI * 0.5, 'green', false),
+  );
+
+  // Junction box 3: 해돋이로 × 해돋이로84번길 4-way junction (-239.36, 268.55)
+  const j84Apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(haedojiW, 16.5),
+    new THREE.MeshStandardMaterial({
+      map: createJunctionApronTexture({
+        seed: 2393,
+        crosswalkSides: ['N', 'S', 'E', 'W'],
+        crosswalkColors: { E: '#f2be22' },
+        redBikeBorder: true,
+        turnGuides: true,
+      }),
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  j84Apron.rotation.x = -Math.PI / 2;
+  j84Apron.position.set(h84X, 0.084, h84Z);
+  j84Apron.receiveShadow = true;
+  roadGroup.add(j84Apron);
+  roadGroup.add(
+    buildSongdoTrafficSignal(h84X - haedojiW * 0.5 - 1.2, h84Z - 9.4, 0, 'green', false),
+    buildSongdoTrafficSignal(h84X + haedojiW * 0.5 + 1.2, h84Z + 9.4, Math.PI, 'red', false),
+  );
+  // Short SW park entrance stub from 해돋이로 × 해돋이로84번길
+  buildCorridorSegment({
+    roadGroup,
+    greeneryGroup,
+    x0: h84X - haedojiW * 0.5,
+    z0: h84Z,
+    x1: -272.0,
+    z1: 269.6,
+    widthM: 9.5,
+    swL: 2.6,
+    swR: 2.6,
+    walkMatL: grayWalkMat,
+    walkMatR: grayWalkMat,
+    texOptions: { seed: 2394, yellowMode: 'double' },
+    lightStep: 0,
+    treeStep: 12,
+  });
+
+  // 4 해돋이로 segments between junctions (-138 -> -101.27 -> 111.07 -> 268.55 -> 305.0)
+  const haedojiSegments = [
+    { x0: -256.2, z0: -138.0, x1: h120X, z1: h120Z - 9.0, swR: 2.5, tS: 0, tE: 0, exS: 0, exE: 0.8, label: '' },
+    { x0: h120X, z0: h120Z + 9.0, x1: jx, z1: jz - jd * 0.5, swR: 2.5, tS: 4, tE: 4, exS: 0.8, exE: 0.8, label: '해돋이로' },
+    { x0: jx, z0: jz + jd * 0.5, x1: h84X, z1: h84Z - 8.2, swR: 2.5, tS: 4, tE: 4, exS: 0.8, exE: 0.8, label: '해돋이로' },
+    { x0: h84X, z0: h84Z + 8.2, x1: -237.6, z1: 305.0, swR: 2.5, tS: 2, tE: 0, exS: 0.8, exE: 0, label: '' },
   ];
-  for (const scCorner of signals) {
-    roadGroup.add(buildSongdoTrafficSignal(scCorner.x, scCorner.z, scCorner.rotY, scCorner.active));
+  for (let i = 0; i < haedojiSegments.length; i += 1) {
+    const hs = haedojiSegments[i];
+    buildCorridorSegment({
+      roadGroup,
+      greeneryGroup,
+      x0: hs.x0,
+      z0: hs.z0,
+      x1: hs.x1,
+      z1: hs.z1,
+      widthM: haedojiW,
+      swL: 2.8,
+      swR: hs.swR,
+      walkMatL: grayWalkMat,
+      walkMatR: grayWalkMat,
+      bikeL: true,
+      bikeR: true,
+      trimStartL: hs.tS,
+      trimEndL: hs.tE,
+      trimStartR: hs.tS,
+      trimEndR: hs.tE,
+      extendStart: hs.exS,
+      extendEnd: hs.exE,
+      texOptions: {
+        seed: 4100 + i,
+        laneDividers: [-0.33, -0.17, 0.17, 0.33],
+        yellowMode: 'double',
+        roadText: hs.label,
+        stopLines: [
+          { s: 3.0, laneHalf: 'neg' },
+          { s: Math.hypot(hs.x1 - hs.x0, hs.z1 - hs.z0) - 3.0, laneHalf: 'pos' },
+        ],
+      },
+      lightStep: 36,
+      treeStep: 16,
+    });
   }
-  roadGroup.add(buildShadeParasol(jx + halfJw + 2.4, jz - halfJd - 2.4));
-  roadGroup.add(buildShadeParasol(jx - halfJw - 2.4, jz + halfJd + 2.4));
-  void greeneryGroup;
+
+  // 4. Standalone 하모니로36번길 (-178.0, 93.0) -> (-183.67, -101.13) & 하모니로35번길 (-178.0, 108.0) -> (-172.71, 266.37)
+  // Plus 하모니로120/36번길 T-junction (-183.67, -101.13) & 해돋이로120번길 West (-30.0, -96.4) -> (-254.91, -101.27)
+  const t120X = -183.67;
+  const t120Z = -101.13;
+
+  // Junction box at (-183.67, -101.13) where 하모니로36번길 meets 해돋이로120번길 (no OSM curb cutting across mouth!)
+  const t120Apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(11.0, 10.5),
+    new THREE.MeshStandardMaterial({
+      map: createJunctionApronTexture({
+        seed: 1836,
+        crosswalkSides: ['S'],
+        redBikeBorder: false,
+        turnGuides: false,
+      }),
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  t120Apron.rotation.x = -Math.PI / 2;
+  t120Apron.position.set(t120X, 0.084, t120Z);
+  t120Apron.receiveShadow = true;
+  roadGroup.add(t120Apron);
+
+  // North service alley mouth at (-183.67, -106.2) -> (-182.8, -124.0) connecting flush to OSM way 313798769
+  buildCorridorSegment({
+    roadGroup,
+    greeneryGroup: null,
+    x0: t120X,
+    z0: t120Z - 5.0,
+    x1: -182.8,
+    z1: -124.0,
+    widthM: 6.4,
+    swL: 0,
+    swR: 0,
+    texOptions: { seed: 3137, yellowMode: 'none' },
+    lightStep: 0,
+    treeStep: 0,
+  });
+
+  // 하모니로36번길: single solid yellow centerline, double yellow no-parking edges, commercial sidewalk (L/W) & 2단지 green buffer (R/E)
+  buildCorridorSegment({
+    roadGroup,
+    greeneryGroup,
+    x0: hMouthX,
+    z0: hMouthZ - 7.5,
+    x1: t120X,
+    z1: t120Z + 5.2,
+    widthM: 8.0,
+    swL: 2.2,
+    swR: 1.8,
+    walkMatL: brickWalkMat,
+    walkMatR: grayWalkMat,
+    trimStartL: 3.5,
+    trimEndL: 3.5,
+    trimStartR: 3.5,
+    trimEndR: 3.5,
+    texOptions: {
+      seed: 3601,
+      yellowMode: 'single',
+      yellowEdge: true,
+      roadText: '하모니로36번길',
+      roadTextPos: 0.48,
+      crosswalks: [{ s: 6.5, widthM: 4.5, color: '#f2be22' }],
+      stopLines: [{ s: 12.0, laneHalf: 'neg' }, { s: 174.0, laneHalf: 'pos' }],
+    },
+    lightStep: 38,
+    treeStep: 15,
+  });
+
+  // 2단지 SW stacked-stone retaining wall & ornate white perimeter fence along 하모니로36번길 & 해돋이로120번길
+  if (greeneryGroup) {
+    greeneryGroup.add(
+      buildOrnateWhiteFenceAndWall(-170.5, 86.0, -170.5, -88.5),
+      buildOrnateWhiteFenceAndWall(-170.5, -90.5, -30.0, -90.5),
+    );
+  }
+
+  // 하모니로35번길: (-178.0, 108.0) -> (-172.71, 266.37) connecting 하모니로 to 해돋이로84번길
+  buildCorridorSegment({
+    roadGroup,
+    greeneryGroup,
+    x0: hMouthX,
+    z0: hMouthZ + 7.5,
+    x1: -172.71,
+    z1: 266.37 - 4.8,
+    widthM: 8.0,
+    swL: 2.2,
+    swR: 2.0,
+    walkMatL: brickWalkMat,
+    walkMatR: grayWalkMat,
+    trimStartL: 3.5,
+    trimEndL: 3.5,
+    trimStartR: 3.5,
+    trimEndR: 3.5,
+    texOptions: {
+      seed: 3501,
+      yellowMode: 'double',
+      crosswalks: [
+        { s: 5.5, widthM: 4.5, color: '#f2be22' },
+        { s: 141.0, widthM: 4.5, color: '#eef2f6' },
+      ],
+      stopLines: [{ s: 11.0, laneHalf: 'neg' }, { s: 136.0, laneHalf: 'pos' }],
+    },
+    lightStep: 38,
+    treeStep: 15,
+  });
+
+  // 해돋이로120번길 West: (-30.0, -96.4) -> (-183.67, -101.13) -> (-254.91, -101.27)
+  buildCorridorSegment({
+    roadGroup,
+    greeneryGroup,
+    x0: -30.0,
+    z0: -96.4,
+    x1: t120X + 5.2,
+    z1: t120Z,
+    widthM: 8.6,
+    swL: 2.2,
+    swR: 2.2,
+    walkMatL: brickWalkMat,
+    walkMatR: brickWalkMat,
+    trimStartL: 2.0,
+    trimEndL: 2.5,
+    trimStartR: 2.0,
+    trimEndR: 2.5,
+    texOptions: {
+      seed: 1201,
+      yellowMode: 'double',
+      roadText: '해돋이로120번길',
+      roadTextPos: 0.5,
+      crosswalks: [{ s: 76.0, widthM: 4.5, color: '#eef2f6' }],
+    },
+    lightStep: 36,
+    treeStep: 15,
+  });
+  buildCorridorSegment({
+    roadGroup,
+    greeneryGroup,
+    x0: t120X - 5.2,
+    z0: t120Z,
+    x1: h120X + haedojiW * 0.5,
+    z1: h120Z,
+    widthM: 9.6,
+    swL: 2.4,
+    swR: 2.2,
+    walkMatL: brickWalkMat,
+    walkMatR: brickWalkMat,
+    trimStartL: 2.5,
+    trimEndL: 3.0,
+    trimStartR: 2.5,
+    trimEndR: 3.0,
+    texOptions: {
+      seed: 1202,
+      yellowMode: 'double',
+      roadText: '해돋이로120번길',
+      roadTextPos: 0.5,
+      stopLines: [{ s: 52.0, laneHalf: 'pos' }],
+    },
+    lightStep: 28,
+    treeStep: 14,
+  });
 }
 
 /**
- * Builds a smooth straight/tapered asphalt connector with matching edge & yellow double center lines
- * between a custom road endpoint and its continuing OSM alignment.
+ * Spot 1: Standalone reconstruction of the full 해돋이로84번길 corridor from (68.5, 261.65)
+ * smoothly past 풍림3단지/금호어울림/풍림6단지 all the way to 해돋이로 (-239.36, 268.55),
+ * completely eliminating the old x=45 S-dogleg kink and OSM gaps.
  */
-function buildCurvedRoadConnector({ x0, z0, x1, z1, widthM, twoLane = false }) {
-  const dx = x1 - x0;
-  const dz = z1 - z0;
-  const len = Math.hypot(dx, dz);
-  const cx = (x0 + x1) * 0.5;
-  const cz = (z0 + z1) * 0.5;
-  const rotY = -Math.atan2(dz, dx);
+function buildHaedoji84Corridor(seJunction, tJunction, extRoadGroup, extGreeneryGroup) {
+  const crossW = seJunction.crossRoadWidthM || 9.5;
+  const brickWalkMat = new THREE.MeshStandardMaterial({ map: createBrickSidewalkTexture(10, 2), roughness: 0.9 });
+  const grayWalkMat = new THREE.MeshStandardMaterial({ map: createSidewalkTexture(10, 2), roughness: 0.9 });
 
-  const wPx = 256;
-  const hPx = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = wPx;
-  canvas.height = hPx;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#363b42';
-  ctx.fillRect(0, 0, wPx, hPx);
-  ctx.fillStyle = '#e5eaef';
-  ctx.fillRect(0, 5, wPx, 3.5);
-  ctx.fillRect(0, hPx - 8.5, wPx, 3.5);
-  if (!twoLane) {
-    ctx.fillStyle = '#dde4eb';
-    for (const y of [hPx * 0.27, hPx * 0.73]) {
-      for (let x = 12; x < wPx; x += 56) ctx.fillRect(x, y - 1.5, 24, 3);
-    }
+  const n1X = 68.5;
+  const n1Z = 261.65;
+  const n2X = -19.38;
+  const n2Z = 262.56;
+  const n3X = -172.71;
+  const n3Z = 266.37;
+  const n4X = -239.36;
+  const n4Z = 268.55;
+
+  // Continuous green grass verge underlay along 해돋이로84번길 (prevents black voids even with OSM OFF)
+  if (extGreeneryGroup) {
+    extGreeneryGroup.add(
+      buildGreenVergePolygon([[-234, 244], [174, 240], [174, 266], [-234, 276]], 0.012, 0x455c42),
+    );
   }
-  ctx.fillStyle = '#f0b41d';
-  ctx.fillRect(0, hPx * 0.5 - 4.5, wPx, 2.5);
-  ctx.fillRect(0, hPx * 0.5 + 2, wPx, 2.5);
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-
-  const group = new THREE.Group();
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(len + 1.5, widthM),
+  // Node 1: 먼우금초 SW 모서리 / 307동 앞 T-junction (68.5, 261.65) — Red school-zone apron + yellow signals + 373621826 SE stub
+  const j1Apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(12.0, crossW + 0.4),
     new THREE.MeshStandardMaterial({
-      map: tex,
+      map: createJunctionApronTexture({
+        seed: 685,
+        crosswalkSides: ['S'],
+        redAsphalt: true,
+        redBikeBorder: false,
+        turnGuides: false,
+      }),
       roughness: 0.85,
-      metalness: 0.05,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
     }),
   );
-  mesh.rotation.order = 'YXZ';
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.rotation.y = rotY;
-  mesh.position.set(cx, 0.076, cz);
-  mesh.receiveShadow = true;
-  group.add(mesh);
-  return group;
+  j1Apron.rotation.x = -Math.PI / 2;
+  j1Apron.position.set(n1X, 0.084, n1Z);
+  j1Apron.receiveShadow = true;
+  extRoadGroup.add(j1Apron);
+  extRoadGroup.add(
+    buildSongdoTrafficSignal(n1X - 6.8, n1Z - crossW * 0.5 - 1.2, 0, 'green', true),
+    buildSongdoTrafficSignal(n1X + 6.8, n1Z + crossW * 0.5 + 1.2, Math.PI, 'red', true),
+  );
+  buildCorridorSegment({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    x0: n1X,
+    z0: n1Z + crossW * 0.5,
+    x1: 70.0,
+    z1: 296.5,
+    widthM: 9.0,
+    swL: 2.5,
+    swR: 2.5,
+    walkMatL: grayWalkMat,
+    walkMatR: grayWalkMat,
+    texOptions: { seed: 3736, yellowMode: 'double', stopLines: [{ s: 4.5, laneHalf: 'neg' }] },
+    lightStep: 24,
+    treeStep: 13,
+  });
+
+  // Segment B: (68.5, 261.65) -> (-19.38, 262.56) along 307동 & 306동
+  // Red school-zone anti-skid paving from s=0 to s=80 (terminating cleanly between 307동 and 306동)
+  buildCorridorSegment({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    x0: n1X - 5.5,
+    z0: n1Z,
+    x1: n2X + 5.5,
+    z1: n2Z,
+    widthM: crossW,
+    swL: 2.8,
+    swR: 2.8,
+    walkMatL: brickWalkMat,
+    walkMatR: brickWalkMat,
+    fenceL: { s0: 2.0, s1: 70.0, color: 0x3b2f2a },
+    fenceR: { s0: 2.0, s1: 70.0, color: 0x3b2f2a },
+    trimStartL: 1.5,
+    trimEndL: 2.0,
+    trimStartR: 1.5,
+    trimEndR: 2.0,
+    texOptions: {
+      seed: 8402,
+      yellowMode: 'double',
+      yellowEdge: true,
+      redZones: [{ s0: 0, s1: 70.0 }],
+      roadText: '해돋이로84번길',
+      roadTextPos: 0.42,
+    },
+    lightStep: 36,
+    treeStep: 14,
+  });
+  extRoadGroup.add(buildSpeedBump(32.0, 262.0, crossW - 1.2, 0));
+
+  // Node 2: 어울림/6단지 사이 T-junction (-19.38, 262.56) + SE stub along 228340942
+  const j2Apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(12.0, crossW + 0.4),
+    new THREE.MeshStandardMaterial({
+      map: createJunctionApronTexture({
+        seed: 1938,
+        crosswalkSides: ['S'],
+        redAsphalt: false,
+        redBikeBorder: false,
+        turnGuides: false,
+      }),
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  j2Apron.rotation.x = -Math.PI / 2;
+  j2Apron.position.set(n2X, 0.084, n2Z);
+  j2Apron.receiveShadow = true;
+  extRoadGroup.add(j2Apron);
+  buildCorridorSegment({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    x0: n2X,
+    z0: n2Z + crossW * 0.5,
+    x1: -18.5,
+    z1: 294.5,
+    widthM: 9.0,
+    swL: 2.4,
+    swR: 2.4,
+    walkMatL: grayWalkMat,
+    walkMatR: grayWalkMat,
+    texOptions: { seed: 2283, yellowMode: 'double', stopLines: [{ s: 4.5, laneHalf: 'neg' }] },
+    lightStep: 24,
+    treeStep: 13,
+  });
+
+  // Segment C: (-19.38, 262.56) -> (-172.71, 266.37) along 3단지 306/305동 & 6단지 610/609동
+  buildCorridorSegment({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    x0: n2X - 5.5,
+    z0: n2Z,
+    x1: n3X + 5.5,
+    z1: n3Z,
+    widthM: crossW,
+    swL: 2.8,
+    swR: 2.8,
+    walkMatL: brickWalkMat,
+    walkMatR: grayWalkMat,
+    trimStartL: 2.0,
+    trimEndL: 2.5,
+    trimStartR: 2.0,
+    trimEndR: 2.5,
+    texOptions: {
+      seed: 8403,
+      yellowMode: 'double',
+      roadText: '해돋이로84번길',
+      roadTextPos: 0.55,
+      crosswalks: [{ s: 109.0, widthM: 4.6, color: '#eef2f6' }],
+    },
+    lightStep: 36,
+    treeStep: 14,
+  });
+  extRoadGroup.add(buildSpeedBump(-120.0, 265.1, crossW - 1.2, 0));
+
+  // Node 3: 하모니로35번길 T-junction (-172.71, 266.37)
+  const j3Apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(12.0, crossW + 0.6),
+    new THREE.MeshStandardMaterial({
+      color: 0x363b42,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  j3Apron.rotation.x = -Math.PI / 2;
+  j3Apron.position.set(n3X, 0.084, n3Z);
+  j3Apron.receiveShadow = true;
+  extRoadGroup.add(j3Apron);
+
+  // Segment D: (-172.71, 266.37) -> (-239.36, 268.55) approaching 해돋이로
+  buildCorridorSegment({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    x0: n3X - 5.5,
+    z0: n3Z,
+    x1: n4X + 9.0,
+    z1: n4Z,
+    widthM: crossW,
+    swL: 2.8,
+    swR: 2.8,
+    walkMatL: grayWalkMat,
+    walkMatR: grayWalkMat,
+    trimStartL: 2.5,
+    trimEndL: 2.5,
+    trimStartR: 2.5,
+    trimEndR: 2.5,
+    texOptions: {
+      seed: 8404,
+      yellowMode: 'double',
+      stopLines: [{ s: 48.0, laneHalf: 'pos' }],
+    },
+    lightStep: 28,
+    treeStep: 14,
+  });
+  void tJunction;
 }
 
 /**

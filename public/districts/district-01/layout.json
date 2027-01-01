@@ -83,12 +83,14 @@
       "crosswalkWidthM": 5.0
     },
     "swLeg": {
-      "xMin": 45.0,
-      "xMax": 173.5,
+      "xMin": 68.5,
+      "xMax": 174.0,
+      "zStart": 261.65,
+      "zEnd": 252.15,
       "crosswalkX": 169.5,
-      "endCrosswalkX": 80.0,
-      "crosswalkWidthM": 4.8,
-      "redZone": { "xStart": 88, "xEnd": 164 }
+      "endCrosswalkX": 80.5,
+      "crosswalkWidthM": 5.0,
+      "redZone": { "xStart": 68.5, "xEnd": 164 }
     },
     "neLeg": {
       "xMin": 188.5,
