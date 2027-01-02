@@ -1135,12 +1135,17 @@ export class OsmCityLoader {
     // Spot 1 South (신송로×해돋이로56번길), swLeg/해돋이로84번길 full corridor + SE T-stubs, and neLeg + Spot 2 East
     if (p.x >= -178 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
     if (p.x >= -283.5 && p.x <= -177 && p.z >= 88 && p.z <= 125) return true;
-    if (p.x >= -266 && p.x <= -224 && p.z >= -137.5 && p.z <= 569.5) return true;
+    if (p.x >= -266 && p.x <= -224 && p.z >= -281 && p.z <= 569.5) return true;
     if (p.x >= -271.5 && p.x <= -228 && p.z >= 261 && p.z <= 277) return true;
     if (p.x >= -190 && p.x <= -167 && p.z >= -106 && p.z <= 272) return true;
     if (p.x >= -188 && p.x <= -178 && p.z >= -123.5 && p.z <= -100) return true;
-    if (p.x >= 169 && p.x <= 211 && p.z >= -190 && p.z <= 520) return true;
+    if (p.x >= 169 && p.x <= 216 && p.z >= -272 && p.z <= 520) return true;
     if (p.x >= -256 && p.x <= 385 && p.z >= -108.5 && p.z <= -85.5) return true;
+    // Spot 1 (2027-01-02 PM): 신송로125번길 curved loop around 센타프라자
+    if (p.x >= -36 && p.x <= 205 && p.z >= -193 && p.z <= -94) return true;
+    // Spot 2 (2027-01-02 PM): 하모니로 west (-284 -> -578) & 하모니로×센트럴로 4-way + stubs
+    if (p.x >= -577 && p.x <= -280 && p.z >= 101 && p.z <= 132) return true;
+    if (p.x >= -562 && p.x <= -538 && p.z >= 87 && p.z <= 151) return true;
     if (p.x >= 182 && p.x <= 215 && p.z >= 518 && p.z <= 576) return true;
     if (p.x >= -232 && p.x <= 345 && p.z >= 520 && p.z <= 548) return true;
     if (p.x >= -248 && p.x <= 415 && p.z >= 241 && p.z <= 276) return true;
@@ -1157,9 +1162,10 @@ export class OsmCityLoader {
 
   _isNearCustomJunction(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
-    // Spot A & extended standalone 신송로 / 해돋이로120번길 (all way to 해돋이로) / 신송로118번길
+    // Spot A & extended standalone 신송로 (to 컨벤시아대로) / 신송로125번길 / 해돋이로120번길 / 신송로118번길
     if (
-      (p.x >= 168 && p.x <= 338 && p.z >= -194 && p.z <= -80) ||
+      (p.x >= 168 && p.x <= 338 && p.z >= -274 && p.z <= -80) ||
+      (p.x >= -38 && p.x <= 208 && p.z >= -195 && p.z <= -84) ||
       (p.x >= -258 && p.x <= 458 && p.z >= -111 && p.z <= -84)
     ) {
       return true;
@@ -1171,10 +1177,11 @@ export class OsmCityLoader {
     ) {
       return true;
     }
-    // West corridor & 해돋이로 full south corridor: 하모니로 west + 해돋이로 + 하모니로36/35번길 + park/service spurs
+    // West corridor, 하모니로->센트럴로 & 해돋이로 full corridor (-284..572)
     if (
-      (p.x >= -285 && p.x <= -175 && p.z >= 86 && p.z <= 127) ||
-      (p.x >= -271 && p.x <= -220 && p.z >= -140 && p.z <= 572) ||
+      (p.x >= -580 && p.x <= -175 && p.z >= 86 && p.z <= 135) ||
+      (p.x >= -564 && p.x <= -536 && p.z >= 85 && p.z <= 154) ||
+      (p.x >= -271 && p.x <= -220 && p.z >= -285 && p.z <= 572) ||
       (p.x >= -274 && p.x <= -224 && p.z >= 258 && p.z <= 280) ||
       (p.x >= -192 && p.x <= -165 && p.z >= -126 && p.z <= 276)
     ) {
@@ -2009,9 +2016,9 @@ export class OsmCityLoader {
           const la = this.worldToParcelLocal(a.x, a.z);
           const lb = this.worldToParcelLocal(b.x, b.z);
           const nearCustomArea =
-            Math.max(la.x, lb.x) >= -295 &&
+            Math.max(la.x, lb.x) >= -590 &&
             Math.min(la.x, lb.x) <= 465 &&
-            Math.max(la.z, lb.z) >= -200 &&
+            Math.max(la.z, lb.z) >= -295 &&
             Math.min(la.z, lb.z) <= 590;
           const steps = nearCustomArea && segL > 8 ? Math.ceil(segL / 5) : 1;
           for (let s = 1; s < steps; s += 1) {

@@ -1,5 +1,5 @@
 import { SceneManager } from './engine/SceneManager.js';
-import { loadDistrict } from './builders/DistrictLoader.js?v=20270102-ring';
+import { loadDistrict } from './builders/DistrictLoader.js?v=20270102-nw';
 import { HudController } from './ui/HudController.js?v=20270102-songdo-osm';
 
 function initTabTitlePlayground() {
