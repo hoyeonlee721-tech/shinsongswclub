@@ -135,6 +135,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= 205 && pLocalX <= 318 && pLocalZ >= -617 && pLocalZ <= -567) {
     return '이든프라자 · 에스엠프라자 상가단지 (신송로 168)';
   }
+  if (pLocalX >= -1010 && pLocalX <= -600 && pLocalZ >= -1360 && pLocalZ <= -330) {
+    return '송도 센트럴파크 (해수공원 · 한옥마을 · 국립세계문자박물관 · 트라이보울)';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
