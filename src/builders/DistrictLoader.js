@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSoutheastRoad, buildTJunctionAndNeRoad, buildSeRoadExtension } from './RoadBuilder.js?v=20270102-nw';
+import { buildSoutheastRoad, buildTJunctionAndNeRoad, buildSeRoadExtension } from './RoadBuilder.js?v=20270102-conv';
 import { buildDistrictBuildings } from './BuildingBuilder.js';
 import { buildSiteFeatures } from './SiteBuilder.js';
 import { buildBuildingEntrances } from './InteriorBuilder.js';
@@ -8,7 +8,7 @@ import { buildImmediateSurroundings } from './SurroundingBuilder.js';
 import { buildFirstWorldComplex } from './FirstWorldBuilder.js';
 import { buildPrugioWorldmarkComplex } from './PrugioWorldmarkBuilder.js';
 import { buildIaanSongdoComplex } from './IaanSongdoBuilder.js';
-import { OsmCityLoader } from './OsmBuilder.js?v=20270102-nw';
+import { OsmCityLoader } from './OsmBuilder.js?v=20270102-conv';
 
 function createRoundedRectPoints(lengthM, depthM, radiusM, segmentsPerCorner = 10) {
   const hw = lengthM * 0.5;
@@ -168,7 +168,7 @@ function computeCameraPresets(meta) {
 export async function loadDistrict(basePath, scene) {
   const [metaRes, layoutRes] = await Promise.all([
     fetch(`${basePath}/meta.json`),
-    fetch(`${basePath}/layout.json?v=20270102-nw`),
+    fetch(`${basePath}/layout.json?v=20270102-conv`),
   ]);
   if (!metaRes.ok || !layoutRes.ok) {
     throw new Error(`구역 데이터를 불러오지 못했습니다: ${basePath}`);

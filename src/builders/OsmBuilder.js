@@ -1156,6 +1156,11 @@ export class OsmCityLoader {
     // Spot 2 (2027-01-02 PM): 하모니로 west (-284 -> -578) & 하모니로×센트럴로 4-way + stubs
     if (p.x >= -577 && p.x <= -280 && p.z >= 101 && p.z <= 132) return true;
     if (p.x >= -562 && p.x <= -538 && p.z >= 87 && p.z <= 151) return true;
+    // Spot 1 & 2 (2027-01-02 Eve): 컨벤시아대로 (-608 -> 265) + 센트럴로 (-551.8,86 -> -568.5,-342) + north stubs
+    if (p.x >= -607 && p.x <= 264 && p.z >= -322 && p.z <= -270) return true;
+    if (p.x >= -584 && p.x <= -536 && p.z >= -341 && p.z <= 89) return true;
+    if (p.x >= 198 && p.x <= 219 && p.z >= -333 && p.z <= -280) return true;
+    if (p.x >= -269 && p.x <= -245 && p.z >= -335 && p.z <= -280) return true;
     if (p.x >= 182 && p.x <= 215 && p.z >= 518 && p.z <= 576) return true;
     if (p.x >= -232 && p.x <= 345 && p.z >= 520 && p.z <= 548) return true;
     if (p.x >= -248 && p.x <= 415 && p.z >= 241 && p.z <= 276) return true;
@@ -1187,11 +1192,13 @@ export class OsmCityLoader {
     ) {
       return true;
     }
-    // West corridor, 하모니로->센트럴로 & 해돋이로 full corridor (-284..572)
+    // West corridor, 컨벤시아대로, 센트럴로, 하모니로->센트럴로 & 해돋이로 full corridor
     if (
+      (p.x >= -612 && p.x <= 268 && p.z >= -326 && p.z <= -266) ||
+      (p.x >= -588 && p.x <= -530 && p.z >= -344 && p.z <= 154) ||
       (p.x >= -580 && p.x <= -175 && p.z >= 86 && p.z <= 135) ||
-      (p.x >= -564 && p.x <= -536 && p.z >= 85 && p.z <= 154) ||
-      (p.x >= -271 && p.x <= -220 && p.z >= -285 && p.z <= 572) ||
+      (p.x >= -271 && p.x <= -220 && p.z >= -338 && p.z <= 572) ||
+      (p.x >= 194 && p.x <= 223 && p.z >= -336 && p.z <= -270) ||
       (p.x >= -274 && p.x <= -224 && p.z >= 258 && p.z <= 280) ||
       (p.x >= -192 && p.x <= -165 && p.z >= -126 && p.z <= 276)
     ) {
@@ -2056,9 +2063,9 @@ export class OsmCityLoader {
           const la = this.worldToParcelLocal(a.x, a.z);
           const lb = this.worldToParcelLocal(b.x, b.z);
           const nearCustomArea =
-            Math.max(la.x, lb.x) >= -590 &&
+            Math.max(la.x, lb.x) >= -620 &&
             Math.min(la.x, lb.x) <= 465 &&
-            Math.max(la.z, lb.z) >= -295 &&
+            Math.max(la.z, lb.z) >= -350 &&
             Math.min(la.z, lb.z) <= 590;
           const steps = nearCustomArea && segL > 8 ? Math.ceil(segL / 5) : 1;
           for (let s = 1; s < steps; s += 1) {

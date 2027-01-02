@@ -1828,6 +1828,7 @@ export function buildSeRoadExtension(seJunction, tJunction) {
   buildSouthHaedoji56AndComplex4Ring(extRoadGroup, extGreeneryGroup);
   buildNorthWestLoopAndApproaches(extRoadGroup, extGreeneryGroup);
   buildHarmonyWestToCentral(extRoadGroup, extGreeneryGroup);
+  buildConvensiaDaeroAndCentralRo(extRoadGroup, extGreeneryGroup);
   buildShinsongSouthJunction(seJunction, tJunction, extRoadGroup, extGreeneryGroup);
   buildEastPerimeterTJunction(seJunction, extRoadGroup, extGreeneryGroup);
 
@@ -5297,5 +5298,193 @@ function buildHarmonyWestToCentral(extRoadGroup, extGreeneryGroup) {
       treeStep: 0,
       extendStart: 1.0,
     });
+  }
+}
+
+/**
+ * Spot 1 & Spot 2 (2027-01-02 Eve): Standalone reconstruction of:
+ * - 컨벤시아대로 8-lane boulevard (-608 -> 265) with yellow hatched median & delineators
+ * - 3 major 4-way intersections: 센트럴로×컨벤시아대로, 해돋이로×컨벤시아대로, 신송로×컨벤시아대로
+ * - 센트럴로 6-lane boulevard (-551.8, 86.0 -> -567.3, -291.6) with planted green median & mid-block crosswalk
+ */
+function buildConvensiaDaeroAndCentralRo(extRoadGroup, extGreeneryGroup) {
+  const grayWalkMat = new THREE.MeshStandardMaterial({ map: createSidewalkTexture(10, 2), roughness: 0.9 });
+  const medianCurbMat = new THREE.MeshStandardMaterial({ color: 0xb6bcc2, roughness: 0.88 });
+  const medianGrassMat = new THREE.MeshStandardMaterial({ color: 0x3f693e, roughness: 0.92 });
+  const shrubMat = new THREE.MeshStandardMaterial({ color: 0x2f5a30, roughness: 0.88 });
+
+  const cW = 30.0; // 컨벤시아대로 8-lane carriageway width
+  const jCent = { x: -567.3, z: -303.6, w: 24.0, d: 30.0 };
+  const jHae = { x: -257.2, z: -295.8, w: 24.0, d: 30.0 };
+  const jShin = { x: 207.8, z: -287.0, w: 22.0, d: 30.0 };
+
+  if (extGreeneryGroup) {
+    extGreeneryGroup.add(
+      buildGreenVergePolygon([[-612, -326], [268, -326], [268, -264], [-612, -264]], 0.012, 0x455c42),
+      buildGreenVergePolygon([[-588, -326], [-530, -326], [-530, 90], [-588, 90]], 0.012, 0x455c42),
+    );
+  }
+
+  // 1. Three 4-way signalized junctions along 컨벤시아대로 (white zebra + red bike crossing bands + silver signals)
+  for (const [seed, j] of [
+    [5673, jCent],
+    [2572, jHae],
+    [2078, jShin],
+  ]) {
+    const apron = new THREE.Mesh(
+      new THREE.PlaneGeometry(j.w, j.d),
+      new THREE.MeshStandardMaterial({
+        map: createJunctionApronTexture({
+          seed,
+          crosswalkSides: ['N', 'S', 'E', 'W'],
+          redBikeBorder: true,
+          turnGuides: true,
+        }),
+        roughness: 0.85,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+      }),
+    );
+    apron.rotation.x = -Math.PI / 2;
+    apron.position.set(j.x, 0.084, j.z);
+    apron.receiveShadow = true;
+    extRoadGroup.add(apron);
+
+    for (const sc of [
+      { x: j.x - j.w * 0.5 - 1.5, z: j.z - j.d * 0.5 - 1.5, rotY: 0, active: 'green' },
+      { x: j.x - j.w * 0.5 - 1.5, z: j.z + j.d * 0.5 + 1.5, rotY: Math.PI * 0.5, active: 'red' },
+      { x: j.x + j.w * 0.5 + 1.5, z: j.z + j.d * 0.5 + 1.5, rotY: Math.PI, active: 'green' },
+      { x: j.x + j.w * 0.5 + 1.5, z: j.z - j.d * 0.5 - 1.5, rotY: -Math.PI * 0.5, active: 'red' },
+    ]) {
+      extRoadGroup.add(buildSongdoTrafficSignal(sc.x, sc.z, sc.rotY, sc.active, false));
+    }
+  }
+
+  // 2. 컨벤시아대로 8-lane segments (yellow hatched center median + delineators)
+  const convSegs = [
+    [-608.0, -304.6, jCent.x - jCent.w * 0.5, jCent.z, 8101, 0, 1.0, false],
+    [jCent.x + jCent.w * 0.5, jCent.z, jHae.x - jHae.w * 0.5, jHae.z, 8102, 1.0, 1.0, true],
+    [jHae.x + jHae.w * 0.5, jHae.z, jShin.x - jShin.w * 0.5, jShin.z, 8103, 1.0, 1.0, true],
+    [jShin.x + jShin.w * 0.5, jShin.z, 265.0, -286.0, 8104, 1.0, 0, false],
+  ];
+  for (const [x0, z0, x1, z1, seed, exS, exE, addPosts] of convSegs) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    buildCorridorSegment({
+      roadGroup: extRoadGroup,
+      greeneryGroup: extGreeneryGroup,
+      x0,
+      z0,
+      x1,
+      z1,
+      widthM: cW,
+      swL: 3.2,
+      swR: 3.2,
+      walkMatL: grayWalkMat,
+      walkMatR: grayWalkMat,
+      bikeL: true,
+      bikeR: true,
+      extendStart: exS,
+      extendEnd: exE,
+      trimStartL: 1.5,
+      trimEndL: 1.5,
+      trimStartR: 1.5,
+      trimEndR: 1.5,
+      texOptions: {
+        seed,
+        laneDividers: [-0.37, -0.25, -0.13, 0.13, 0.25, 0.37],
+        yellowMode: 'hatched',
+        roadText: len > 120 ? '컨벤시아대로' : '',
+        roadTextPos: 0.5,
+        crosswalks: len > 260 ? [{ s: len * 0.5, widthM: 5.0, color: '#eef2f6' }] : [],
+        stopLines: len > 80 ? [{ s: 4.5, laneHalf: 'neg' }, { s: len - 4.5, laneHalf: 'pos' }] : [],
+      },
+      lightStep: len > 50 ? 40 : 0,
+      treeStep: len > 50 ? 20 : 0,
+    });
+    if (addPosts && len > 60) {
+      extRoadGroup.add(buildCenterDelineators({ x1: x0, z1: z0, x2: x1, z2: z1, spacing: 5.5 }));
+    }
+  }
+
+  // Short north outer stubs at 신송로, 해돋이로, and 센트럴로 × 컨벤시아대로
+  for (const [x0, z0, x1, z1, wM, seed] of [
+    [jShin.x, jShin.z - jShin.d * 0.5, 208.5, -334.0, 16.0, 8201],
+    [jHae.x, jHae.z - jHae.d * 0.5, -256.5, -336.0, 18.0, 8202],
+    [jCent.x, jCent.z - jCent.d * 0.5, -568.5, -342.0, 22.0, 8203],
+  ]) {
+    buildCorridorSegment({
+      roadGroup: extRoadGroup,
+      greeneryGroup: extGreeneryGroup,
+      x0,
+      z0,
+      x1,
+      z1,
+      widthM: wM,
+      swL: 2.8,
+      swR: 2.8,
+      walkMatL: grayWalkMat,
+      walkMatR: grayWalkMat,
+      texOptions: { seed, laneDividers: [-0.26, +0.26], yellowMode: 'double' },
+      lightStep: 0,
+      treeStep: 0,
+      extendStart: 1.5,
+    });
+  }
+
+  // 3. 센트럴로 6-lane boulevard (-551.8, 86.0 -> -567.3, -288.6) with planted green median & mid-block crosswalk
+  const centLen = Math.hypot(jCent.x - (-551.8), (jCent.z + jCent.d * 0.5) - 86.0);
+  const centGroup = buildCorridorSegment({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    x0: -551.8,
+    z0: 86.0,
+    x1: jCent.x,
+    z1: jCent.z + jCent.d * 0.5,
+    widthM: 22.0,
+    swL: 3.2,
+    swR: 3.2,
+    walkMatL: grayWalkMat,
+    walkMatR: grayWalkMat,
+    bikeL: true,
+    bikeR: true,
+    extendStart: 2.0,
+    extendEnd: 1.5,
+    trimStartL: 2.0,
+    trimEndL: 2.5,
+    trimStartR: 2.0,
+    trimEndR: 2.5,
+    texOptions: {
+      seed: 8301,
+      laneDividers: [-0.33, -0.18, 0.18, 0.33],
+      yellowMode: 'double',
+      roadText: '센트럴로',
+      roadTextPos: 0.42,
+      crosswalks: [{ s: centLen * 0.5, widthM: 5.0, color: '#eef2f6' }],
+      stopLines: [{ s: 5.0, laneHalf: 'neg' }, { s: centLen - 5.0, laneHalf: 'pos' }],
+    },
+    lightStep: 38,
+    treeStep: 18,
+  });
+  if (centGroup) {
+    // Planted curbed green median through middle section (broken cleanly at mid-block crosswalk)
+    for (const [s0, s1] of [
+      [42, centLen * 0.5 - 6],
+      [centLen * 0.5 + 6, centLen - 42],
+    ]) {
+      const mLen = s1 - s0;
+      const mMid = (s0 + s1) * 0.5;
+      const medBase = new THREE.Mesh(new THREE.BoxGeometry(mLen, 0.18, 2.0), medianCurbMat);
+      medBase.position.set(mMid, 0.09, 0);
+      const medGrass = new THREE.Mesh(new THREE.BoxGeometry(mLen - 0.6, 0.04, 1.5), medianGrassMat);
+      medGrass.position.set(mMid, 0.19, 0);
+      centGroup.add(medBase, medGrass);
+      for (let sx = s0 + 5; sx <= s1 - 5; sx += 10) {
+        const sh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), shrubMat);
+        sh.position.set(sx, 0.55, 0);
+        sh.scale.set(1.3, 0.72, 1.0);
+        centGroup.add(sh);
+      }
+    }
   }
 }
