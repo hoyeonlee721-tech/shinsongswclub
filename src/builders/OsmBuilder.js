@@ -99,6 +99,14 @@ import {
   buildCentralParkBuildingFromFootprint,
   buildCentralParkLandscape,
 } from './SongdoCentralParkBuilder.js';
+import {
+  buildAAA038BuildingFromFootprint,
+  buildAAA038Landscaping,
+} from './RiverRichSweetriaBuilder.js';
+import {
+  buildAAA039BuildingFromFootprint,
+  buildAAA039Landscaping,
+} from './HealingPlazaBlockBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const STATIC_SONGDO_OSM_URL = './public/data/songdo-osm.json';
@@ -1148,6 +1156,16 @@ export class OsmCityLoader {
     return p.x >= 205 && p.x <= 317 && p.z >= -615 && p.z <= -567;
   }
 
+  _isInAAA038Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -464 && p.x <= -357 && p.z >= -584 && p.z <= -433;
+  }
+
+  _isInAAA039Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -355 && p.x <= -248 && p.z >= -625 && p.z <= -579;
+  }
+
   _isInCentralParkZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     return p.x >= -1315 && p.x <= -600 && p.z >= -1650 && p.z <= -330;
@@ -1420,6 +1438,8 @@ export class OsmCityLoader {
     const aaa032Footprints = [];
     const aaa034Footprints = [];
     const aaa037Footprints = [];
+    const aaa038Footprints = [];
+    const aaa039Footprints = [];
     const centralParkFootprints = [];
 
     for (const w of ways) {
@@ -1435,8 +1455,8 @@ export class OsmCityLoader {
       if (pts.length < 2) continue;
 
       if (w.tags.building && pts.length >= 3) {
-        // Deduplicate overlapping OSM footprints in AAA006 NW corner
-        if (w.id === 448335838 || w.id === 448335839) continue;
+        // Deduplicate overlapping OSM footprints (AAA006 NW corner & AAA038 oversized parcel boundary)
+        if (w.id === 448335838 || w.id === 448335839 || w.id === 314950381) continue;
 
         // Shift Eoullim 102동 (370234199) and 110동 (370234200) off the N-S walkway into open lawn
         if (w.id === 370234199 || w.id === 370234200) {
@@ -1504,6 +1524,56 @@ export class OsmCityLoader {
               builtCp.heightM,
               builtCp.name,
               builtCp.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+
+        const isAAA038Way =
+          w.id === 1533548108 ||
+          w.id === 1533548109 ||
+          w.id === 1533548110 ||
+          w.id === 376802559;
+        if (
+          isAAA038Way ||
+          (pLocal.x >= -464 && pLocal.x <= -357 && pLocal.z >= -584 && pLocal.z <= -433)
+        ) {
+          aaa038Footprints.push(pts);
+          const built38 = buildAAA038BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built38.group,
+              `AAA038-OSM-${w.id}`,
+              built38.heightM,
+              built38.name,
+              built38.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+        const isAAA039Way = w.id === 314997474 || w.id === 314997476;
+        if (
+          isAAA039Way ||
+          (pLocal.x >= -355 && pLocal.x <= -248 && pLocal.z >= -625 && pLocal.z <= -579)
+        ) {
+          aaa039Footprints.push(pts);
+          const built39 = buildAAA039BuildingFromFootprint(pts, cx, cz, w.id, pLocal);
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built39.group,
+              `AAA039-OSM-${w.id}`,
+              built39.heightM,
+              built39.name,
+              built39.floors,
             ),
           );
           bldgCount += 1;
@@ -2220,7 +2290,9 @@ export class OsmCityLoader {
               this._isInAAA031Zone(midX, midZ) ||
               this._isInAAA032Zone(midX, midZ) ||
               this._isInAAA034Zone(midX, midZ) ||
-              this._isInAAA037Zone(midX, midZ)
+              this._isInAAA037Zone(midX, midZ) ||
+              this._isInAAA038Zone(midX, midZ) ||
+              this._isInAAA039Zone(midX, midZ)
             ) {
               continue;
             }
@@ -2917,6 +2989,34 @@ export class OsmCityLoader {
       buildingFootprints: aaa037Footprints,
     });
     aaa037Chunk.group.add(aaa037Landscaping);
+
+    const blk038 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA038' ||
+        (b.pLocal.x >= -465 && b.pLocal.x <= -355 && b.pLocal.z >= -585 && b.pLocal.z <= -430),
+    );
+    const aaa038CenterW = this.parcelLocalToWorld(-409.4, -525.9);
+    const aaa038Chunk = getChunk(aaa038CenterW.x, aaa038CenterW.z);
+    const aaa038Landscaping = buildAAA038Landscaping({
+      blockPolygon: blk038?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa038Footprints,
+    });
+    aaa038Chunk.group.add(aaa038Landscaping);
+
+    const blk039 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA039' ||
+        (b.pLocal.x >= -355 && b.pLocal.x <= -248 && b.pLocal.z >= -625 && b.pLocal.z <= -579),
+    );
+    const aaa039CenterW = this.parcelLocalToWorld(-296.9, -602.2);
+    const aaa039Chunk = getChunk(aaa039CenterW.x, aaa039CenterW.z);
+    const aaa039Landscaping = buildAAA039Landscaping({
+      blockPolygon: blk039?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa039Footprints,
+    });
+    aaa039Chunk.group.add(aaa039Landscaping);
 
     const centralParkLandscape = buildCentralParkLandscape({
       parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
