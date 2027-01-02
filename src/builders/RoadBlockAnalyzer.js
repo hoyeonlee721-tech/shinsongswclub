@@ -126,6 +126,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -356 && pLocalX <= -248 && pLocalZ >= -579 && pLocalZ <= -428) {
     return '세종프라자 · 차오름프라자 · 가온누리기독학교 · 인피니티타워 · 송도아리스타프라임';
   }
+  if (pLocalX >= -242 && pLocalX <= 204 && pLocalZ >= -625 && pLocalZ <= -579) {
+    return '혜인프라자 · 송정프라자 · 레드원프라자 · 더 아르곤 · 노브랜드 상가단지';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {

@@ -80,6 +80,11 @@ import {
   buildAAA031InfillBuildings,
   buildAAA031Landscaping,
 } from './SejongAristaInfinityBuilder.js';
+import {
+  buildAAA032BuildingFromFootprint,
+  buildAAA032InfillBuildings,
+  buildAAA032Landscaping,
+} from './HyeinArgonPlazaBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const STATIC_SONGDO_OSM_URL = './public/data/songdo-osm.json';
@@ -1114,6 +1119,11 @@ export class OsmCityLoader {
     return p.x >= -355 && p.x <= -248 && p.z >= -578 && p.z <= -420;
   }
 
+  _isInAAA032Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -240 && p.x <= 202 && p.z >= -622 && p.z <= -575;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1371,6 +1381,7 @@ export class OsmCityLoader {
     const aaa028Footprints = [];
     const aaa029Footprints = [];
     const aaa031Footprints = [];
+    const aaa032Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1734,6 +1745,35 @@ export class OsmCityLoader {
           bldgCount += 1;
           continue;
         }
+        const isAAA032Way =
+          w.id === 313773973 ||
+          w.id === 313773974 ||
+          w.id === 700635105;
+        if (
+          isAAA032Way ||
+          (pLocal.x >= -240 && pLocal.x <= 202 && pLocal.z >= -622 && pLocal.z <= -575)
+        ) {
+          aaa032Footprints.push(pts);
+          const built32 = buildAAA032BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built32.group,
+              `AAA032-OSM-${w.id}`,
+              built32.heightM,
+              built32.name,
+              built32.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
         if (!isApt && pLocal.x >= -48 && pLocal.x <= 255 && pLocal.z >= -185 && pLocal.z <= -108) {
           const variant = bldgCount % 3;
           getChunk(cx, cz).group.add(
@@ -2062,7 +2102,8 @@ export class OsmCityLoader {
               this._isInAAA027Zone(midX, midZ) ||
               this._isInAAA028Zone(midX, midZ) ||
               this._isInAAA029Zone(midX, midZ) ||
-              this._isInAAA031Zone(midX, midZ)
+              this._isInAAA031Zone(midX, midZ) ||
+              this._isInAAA032Zone(midX, midZ)
             ) {
               continue;
             }
@@ -2684,6 +2725,34 @@ export class OsmCityLoader {
       buildingFootprints: aaa031Footprints,
     });
     aaa031Chunk.group.add(aaa031Landscaping);
+
+    const blk032 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA032' ||
+        (b.pLocal.x >= -242 && b.pLocal.x <= 204 && b.pLocal.z >= -625 && b.pLocal.z <= -579),
+    );
+    const aaa032CenterW = this.parcelLocalToWorld(-16.4, -596.1);
+    const aaa032Chunk = getChunk(aaa032CenterW.x, aaa032CenterW.z);
+    const aaa032Infill = buildAAA032InfillBuildings((px, pz) => this.parcelLocalToWorld(px, pz));
+    aaa032Infill.group.userData.devInfo = {
+      code: 'AAA032-INFILL-REDONE-MIRAE',
+      name: aaa032Infill.name,
+      osmId: 'custom/redone-mirae-21-10',
+      pLocalX: aaa032Infill.pLocalX,
+      pLocalZ: aaa032Infill.pLocalZ,
+      heightM: aaa032Infill.heightM,
+      floors: aaa032Infill.floors,
+    };
+    aaa032Footprints.push(...aaa032Infill.footprints);
+    aaa032Chunk.group.add(aaa032Infill.group);
+    bldgCount += 3;
+
+    const aaa032Landscaping = buildAAA032Landscaping({
+      blockPolygon: blk032?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa032Footprints,
+    });
+    aaa032Chunk.group.add(aaa032Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };
