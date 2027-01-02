@@ -75,6 +75,11 @@ import {
   buildAAA029BuildingFromFootprint,
   buildAAA029Landscaping,
 } from './S1TowerSweetriaFirstCityBuilder.js';
+import {
+  buildAAA031BuildingFromFootprint,
+  buildAAA031InfillBuildings,
+  buildAAA031Landscaping,
+} from './SejongAristaInfinityBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const OVERPASS_ENDPOINTS = [
@@ -1109,6 +1114,11 @@ export class OsmCityLoader {
     return p.x >= -244 && p.x <= -59 && p.z >= -577 && p.z <= -500;
   }
 
+  _isInAAA031Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= -355 && p.x <= -248 && p.z >= -578 && p.z <= -420;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1410,6 +1420,7 @@ out skel qt;
     const aaa027Footprints = [];
     const aaa028Footprints = [];
     const aaa029Footprints = [];
+    const aaa031Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1743,6 +1754,36 @@ out skel qt;
           bldgCount += 1;
           continue;
         }
+        const isAAA031Way =
+          w.id === 312895883 ||
+          w.id === 314950380 ||
+          w.id === 1533548855 ||
+          w.id === 1533548856;
+        if (
+          isAAA031Way ||
+          (pLocal.x >= -355 && pLocal.x <= -248 && pLocal.z >= -578 && pLocal.z <= -420)
+        ) {
+          aaa031Footprints.push(pts);
+          const built31 = buildAAA031BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built31.group,
+              `AAA031-OSM-${w.id}`,
+              built31.heightM,
+              built31.name,
+              built31.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
         if (!isApt && pLocal.x >= -48 && pLocal.x <= 255 && pLocal.z >= -185 && pLocal.z <= -108) {
           const variant = bldgCount % 3;
           getChunk(cx, cz).group.add(
@@ -2070,7 +2111,8 @@ out skel qt;
               this._isInAAA026Zone(midX, midZ) ||
               this._isInAAA027Zone(midX, midZ) ||
               this._isInAAA028Zone(midX, midZ) ||
-              this._isInAAA029Zone(midX, midZ)
+              this._isInAAA029Zone(midX, midZ) ||
+              this._isInAAA031Zone(midX, midZ)
             ) {
               continue;
             }
@@ -2664,6 +2706,34 @@ out skel qt;
       buildingFootprints: aaa029Footprints,
     });
     aaa029Chunk.group.add(aaa029Landscaping);
+
+    const blk031 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA031' ||
+        (b.pLocal.x >= -356 && b.pLocal.x <= -248 && b.pLocal.z >= -579 && b.pLocal.z <= -428),
+    );
+    const aaa031CenterW = this.parcelLocalToWorld(-299.6, -499.6);
+    const aaa031Chunk = getChunk(aaa031CenterW.x, aaa031CenterW.z);
+    const aaa031Infill = buildAAA031InfillBuildings((px, pz) => this.parcelLocalToWorld(px, pz));
+    aaa031Infill.group.userData.devInfo = {
+      code: 'AAA031-INFILL-CHAOREUM',
+      name: aaa031Infill.name,
+      osmId: 'custom/chaoreum-22-4',
+      pLocalX: aaa031Infill.pLocalX,
+      pLocalZ: aaa031Infill.pLocalZ,
+      heightM: aaa031Infill.heightM,
+      floors: aaa031Infill.floors,
+    };
+    aaa031Footprints.push(aaa031Infill.footprint);
+    aaa031Chunk.group.add(aaa031Infill.group);
+    bldgCount += 1;
+
+    const aaa031Landscaping = buildAAA031Landscaping({
+      blockPolygon: blk031?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa031Footprints,
+    });
+    aaa031Chunk.group.add(aaa031Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };

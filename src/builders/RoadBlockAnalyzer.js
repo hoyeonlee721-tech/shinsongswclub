@@ -123,6 +123,9 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -246 && pLocalX <= -62 && pLocalZ >= -579 && pLocalZ <= -506) {
     return '에스원타워 · 송도대경스위트리아파크뷰 · 더퍼스트시티송도';
   }
+  if (pLocalX >= -356 && pLocalX <= -248 && pLocalZ >= -579 && pLocalZ <= -428) {
+    return '세종프라자 · 차오름프라자 · 가온누리기독학교 · 인피니티타워 · 송도아리스타프라임';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {
