@@ -82,12 +82,7 @@ import {
 } from './SejongAristaInfinityBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
-const OVERPASS_ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.openstreetmap.fr/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-];
+const STATIC_SONGDO_OSM_URL = './public/data/songdo-osm.json';
 
 const DRIVABLE_HIGHWAYS = new Set([
   'motorway',
@@ -1206,82 +1201,18 @@ export class OsmCityLoader {
   }
 
   async loadAroundOrigin(radiusM = 550, { forceRefresh = false } = {}) {
-    const cacheKey = `city3d-osm-${this.anchorLat}-${this.anchorLon}-${radiusM}`;
-    const cacheTtlMs = 7 * 24 * 60 * 60 * 1000;
-    let data = null;
-    let staleCachedData = null;
-    let fromCache = false;
-
-    try {
-      const raw = localStorage.getItem(cacheKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.data) {
-          staleCachedData = parsed.data;
-          if (!forceRefresh && Date.now() - parsed.savedAt < cacheTtlMs) {
-            data = parsed.data;
-            fromCache = true;
-          }
-        }
-      }
-    } catch {
-      // Ignore storage read/parse errors
-    }
+    let data = !forceRefresh ? this._staticOsmData || null : null;
+    const fromCache = Boolean(data);
 
     if (!data) {
-      const query = `
-[out:json][timeout:25];
-(
-  way["building"](around:${radiusM},${this.anchorLat},${this.anchorLon});
-  way["highway"](around:${radiusM},${this.anchorLat},${this.anchorLon});
-  way["leisure"="park"](around:${radiusM},${this.anchorLat},${this.anchorLon});
-);
-out body;
->;
-out skel qt;
-`.trim();
-
-      let lastErr = null;
-      for (const endpoint of OVERPASS_ENDPOINTS) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 15000);
-        try {
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-            body: `data=${encodeURIComponent(query)}`,
-            signal: controller.signal,
-          });
-          clearTimeout(timer);
-
-          if (!response.ok) {
-            lastErr = new Error(`Overpass API 응답 오류 (${response.status})`);
-            continue;
-          }
-
-          data = await response.json();
-          try {
-            localStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data }));
-          } catch {
-            // Ignore quota exceeded
-          }
-          break;
-        } catch (err) {
-          clearTimeout(timer);
-          lastErr = err?.name === 'AbortError'
-            ? new Error('Overpass API 응답 시간 초과')
-            : err;
-        }
+      const response = await fetch(STATIC_SONGDO_OSM_URL, {
+        cache: forceRefresh ? 'reload' : 'default',
+      });
+      if (!response.ok) {
+        throw new Error(`송도동 고정 OSM 데이터 로드 오류 (${response.status})`);
       }
-
-      if (!data) {
-        if (staleCachedData) {
-          data = staleCachedData;
-          fromCache = true;
-        } else {
-          throw lastErr || new Error('Overpass API 미러 서버 모두 응답 실패');
-        }
-      }
+      data = await response.json();
+      this._staticOsmData = data;
     }
     const nodes = new Map();
     const ways = [];

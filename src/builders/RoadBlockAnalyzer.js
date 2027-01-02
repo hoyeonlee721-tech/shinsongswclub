@@ -339,8 +339,8 @@ export function extractRoadBlocks({ ways, nodes, latLonToWorld, worldToParcelLoc
     if (stats.signedArea <= 500 || stats.areaM2 > 600000) continue;
 
     const pLocal = worldToParcelLocal(stats.cx, stats.cz);
-    // Keep within reasonable distance of district origin
-    if (Math.hypot(stats.cx, stats.cz) > 1050) continue;
+    // Keep within Songdo-dong island extent from district origin
+    if (Math.hypot(stats.cx, stats.cz) > 5500) continue;
 
     const insideBuildings = [];
     for (const b of osmBuildings) {

@@ -6,28 +6,28 @@ const QUALITY_PRESETS = {
     maxDpr: 1,
     shadows: false,
     shadowMapSize: 1024,
-    fogNear: 450,
-    fogFar: 1200,
+    fogNear: 550,
+    fogFar: 1500,
     lodDistance: 300,
-    osmCullDistance: 680,
+    osmCullDistance: 850,
   },
   medium: {
     maxDpr: 1.5,
     shadows: true,
     shadowMapSize: 2048,
-    fogNear: 650,
-    fogFar: 1650,
+    fogNear: 800,
+    fogFar: 2200,
     lodDistance: 550,
-    osmCullDistance: 950,
+    osmCullDistance: 1250,
   },
   high: {
     maxDpr: 2,
     shadows: true,
     shadowMapSize: 4096,
-    fogNear: 800,
-    fogFar: 2100,
+    fogNear: 1050,
+    fogFar: 3200,
     lodDistance: 950,
-    osmCullDistance: 1350,
+    osmCullDistance: 1850,
   },
 };
 
@@ -76,8 +76,8 @@ export class SceneManager {
     this.scene.background = this.exteriorSkyTexture;
     this.scene.fog = this.exteriorFog;
 
-    // Subtle dark base horizon ground below satellite layer
-    const groundGeo = new THREE.PlaneGeometry(6000, 6000);
+    // Subtle dark base horizon ground covering all of Songdo-dong
+    const groundGeo = new THREE.PlaneGeometry(16000, 16000);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x1b232e,
       roughness: 0.95,
@@ -111,7 +111,7 @@ export class SceneManager {
 
   _initCamera() {
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 1.0, 2600);
+    this.camera = new THREE.PerspectiveCamera(46, aspect, 1.0, 4200);
     this.camera.position.set(240, 190, 260);
   }
 
@@ -162,7 +162,7 @@ export class SceneManager {
     this.controls.dampingFactor = 0.07;
     this.controls.maxPolarAngle = Math.PI * 0.488;
     this.controls.minDistance = 4;
-    this.controls.maxDistance = 1200;
+    this.controls.maxDistance = 2600;
     this.controls.target.set(0, 0, 0);
   }
 

@@ -164,17 +164,14 @@ export class HudController {
 
     const loadOsm = async (forceRefresh = false) => {
       btn.disabled = true;
-      status.textContent = forceRefresh
-        ? 'OpenStreetMap 최신 데이터 불러오는 중...'
-        : 'OSM 1,100m 자동 불러오는 중...';
+      status.textContent = '송도동 전체 고정 OSM 데이터 불러오는 중...';
       try {
-        const { bldgCount, roadCount, fromCache } = await this.district.osmLoader.loadAroundOrigin(1100, {
+        const { bldgCount, roadCount } = await this.district.osmLoader.loadAroundOrigin(1100, {
           forceRefresh,
         });
-        const cullDist = this.sceneManager.getOsmCullDistance ? this.sceneManager.getOsmCullDistance() : 950;
+        const cullDist = this.sceneManager.getOsmCullDistance ? this.sceneManager.getOsmCullDistance() : 1200;
         this.district.osmLoader.updateCulling(this.sceneManager.camera.position, cullDist);
-        const srcTag = fromCache ? '캐시' : '실시간';
-        status.textContent = `로드 완료 (${srcTag}): 주변 건물 ${bldgCount}개 · 도로 ${roadCount}개`;
+        status.textContent = `로드 완료 (송도동 전체 고정): 건물 ${bldgCount.toLocaleString()}개 · 도로 ${roadCount.toLocaleString()}개`;
         if (credit) credit.classList.add('visible');
         this._refreshDevBlocks?.();
       } catch (err) {
