@@ -1140,18 +1140,23 @@ export class OsmCityLoader {
     // Spot 1 South (신송로×해돋이로56번길), swLeg/해돋이로84번길 full corridor + SE T-stubs, and neLeg + Spot 2 East
     if (p.x >= -178 && p.x <= 194 && p.z >= 86 && p.z <= 116) return true;
     if (p.x >= -283.5 && p.x <= -177 && p.z >= 88 && p.z <= 125) return true;
-    if (p.x >= -266 && p.x <= -228 && p.z >= -137.5 && p.z <= 304.5) return true;
+    if (p.x >= -266 && p.x <= -224 && p.z >= -137.5 && p.z <= 569.5) return true;
     if (p.x >= -271.5 && p.x <= -228 && p.z >= 261 && p.z <= 277) return true;
     if (p.x >= -190 && p.x <= -167 && p.z >= -106 && p.z <= 272) return true;
     if (p.x >= -188 && p.x <= -178 && p.z >= -123.5 && p.z <= -100) return true;
     if (p.x >= 169 && p.x <= 211 && p.z >= -190 && p.z <= 520) return true;
-    if (p.x >= -256 && p.x <= 332 && p.z >= -108.5 && p.z <= -85.5) return true;
+    if (p.x >= -256 && p.x <= 385 && p.z >= -108.5 && p.z <= -85.5) return true;
     if (p.x >= 182 && p.x <= 215 && p.z >= 518 && p.z <= 576) return true;
-    if (p.x >= 171 && p.x <= 228 && p.z >= 520 && p.z <= 536) return true;
+    if (p.x >= -232 && p.x <= 345 && p.z >= 520 && p.z <= 548) return true;
     if (p.x >= -248 && p.x <= 415 && p.z >= 241 && p.z <= 276) return true;
     if (p.x >= 62 && p.x <= 77 && p.z >= 260 && p.z <= 296) return true;
-    if (p.x >= -26 && p.x <= -12 && p.z >= 260 && p.z <= 294) return true;
+    if (p.x >= -24 && p.x <= -8 && p.z >= 260 && p.z <= 542) return true;
     if (p.x >= 411 && p.x <= 428 && p.z >= 226.5 && p.z <= 270) return true;
+    // Spot 1 (2027-01-02): 송도프라자 north 신송로 loop & 신송로118번길 NE/E curve around 풍림1단지
+    if (p.x >= 203 && p.x <= 336 && p.z >= -192 && p.z <= -86) return true;
+    if (p.x >= 326 && p.x <= 456 && p.z >= -98 && p.z <= 228) return true;
+    // Spot 2 (2027-01-02): 신송로56번길 SE curve around 풍림4단지
+    if (p.x >= 332 && p.x <= 426 && p.z >= 268 && p.z <= 532) return true;
     return false;
   }
 
@@ -1159,31 +1164,38 @@ export class OsmCityLoader {
     const p = this.worldToParcelLocal(wx, wz);
     // Spot A & extended standalone 신송로 / 해돋이로120번길 (all way to 해돋이로) / 신송로118번길
     if (
-      (p.x >= 168 && p.x <= 213 && p.z >= -191 && p.z <= -80) ||
-      (p.x >= -258 && p.x <= 333 && p.z >= -111 && p.z <= -85)
+      (p.x >= 168 && p.x <= 338 && p.z >= -194 && p.z <= -80) ||
+      (p.x >= -258 && p.x <= 458 && p.z >= -111 && p.z <= -84)
     ) {
       return true;
     }
-    // West corridor: 하모니로 west + 해돋이로 + 하모니로36/35번길 + park/service spurs
+    // NE & SE outer ring curves (풍림1단지 east & 풍림4단지 SE)
+    if (
+      (p.x >= 324 && p.x <= 458 && p.z >= -100 && p.z <= 232) ||
+      (p.x >= 330 && p.x <= 428 && p.z >= 266 && p.z <= 536)
+    ) {
+      return true;
+    }
+    // West corridor & 해돋이로 full south corridor: 하모니로 west + 해돋이로 + 하모니로36/35번길 + park/service spurs
     if (
       (p.x >= -285 && p.x <= -175 && p.z >= 86 && p.z <= 127) ||
-      (p.x >= -271 && p.x <= -224 && p.z >= -140 && p.z <= 308) ||
+      (p.x >= -271 && p.x <= -220 && p.z >= -140 && p.z <= 572) ||
       (p.x >= -274 && p.x <= -224 && p.z >= 258 && p.z <= 280) ||
       (p.x >= -192 && p.x <= -165 && p.z >= -126 && p.z <= 276)
     ) {
       return true;
     }
-    // 해돋이로84번길 full corridor & SE T-stubs
+    // 해돋이로84번길 full corridor, south spur & SE T-stubs
     if (
       (p.x >= -250 && p.x <= 78 && p.z >= 246 && p.z <= 279) ||
       (p.x >= 60 && p.x <= 79 && p.z >= 258 && p.z <= 298.5) ||
-      (p.x >= -28 && p.x <= -10 && p.z >= 258 && p.z <= 296.5)
+      (p.x >= -26 && p.x <= -6 && p.z >= 258 && p.z <= 544)
     ) {
       return true;
     }
-    // Spot 1 (신송로 × 해돋이로56번길 + 생태보도육교)
+    // Spot 1 & 해돋이로56번길 full corridor (신송로 × 해돋이로56번길 + 생태보도육교)
     if (
-      (p.x >= 170.5 && p.x <= 228.5 && p.z >= 517 && p.z <= 539) ||
+      (p.x >= -236 && p.x <= 350 && p.z >= 517 && p.z <= 551) ||
       (p.x >= 184 && p.x <= 213 && p.z >= 514 && p.z <= 576.5)
     ) {
       return true;
@@ -2067,7 +2079,7 @@ out skel qt;
           const lb = this.worldToParcelLocal(b.x, b.z);
           const nearCustomArea =
             Math.max(la.x, lb.x) >= -295 &&
-            Math.min(la.x, lb.x) <= 445 &&
+            Math.min(la.x, lb.x) <= 465 &&
             Math.max(la.z, lb.z) >= -200 &&
             Math.min(la.z, lb.z) <= 590;
           const steps = nearCustomArea && segL > 8 ? Math.ceil(segL / 5) : 1;

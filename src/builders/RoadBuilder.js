@@ -1822,8 +1822,10 @@ export function buildSeRoadExtension(seJunction, tJunction) {
     buildBusBayAndShelter(swEdgeX, 28, -1, Math.PI * 0.5, true),
   );
 
-  // Standalone Spot 1 (해돋이로84번길 full corridor aligned on real axis) & south/east standalone junctions
+  // Standalone Spot 1 (해돋이로84번길 full corridor aligned on real axis) & south/east/NE ring corridors
   buildHaedoji84Corridor(seJunction, tJunction, extRoadGroup, extGreeneryGroup);
+  buildNorthEastRingRoad(extRoadGroup, extGreeneryGroup);
+  buildSouthHaedoji56AndComplex4Ring(extRoadGroup, extGreeneryGroup);
   buildShinsongSouthJunction(seJunction, tJunction, extRoadGroup, extGreeneryGroup);
   buildEastPerimeterTJunction(seJunction, extRoadGroup, extGreeneryGroup);
 
@@ -2655,16 +2657,20 @@ function createRoadSegmentTexture({
   const inCw = (s) => crosswalks.some((cw) => Math.abs(s - cw.s) <= cw.widthM * 0.65);
 
   if (yellowMode !== 'none') {
-    ctx.fillStyle = '#f0b41d';
     const stepM = 0.5;
     for (let s = 0; s < lengthM; s += stepM) {
       if (inCw(s + stepM * 0.5)) continue;
       const px = toPxX(s);
       const pw = toPxW(stepM) + 0.6;
       if (yellowMode === 'double') {
+        ctx.fillStyle = '#f0b41d';
         ctx.fillRect(px, toPxY(-0.22) - 1.2, pw, 2.4);
         ctx.fillRect(px, toPxY(+0.22) - 1.2, pw, 2.4);
+      } else if (yellowMode === 'white') {
+        ctx.fillStyle = '#e8edf2';
+        ctx.fillRect(px, heightPx * 0.5 - 1.6, pw, 3.2);
       } else {
+        ctx.fillStyle = '#f0b41d';
         ctx.fillRect(px, heightPx * 0.5 - 1.6, pw, 3.2);
       }
     }
@@ -4602,4 +4608,391 @@ function buildEastPerimeterTJunction(seJunction, extRoadGroup, extGreeneryGroup)
     buildSilverCurvedStreetlight(+halfW + 0.65, +11.5, Math.PI, false, false),
   );
   void extGreeneryGroup;
+}
+
+/**
+ * Helper: renders a smooth curved 2-lane road polyline with circular node caps at vertices
+ * so bends have zero corner gaps or wedge cracks.
+ */
+function buildCurvedPolylineRoad({
+  roadGroup,
+  greeneryGroup,
+  points,
+  widthM = 8.0,
+  swL = 2.4,
+  swR = 2.0,
+  walkMatL,
+  walkMatR,
+  yellowMode = 'single',
+  yellowEdge = true,
+  seedBase = 5000,
+  lightStep = 36,
+  treeStep = 18,
+  extendStart = 0,
+  extendEnd = 0,
+}) {
+  const capMat = new THREE.MeshStandardMaterial({
+    color: 0x363b42,
+    roughness: 0.85,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const [x0, z0] = points[i];
+    const [x1, z1] = points[i + 1];
+    buildCorridorSegment({
+      roadGroup,
+      greeneryGroup,
+      x0,
+      z0,
+      x1,
+      z1,
+      widthM,
+      swL,
+      swR,
+      walkMatL,
+      walkMatR,
+      texOptions: {
+        seed: seedBase + i * 7,
+        yellowMode,
+        yellowEdge,
+      },
+      lightStep: Math.hypot(x1 - x0, z1 - z0) >= 24 ? lightStep : 0,
+      treeStep: Math.hypot(x1 - x0, z1 - z0) >= 22 ? treeStep : 0,
+      extendStart: i === 0 ? extendStart : 0.9,
+      extendEnd: i === points.length - 2 ? extendEnd : 0.9,
+    });
+    if (i > 0) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(widthM * 0.5, widthM * 0.5, 0.02, 16), capMat);
+      cap.position.set(x0, 0.072, z0);
+      cap.receiveShadow = true;
+      roadGroup.add(cap);
+    }
+  }
+}
+
+/**
+ * Spot 1 (2027-01-02): Standalone reconstruction of:
+ * - 송도프라자 north loop 신송로 (202.9, -187.3) -> (329.6, -90.9)
+ * - 신송로 × 신송로118번길 3-way T-junction (329.6, -90.9) with 2 white crosswalks (NW & SW)
+ * - 신송로118번길 NE/E curve around 풍림아이원 1단지 (329.6, -90.9) -> (421.5, 226.4)
+ */
+function buildNorthEastRingRoad(extRoadGroup, extGreeneryGroup) {
+  const brickWalkMat = new THREE.MeshStandardMaterial({ map: createBrickSidewalkTexture(8, 2), roughness: 0.9 });
+  const grayWalkMat = new THREE.MeshStandardMaterial({ map: createSidewalkTexture(8, 2), roughness: 0.9 });
+
+  // Green ground fill eliminating the black triangle behind 송도프라자 & 1단지 NE curve gap
+  if (extGreeneryGroup) {
+    extGreeneryGroup.add(
+      buildGreenVergePolygon([[200, -192], [338, -192], [338, -86], [200, -86]], 0.012, 0x455c42),
+      buildGreenVergePolygon([[326, -100], [458, -100], [458, 236], [326, 236]], 0.012, 0x455c42),
+    );
+  }
+
+  // 1. 송도프라자 north loop (신송로, 2-lane double yellow solid, no guardrails)
+  buildCurvedPolylineRoad({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    points: [
+      [202.9, -187.3],
+      [276.1, -183.4],
+      [292.2, -176.0],
+      [302.8, -169.2],
+      [312.8, -159.4],
+      [323.6, -144.0],
+      [327.7, -124.9],
+      [327.8, -108.1],
+      [329.6, -90.9],
+    ],
+    widthM: 8.4,
+    swL: 2.4, // park side (brick)
+    swR: 2.0, // AAA009 plaza side (gray)
+    walkMatL: brickWalkMat,
+    walkMatR: grayWalkMat,
+    yellowMode: 'double',
+    yellowEdge: true,
+    seedBase: 6100,
+    lightStep: 36,
+    treeStep: 18,
+    extendStart: 2.0,
+    extendEnd: 0,
+  });
+
+  // 2. 신송로 × 신송로118번길 3-way T-junction at (329.6, -90.9)
+  // Kakao Aug 2026 Roadview: white zebra crosswalks on NW & SW legs only (no crosswalk on NE park curve)
+  const jApron = new THREE.Mesh(
+    new THREE.PlaneGeometry(13.0, 12.0),
+    new THREE.MeshStandardMaterial({
+      map: createJunctionApronTexture({
+        seed: 3296,
+        crosswalkSides: ['N', 'W'],
+        redBikeBorder: false,
+        turnGuides: false,
+      }),
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  jApron.rotation.x = -Math.PI / 2;
+  jApron.position.set(329.6, 0.084, -90.9);
+  jApron.receiveShadow = true;
+  extRoadGroup.add(jApron);
+
+  // Yellow enforcement CCTV pole on park corner
+  const cctvPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.1, 4.6, 8),
+    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 }),
+  );
+  cctvPole.position.set(335.8, 2.3, -97.0);
+  cctvPole.castShadow = true;
+  extRoadGroup.add(cctvPole);
+
+  // 3. 신송로118번길 NE/E curve around 풍림아이원 1단지 to EastPerimeterTJunction (421.5, 226.4)
+  buildCurvedPolylineRoad({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    points: [
+      [329.6, -90.9],
+      [383.9, -88.5],
+      [402.0, -87.0],
+      [414.8, -83.5],
+      [423.9, -78.3],
+      [435.2, -68.4],
+      [442.5, -57.9],
+      [448.0, -43.8],
+      [450.6, -31.9],
+      [449.4, -17.7],
+      [421.5, 226.4],
+    ],
+    widthM: 8.0,
+    swL: 2.6, // park side (brick)
+    swR: 2.0, // Complex 1 side (gray)
+    walkMatL: brickWalkMat,
+    walkMatR: grayWalkMat,
+    yellowMode: 'single',
+    yellowEdge: true,
+    seedBase: 6200,
+    lightStep: 36,
+    treeStep: 18,
+    extendStart: 0,
+    extendEnd: 3.0,
+  });
+}
+
+/**
+ * Spot 2 (2027-01-02): Standalone reconstruction of:
+ * - 해돋이로 South 6-lane boulevard (z = 305 -> 570) + 해돋이로 × 해돋이로56번길 T-junction (-231.0, 542.4)
+ * - 해돋이로56번길 full red school-zone 2-lane one-way corridor (white lane divider, yellow edges, dark fences, brick sidewalks)
+ * - 해돋이로84번길 × 해돋이로56번길 south T-junction (-15.6, 537.0) with yellow crosswalks & signals + spur to (-18.5, 294.5)
+ * - 신송로56번길 SE curve around 풍림아이원 4단지 (211.0, 527.4) -> (416.5, 270.0)
+ */
+function buildSouthHaedoji56AndComplex4Ring(extRoadGroup, extGreeneryGroup) {
+  const brickWalkMat = new THREE.MeshStandardMaterial({ map: createBrickSidewalkTexture(10, 2), roughness: 0.9 });
+  const grayWalkMat = new THREE.MeshStandardMaterial({ map: createSidewalkTexture(10, 2), roughness: 0.9 });
+
+  // Continuous green verge underlay eliminating black gaps south of 금호어울림, along 해돋이로 & 4단지 SE curve
+  if (extGreeneryGroup) {
+    extGreeneryGroup.add(
+      buildGreenVergePolygon([[-248, 300], [-212, 300], [-212, 574], [-248, 574]], 0.012, 0x455c42),
+      buildGreenVergePolygon([[-234, 486], [198, 486], [198, 550], [-234, 550]], 0.012, 0x455c42),
+      buildGreenVergePolygon([[196, 266], [428, 266], [428, 538], [196, 538]], 0.012, 0x455c42),
+    );
+  }
+
+  // 1. 해돋이로 × 해돋이로56번길 3-way T-junction at (-231.0, 542.4)
+  // Kakao Aug 2026 Roadview: 3 white zebra crosswalks + inner red bike bands + silver cantilever signals
+  const j56X = -231.0;
+  const j56Z = 542.4;
+  const haedojiW = 18.0;
+  const j56Apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(haedojiW, 18.0),
+    new THREE.MeshStandardMaterial({
+      map: createJunctionApronTexture({
+        seed: 2310,
+        crosswalkSides: ['N', 'S', 'E'],
+        redBikeBorder: true,
+        turnGuides: false,
+      }),
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  j56Apron.rotation.x = -Math.PI / 2;
+  j56Apron.position.set(j56X, 0.084, j56Z);
+  j56Apron.receiveShadow = true;
+  extRoadGroup.add(j56Apron);
+  extRoadGroup.add(
+    buildSongdoTrafficSignal(j56X - haedojiW * 0.5 - 1.2, j56Z - 10.2, 0, 'green', false),
+    buildSongdoTrafficSignal(j56X + haedojiW * 0.5 + 1.2, j56Z + 10.2, Math.PI, 'red', false),
+    buildSongdoTrafficSignal(j56X + haedojiW * 0.5 + 1.2, j56Z - 10.2, -Math.PI * 0.5, 'green', false),
+  );
+
+  // 해돋이로 6-lane segments: (-237.6, 305.0) -> (-231.0, 533.4) and (-231.0, 551.4) -> (-229.0, 570.0)
+  for (const [idx, seg] of [
+    [-237.6, 305.0, j56X, j56Z - 9.0, 0.8, 0.8],
+    [j56X, j56Z + 9.0, -229.0, 570.0, 0.8, 0.0],
+  ].entries()) {
+    const [x0, z0, x1, z1, exS, exE] = seg;
+    buildCorridorSegment({
+      roadGroup: extRoadGroup,
+      greeneryGroup: extGreeneryGroup,
+      x0,
+      z0,
+      x1,
+      z1,
+      widthM: haedojiW,
+      swL: 2.6,
+      swR: 2.8,
+      walkMatL: grayWalkMat,
+      walkMatR: grayWalkMat,
+      bikeL: true,
+      bikeR: true,
+      extendStart: exS,
+      extendEnd: exE,
+      trimStartL: idx === 0 ? 0 : 2,
+      trimEndL: idx === 0 ? 3 : 0,
+      trimStartR: idx === 0 ? 0 : 2,
+      trimEndR: idx === 0 ? 3 : 0,
+      texOptions: {
+        seed: 7100 + idx,
+        laneDividers: [-0.33, -0.17, 0.17, 0.33],
+        yellowMode: 'double',
+        roadText: idx === 0 ? '해돋이로' : '',
+        stopLines: idx === 0 ? [{ s: Math.hypot(x1 - x0, z1 - z0) - 3.5, laneHalf: 'pos' }] : [],
+      },
+      lightStep: 36,
+      treeStep: 16,
+    });
+  }
+
+  // 2. 해돋이로84번길 × 해돋이로56번길 South T-junction (-15.6, 537.0)
+  // Kakao Aug 2026 Roadview: red school-zone apron, yellow crosswalks, yellow signals, green shade parasol
+  const j84SX = -15.6;
+  const j84SZ = 537.0;
+  const j84SApron = new THREE.Mesh(
+    new THREE.PlaneGeometry(13.0, 11.2),
+    new THREE.MeshStandardMaterial({
+      map: createJunctionApronTexture({
+        seed: 1560,
+        crosswalkSides: ['N', 'W', 'E'],
+        crosswalkColors: { N: '#f2be22', W: '#f2be22', E: '#f2be22' },
+        redAsphalt: true,
+        redBikeBorder: false,
+        turnGuides: false,
+      }),
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  );
+  j84SApron.rotation.x = -Math.PI / 2;
+  j84SApron.position.set(j84SX, 0.084, j84SZ);
+  j84SApron.receiveShadow = true;
+  extRoadGroup.add(j84SApron);
+  extRoadGroup.add(
+    buildSongdoTrafficSignal(j84SX - 7.4, j84SZ - 6.8, 0, 'green', true),
+    buildSongdoTrafficSignal(j84SX + 7.4, j84SZ + 6.8, Math.PI, 'red', true),
+    buildShadeParasol(j84SX - 7.8, j84SZ + 7.2),
+  );
+
+  // 해돋이로56번길 one-way 2-lane red school-zone segments:
+  // East of -15.6 -> ShinsongSouthJunction (190.2, 528.0); West of -15.6 -> 해돋이로 (-222.0, 542.0)
+  const h56Segs = [
+    { x0: -222.0, z0: 542.0, x1: j84SX - 6.5, z1: j84SZ + 0.15, seed: 5601 },
+    { x0: j84SX + 6.5, z0: j84SZ - 0.15, x1: 190.2, z1: 528.0, seed: 5602 },
+  ];
+  for (const s of h56Segs) {
+    const sLen = Math.hypot(s.x1 - s.x0, s.z1 - s.z0);
+    buildCorridorSegment({
+      roadGroup: extRoadGroup,
+      greeneryGroup: extGreeneryGroup,
+      x0: s.x0,
+      z0: s.z0,
+      x1: s.x1,
+      z1: s.z1,
+      widthM: 9.0,
+      swL: 2.6,
+      swR: 2.6,
+      walkMatL: brickWalkMat,
+      walkMatR: brickWalkMat,
+      fenceL: { s0: 2.5, s1: sLen - 2.5, color: 0x2a2623 },
+      fenceR: { s0: 2.5, s1: sLen - 2.5, color: 0x2a2623 },
+      trimStartL: 1.5,
+      trimEndL: 1.5,
+      trimStartR: 1.5,
+      trimEndR: 1.5,
+      texOptions: {
+        seed: s.seed,
+        yellowMode: 'white',
+        yellowEdge: true,
+        redZones: [{ s0: 0, s1: sLen }],
+        roadText: '해돋이로56번길',
+        roadTextPos: 0.5,
+        crosswalks: [{ s: sLen * 0.5, widthM: 4.5, color: '#f2be22' }],
+      },
+      lightStep: 36,
+      treeStep: 16,
+      extendStart: 0.8,
+      extendEnd: 0.8,
+    });
+  }
+
+  // 해돋이로84번길 South spur connecting yesterday's Node 2 stub (-18.5, 294.5) straight to (-15.6, 531.5)
+  buildCurvedPolylineRoad({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    points: [
+      [-18.5, 294.5],
+      [-14.1, 452.1],
+      [-15.6, 531.5],
+    ],
+    widthM: 9.0,
+    swL: 2.4,
+    swR: 2.4,
+    walkMatL: brickWalkMat,
+    walkMatR: grayWalkMat,
+    yellowMode: 'double',
+    yellowEdge: true,
+    seedBase: 8450,
+    lightStep: 36,
+    treeStep: 18,
+    extendStart: 1.5,
+    extendEnd: 0.8,
+  });
+
+  // 3. 신송로56번길 SE curve around 풍림아이원 4단지 connecting ShinsongSouthJunction to EastPerimeterTJunction
+  buildCurvedPolylineRoad({
+    roadGroup: extRoadGroup,
+    greeneryGroup: extGreeneryGroup,
+    points: [
+      [205.5, 527.5],
+      [338.4, 524.0],
+      [354.2, 520.6],
+      [368.4, 512.1],
+      [376.2, 507.3],
+      [384.5, 496.7],
+      [388.0, 488.3],
+      [393.0, 474.6],
+      [401.9, 396.8],
+      [416.5, 270.0],
+    ],
+    widthM: 8.0,
+    swL: 2.0, // Complex 4 side (gray)
+    swR: 2.6, // Park side (brick)
+    walkMatL: grayWalkMat,
+    walkMatR: brickWalkMat,
+    yellowMode: 'single',
+    yellowEdge: true,
+    seedBase: 5650,
+    lightStep: 36,
+    treeStep: 18,
+    extendStart: 2.5,
+    extendEnd: 3.0,
+  });
 }
