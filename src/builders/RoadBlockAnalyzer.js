@@ -129,6 +129,12 @@ function inferKnownComplexName(pLocalX, pLocalZ, buildings) {
   if (pLocalX >= -242 && pLocalX <= 204 && pLocalZ >= -625 && pLocalZ <= -579) {
     return '혜인프라자 · 송정프라자 · 레드원프라자 · 더 아르곤 · 노브랜드 상가단지';
   }
+  if (pLocalX >= 317 && pLocalX <= 425 && pLocalZ >= -567 && pLocalZ <= -407) {
+    return '송도 하늘채 아이비원 (101~108동 · 그랜드 스트리트몰)';
+  }
+  if (pLocalX >= 205 && pLocalX <= 318 && pLocalZ >= -617 && pLocalZ <= -567) {
+    return '이든프라자 · 에스엠프라자 상가단지 (신송로 168)';
+  }
 
   const nameCounts = new Map();
   for (const b of buildings) {

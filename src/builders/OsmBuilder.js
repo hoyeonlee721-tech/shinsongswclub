@@ -85,6 +85,15 @@ import {
   buildAAA032InfillBuildings,
   buildAAA032Landscaping,
 } from './HyeinArgonPlazaBuilder.js';
+import {
+  buildAAA034BuildingFromFootprint,
+  buildAAA034Landscaping,
+} from './HaneulchaeIvyOneBuilder.js';
+import {
+  buildAAA037BuildingFromFootprint,
+  buildAAA037InfillBuildings,
+  buildAAA037Landscaping,
+} from './EdenPlazaBlockBuilder.js';
 
 const METERS_PER_DEG_LAT = 110985;
 const STATIC_SONGDO_OSM_URL = './public/data/songdo-osm.json';
@@ -1124,6 +1133,16 @@ export class OsmCityLoader {
     return p.x >= -240 && p.x <= 202 && p.z >= -622 && p.z <= -575;
   }
 
+  _isInAAA034Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= 317 && p.x <= 424 && p.z >= -566 && p.z <= -407;
+  }
+
+  _isInAAA037Zone(wx, wz) {
+    const p = this.worldToParcelLocal(wx, wz);
+    return p.x >= 205 && p.x <= 317 && p.z >= -615 && p.z <= -567;
+  }
+
   _isInCustomZone(wx, wz) {
     const p = this.worldToParcelLocal(wx, wz);
     // Exclude District 01 apartment parcel
@@ -1389,6 +1408,8 @@ export class OsmCityLoader {
     const aaa029Footprints = [];
     const aaa031Footprints = [];
     const aaa032Footprints = [];
+    const aaa034Footprints = [];
+    const aaa037Footprints = [];
 
     for (const w of ways) {
       const pts = [];
@@ -1781,6 +1802,58 @@ export class OsmCityLoader {
           bldgCount += 1;
           continue;
         }
+        const isAAA034Way = w.id >= 1533534893 && w.id <= 1533534900;
+        if (
+          isAAA034Way ||
+          (pLocal.x >= 317 && pLocal.x <= 424 && pLocal.z >= -566 && pLocal.z <= -407)
+        ) {
+          aaa034Footprints.push(pts);
+          const built34 = buildAAA034BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built34.group,
+              `AAA034-OSM-${w.id}`,
+              built34.heightM,
+              built34.name,
+              built34.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
+        const isAAA037Way = w.id === 318811174;
+        if (
+          isAAA037Way ||
+          (pLocal.x >= 205 && pLocal.x <= 317 && pLocal.z >= -615 && pLocal.z <= -567)
+        ) {
+          aaa037Footprints.push(pts);
+          const built37 = buildAAA037BuildingFromFootprint(
+            pts,
+            cx,
+            cz,
+            w.id,
+            pLocal,
+            (px, pz) => this.parcelLocalToWorld(px, pz),
+          );
+          getChunk(cx, cz).group.add(
+            attachDevInfo(
+              built37.group,
+              `AAA037-OSM-${w.id}`,
+              built37.heightM,
+              built37.name,
+              built37.floors,
+            ),
+          );
+          bldgCount += 1;
+          continue;
+        }
         if (!isApt && pLocal.x >= -48 && pLocal.x <= 255 && pLocal.z >= -185 && pLocal.z <= -108) {
           const variant = bldgCount % 3;
           getChunk(cx, cz).group.add(
@@ -2110,7 +2183,9 @@ export class OsmCityLoader {
               this._isInAAA028Zone(midX, midZ) ||
               this._isInAAA029Zone(midX, midZ) ||
               this._isInAAA031Zone(midX, midZ) ||
-              this._isInAAA032Zone(midX, midZ)
+              this._isInAAA032Zone(midX, midZ) ||
+              this._isInAAA034Zone(midX, midZ) ||
+              this._isInAAA037Zone(midX, midZ)
             ) {
               continue;
             }
@@ -2760,6 +2835,48 @@ export class OsmCityLoader {
       buildingFootprints: aaa032Footprints,
     });
     aaa032Chunk.group.add(aaa032Landscaping);
+
+    const blk034 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA034' ||
+        (b.pLocal.x >= 317 && b.pLocal.x <= 425 && b.pLocal.z >= -567 && b.pLocal.z <= -407),
+    );
+    const aaa034CenterW = this.parcelLocalToWorld(369.8, -487.1);
+    const aaa034Chunk = getChunk(aaa034CenterW.x, aaa034CenterW.z);
+    const aaa034Landscaping = buildAAA034Landscaping({
+      blockPolygon: blk034?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa034Footprints,
+    });
+    aaa034Chunk.group.add(aaa034Landscaping);
+
+    const blk037 = (this.roadBlocks || []).find(
+      (b) =>
+        b.code === 'AAA037' ||
+        (b.pLocal.x >= 205 && b.pLocal.x <= 318 && b.pLocal.z >= -617 && b.pLocal.z <= -567),
+    );
+    const aaa037CenterW = this.parcelLocalToWorld(260.0, -591.3);
+    const aaa037Chunk = getChunk(aaa037CenterW.x, aaa037CenterW.z);
+    const aaa037Infill = buildAAA037InfillBuildings((px, pz) => this.parcelLocalToWorld(px, pz));
+    aaa037Infill.group.userData.devInfo = {
+      code: 'AAA037-INFILL-EDENWEST',
+      name: aaa037Infill.name,
+      osmId: 'custom/eden-west-20-13',
+      pLocalX: aaa037Infill.pLocalX,
+      pLocalZ: aaa037Infill.pLocalZ,
+      heightM: aaa037Infill.heightM,
+      floors: aaa037Infill.floors,
+    };
+    aaa037Footprints.push(aaa037Infill.footprint);
+    aaa037Chunk.group.add(aaa037Infill.group);
+    bldgCount += 1;
+
+    const aaa037Landscaping = buildAAA037Landscaping({
+      blockPolygon: blk037?.polygon || null,
+      parcelLocalToWorld: (px, pz) => this.parcelLocalToWorld(px, pz),
+      buildingFootprints: aaa037Footprints,
+    });
+    aaa037Chunk.group.add(aaa037Landscaping);
 
     this.loaded = true;
     return { bldgCount, roadCount, fromCache };
